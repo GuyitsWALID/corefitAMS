@@ -56,6 +56,10 @@ Show a separate status per purpose with the date, method and consent wording ver
 
 Use one short staff form with two choices, **In-person confirmation** and **Adult self-consent**. Offer self-consent only for eligible adults. Identify who gave the decision, capture the purposes and record the staff member and time automatically. Show how to record withdrawal. Neither option requires an athlete or guardian account.
 
+## Staff authentication
+
+Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organizations can require it for staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Show each sign-in option as an alternative. Label email and authenticator codes distinctly. Guide first-time users through authenticator setup when required. Offer a workspace switcher, profile photo, preferences, password setup and recovery, sign-in history, active devices and sign-out everywhere.
+
 ## Language and calendar preferences
 
 Launch in English and Amharic. Let each staff member choose language and calendar independently of organization defaults. Support Ethiopian and Gregorian date entry and display. Localize assessment instructions, notifications and reports. Preserve names in multiple scripts. Add languages through translation resources.

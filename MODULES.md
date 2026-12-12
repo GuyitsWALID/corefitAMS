@@ -24,6 +24,7 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 | 10 | [Consent and assent](DESIGN.md#consent-and-assent) | Purpose-specific permissions, in-person confirmation and eligible adult self-consent only. Build alongside the athlete registry. | Staff can verify current authorization and withdrawal history. Guardians need no account. Optional media refusal does not block testing. |
 | 11 | [Retention and deletion](BACKEND.md#retention-and-deletion) | Platform rules by category, bounded organization settings, review schedules and deletion requests. | Expiry, anonymization, deletion and permitted restoration are auditable. Restoring a backup preserves completed deletions and revoked access. |
 | 12 | [Localization and calendars](DESIGN.md#language-and-calendar-preferences) | Build into the initial app shell. English and Amharic with independent Ethiopian and Gregorian date preferences. | All four combinations preserve date values and scoring across entry, offline sync, reports and notifications. |
+| 13 | [Staff authentication](BACKEND.md#staff-authentication) | Implement with workspace access. Three sign-in choices, authenticator verification and session management. | Switching sign-in methods preserves assigned access and never bypasses two-factor requirements. |
 
 ## Where development begins
 

@@ -118,6 +118,10 @@ Keep an append-only decision history for each athlete or provisional case, organ
 
 Allow only authorized staff to record decisions. Validate the method and eligibility on the server. Reject unsupported methods. Recheck current consent and any required assent on protected writes, offline sync, finalization and sharing. A cached grant cannot override withdrawal. Keep consent records and guardian information out of station downloads and transfer history. An authorized transfer still requires the applicable sharing permission.
 
+## Staff authentication
+
+Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organizations can require it for staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Use the Supabase user ID for assignments. Never merge profiles by display name. Keep account provisioning separate from sign-in. Disable automatic signup on ordinary email code requests. Recheck active assignments and enforce the required assurance level on the server for the requested scope. An email login code is a first factor. Password recovery never removes a second factor. Require aal2 for protected operations. Support TOTP enrollment and verification, profile and photo updates, password setup and recovery, sign-in history, active sessions and global sign-out. See [identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking), [email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless) and [MFA](https://supabase.com/docs/guides/auth/auth-mfa).
+
 ## Localization and dates
 
 Launch in English and Amharic. Let each staff member choose language and calendar independently of organization defaults. Support Ethiopian and Gregorian date entry and display. Localize assessment instructions, notifications and reports. Preserve names in multiple scripts. Add languages through translation resources. Use one Gregorian YYYY-MM-DD value for each calendar day in APIs and PostgreSQL DATE fields. Never convert a birth date or scheduled day through a device-local timestamp. Keep actual instants such as audit events and transfer deadlines separate. Switching language or calendar preserves the date, eligibility, reporting windows, measurements and scoring. Store locale and calendar as separate organization defaults and user overrides. Key protocol translations to the same version and retain stable codes for metrics and units. Pass explicit language and calendar choices to report and notification rendering. Keep the transfer deadline in elapsed hours.
@@ -143,7 +147,7 @@ Version rules by category and scope. Keep the triggering event, review date, act
 
 ## Notifications
 
-Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Defer SMS and WhatsApp.
+Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Exclude SMS. Defer WhatsApp.
 
 Record pending notifications alongside committed workflow changes. Schedule reminders separately and cancel obsolete reminders when tasks are resolved or rescheduled. Deduplicate by event or reminder occurrence, recipient and channel. Retry failed deliveries independently without repeating the business action. Recheck current scope before delivery and when opening a link. Apply the same checks to summaries, escalations and history.
 
