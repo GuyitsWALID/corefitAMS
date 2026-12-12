@@ -46,6 +46,21 @@ Show shared and local tests in one library. Offer **Create local test** and **Du
 
 Configure the name, category, instructions, eligible groups, equipment, method, measurements, units, attempt limits, rest, validation, scoring and improvement direction. Offer only compatible scoring choices. Preview the generated station form and a sample result before publication. Show comparable progress in the test's original units. Editing a published definition starts a new version.
 
+## Report templates
+
+Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.
+
+| Template | Main content |
+| --- | --- |
+| Individual athlete | Results, personal bests, progress and development objectives. Offer eligible peer comparisons, observations and recovery history only when permitted. |
+| Team performance | Participation, comparable squad results and development priorities. |
+| Assessment event | Attendance, completed tests, outstanding entries and results. Label pending entries separately. |
+| Recovery | Authorized episode history, pre-injury references and progress by metric. |
+| Organization | Branch comparisons, assessment coverage and trends. |
+| Government programme | District and citywide change, counts, comparable pairs, coverage, methods and periods. |
+
+Show the selected scope and dates in the preview. Lock mandatory sections. Explain withheld values. Keep private sections out of the preview and exports when access is missing. Use readable text labels alongside colors. PDF presents the report for reading. Excel presents the corresponding authorized values in labeled tables.
+
 ## Programme Lead dashboard
 
 1. **Assessment library.** Set the designated test per category, instructions, demonstrations, units, equipment, attempts, rest, eligibility, validation and scoring. Indicate government reporting status. Publish changes as new versions.

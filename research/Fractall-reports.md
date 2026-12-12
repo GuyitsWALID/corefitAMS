@@ -12,7 +12,9 @@ The supplied Team Wellness & Training Report examples cover different periods. T
 | Weekly, pages 1 to 2 | Summary, flagged observations and small trend charts | Show completed tests, comparable retests, upcoming reviews and per-metric trends with dates and units. |
 | Weekly, pages 3 to 4 | Body-area report counts, load distributions and time series | Label the unit of counting. Multiple submissions by one athlete must not inflate athlete counts. |
 
-## Proposed reports, pending approval
+## Confirmed templates and proposed timing
+
+Core Fit adopted [six configurable templates](../DESIGN.md#report-templates). The suggested reporting schedule below remains open.
 
 Use an event summary for the coach on testing days and a weekly follow-up summary for active squads. Show coverage and eligible counts beside trends. Sparse assessments cannot support daily trend points. Keep private athlete detail out of government aggregates and restrict recovery details separately.
 

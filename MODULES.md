@@ -19,6 +19,7 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 | 6a | Performance recovery | [Scoped recovery permissions](BACKEND.md#first-release-recovery-permissions), restricted episode history, availability, participation restrictions, recorded clearance and recovery objectives. | Coaches confirm a reference per metric, with the median of the last three comparable assessments recommended when available. Show recovery-only progress when no pre-injury reference exists. Performance changes never alter clearance. |
 | 6b | Athlete evaluation | Personal development, authorized peer comparisons and Programme Lead standards. | Personal trends work independently. Peer summaries require sufficient compatible data and bands require validated, published standards. |
 | 7 | Programme reports | The Core Fit Programme Lead oversees reporting against government-approved standards. Track attendance, valid completions, comparable pairs and scoped aggregates. | Programme Leads see district and city trends and compare districts on the same designated tests and windows. Local alternatives never fill required results. The lead reviews reports before authorized release to the government partner. |
+| 8 | [Report templates](DESIGN.md#report-templates) | Six templates with selectable periods, permitted sections, dashboard preview, PDF and Excel. | Outputs agree across formats. Access limits, mandatory sections and disclosure rules survive export. |
 
 ## Where development begins
 

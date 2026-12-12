@@ -104,6 +104,12 @@ Use current finalized scores and approved compatibility rules. Compute absolute 
 
 Version reference bands separately from protocol definitions. Record metric, method, unit, population, source, sample size, cutoffs, direction, approval and effective dates. Retain the version used for a past interpretation. An approved reporting test alone does not authorize a reference band. A Programme Lead can publish standards without browsing individual athletes.
 
+## Report generation
+
+Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.
+
+Build the dashboard, PDF and Excel from the same authorized report data. Recheck the caller's current assignment, scope, period and section permissions on every generation and download. Reject unauthorized sections. Exclude restricted data before rendering, including hidden cells and chart sources. Suppress small groups consistently. Government outputs contain aggregates only, retain mandatory sections and require Programme Lead review before authorized release. Recovery history and coaching observations require their own permissions. A template choice never expands access.
+
 ## Government partnership reporting
 
 Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement.
