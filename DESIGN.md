@@ -26,6 +26,8 @@ Collect organization name, type, location, contact details, sports, team or grou
 
 Let staff enter an AMS number, scan an optional QR or continue without either. Offer optional school or age-appropriate government ID once document handling is approved. Keep a route without uploads. Show a pending verification state without revealing possible matches. Distinguish adding another enrolment from transferring. For an authorized transfer show complete prior finalized results with source labels, keeping incompatible methods separate and private notes hidden.
 
+In the organization dashboard, **Move between branches** updates assignments without a sharing request. **Transfer athlete** shows complete verified physical assessment history as automatically included. Give the outgoing administrator checkboxes only for supplementary items such as development priorities and feedback marked for sharing. Leave those unchecked by default. Never offer private coaching notes or identity evidence.
+
 ## First screens
 
 1. **Sign in and accept an invite.** Use the Core Fit form style and show the organization linked to the invitation.
