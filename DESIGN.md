@@ -54,6 +54,10 @@ Platform navigation covers Dashboard, Organizations, Applications, Programme Man
 - **Assessments** contains the protocol library and test events. Take attendance once per event. On a phone, enter one test station at a time with protocol instructions and units next to the fields. Show missing entries and validation errors. Only the assigned lead with finalization permission can finalize.
 - **Reports** shows eligible athletes, event attendance, valid completions and comparable baseline–retest pairs. Offer district trends, citywide trends and a side-by-side district comparison. Show units, method, windows and coverage with each result. Label withheld cells. Show the government-approved reporting standard for the selected cycle. Give the Core Fit Programme Lead a list of incomplete or incompatible submissions by organization. Mark required tests separately from optional tests on the coach roster.
 
+## Historical assessment import
+
+Offer **Import past results** separately from **Import roster**. Preview the athlete match, original test, mapped protocol and metric, date, value, unit, method and equipment. Show missing evidence and suspected duplicates by row. Let authorized reviewers accept, return or reject entries. Explain which uses are available separately from acceptance. Label imported points and show source details to authorized staff. Keep incompatible results in history outside the comparable trend.
+
 ## Guided athlete import
 
 Offer **Add athlete** and **Import roster** from Athletes and the onboarding checklist. Provide Excel and CSV templates, or let staff map an existing file. Show sample values, date interpretation and any unmapped required columns before validation.
