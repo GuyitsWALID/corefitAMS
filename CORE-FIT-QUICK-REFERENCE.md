@@ -20,7 +20,7 @@ The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill 
 
 ## Organization and athlete records
 
-Each independent gym or academy starts with one default branch and site. Teams can use multiple venues. Find an athlete through a restricted identity check with or without an AMS number, QR or optional ID evidence. Adding a second enrolment shares no history. An authorized transfer carries all prior finalized performance results with their source and method. Keep private coaching notes separate.
+Each independent gym or academy starts with one default branch and site. Teams can use multiple venues. Find an athlete through a restricted identity check with or without an AMS number, QR or optional ID evidence. Require separate fields for the athlete's given name, father's name and grandfather's name, date of birth and a profile photograph. School and age-appropriate government ID documents remain optional. A suspected duplicate gets a provisional enrolment without a second permanent AMS number. Staff may record provisional assessments only with valid consent and eligibility. Keep results pending until the case is linked to an existing identity or a new one is confirmed. Adding a second enrolment shares no history. An authorized transfer carries all prior finalized performance results with their source and method. Keep private coaching notes separate.
 
 ## Shared battery and gym assessments
 
