@@ -2,15 +2,19 @@
 
 One shared application supports all participating organizations. The first release is the staff workflow for physical assessments and progress. Memberships, billing and facility operations belong to the wider gym programme. Routine training attendance is outside the AMS pilot scope.
 
+The two platform roles are System Administrator and Programme Lead. The System Administrator has full AMS access across organizations, manages Programme Lead assignments and can perform programme duties. Audit and independent approval rules still apply. The Programme Lead manages assigned standards, windows and aggregate reporting. Government partners receive approved reports without an AMS viewer account.
+
+Organization Administrator, optional Branch Manager, Head Coach and Performance Coach are the four organization roles. A Branch Manager oversees assigned branches only. Small organizations can use the Organization Administrator directly.
+
 | Order | Module | Owns | Ready when |
 | --- | --- | --- | --- |
-| 1 | Workspace and access | Sign-in, role-aware navigation, organization, branch and site context, staff assignments and permission enforcement. | Staff can enter an assigned workspace, and the server rejects reads and writes outside their assignment. |
+| 1 | Workspace and access | Sign-in, role-aware navigation, organization, branch and site context, six fixed role templates, configurable staff permissions and server enforcement. | Staff can enter an assigned workspace, and the server rejects reads and writes outside their assignment. |
 | 2 | Organization onboarding | Guided profile, default branch and site, first-admin invitations, applicant submissions and Core Fit approval. Build admin-created onboarding first. | The intended recipient can accept the invitation. An application grants access only after approval and acceptance. Retrying approval creates one organization. |
-| 3 | Athlete registry | Universal identity, three-part names, birth date, required photo, optional ID documents, provisional enrolment, local verification, escalated identity review and reversible merges, simultaneous enrolments, branch/site/team assignments, full-history transfers, participation eligibility and consent status. | Staff can manage assigned athletes and capture eligible provisional attempts without issuing duplicate IDs or publishing pending results. |
+| 3 | Athlete registry | Universal identity, three-part names, birth date, required photo, optional ID documents, provisional enrolment, automated verification, exception review and reversible merges, simultaneous enrolments, branch/site/team assignments, full-history transfers, participation eligibility and consent status. | Staff can manage assigned athletes and capture eligible provisional attempts without issuing duplicate IDs or publishing pending results. |
 | 4 | Protocol library | Shared and organization-local tests, units, equipment and method, attempt rules, scoring and versions. | A published test can be selected for an event. Existing results retain the version used when tested. |
 | 5 | Assessment events | Roster, event attendance, station entry, raw attempts, review, finalization and corrections. | An athlete can attend and defer a test. Corrections preserve the original result and finalization can be retried safely. |
 | 6 | Athlete review and retest | Compatible result history, method context and retest workflow. | The coach can compare eligible results in their original units. Decide how much feedback or training planning belongs in this module before building those features. |
-| 7 | Programme reports | The Core Fit Programme Lead oversees reporting against government-approved standards. Track attendance, valid completions, comparable pairs and scoped aggregates. | Authorized readers see district and city trends and compare districts on the same designated tests and windows. Local alternatives never fill required results. |
+| 7 | Programme reports | The Core Fit Programme Lead oversees reporting against government-approved standards. Track attendance, valid completions, comparable pairs and scoped aggregates. | Programme Leads see district and city trends and compare districts on the same designated tests and windows. Local alternatives never fill required results. The lead reviews reports before authorized release to the government partner. |
 
 ## Where development begins
 
