@@ -67,6 +67,8 @@ The first release includes Individual Development Plans (IDPs). Assigned coaches
 
 Track each injury episode separately with dated availability, restrictions, recovery objectives and authorized retests. Compare each metric with the athlete's own dated, compatible pre-injury reference. Show the gap in original units and progress across retests. Mark missing or incompatible comparisons unavailable. Only authorized staff record clearance decisions. Scores never grant clearance or lift restrictions. Clinical records, treatment plans and rehabilitation prescriptions remain outside the first release.
 
+For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.
+
 ## How new tests enter the library
 
 1. Authorized staff can start a local draft from supported fields or duplicate an accessible test. The copy has its own history and never inherits government reporting status. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
