@@ -54,6 +54,14 @@ Platform navigation covers Dashboard, Organizations, Applications, Programme Man
 - **Assessments** contains the protocol library and test events. Take attendance once per event. On a phone, enter one test station at a time with protocol instructions and units next to the fields. Show missing entries and validation errors. Only the assigned lead with finalization permission can finalize.
 - **Reports** shows eligible athletes, event attendance, valid completions and comparable baseline–retest pairs. Offer district trends, citywide trends and a side-by-side district comparison. Show units, method, windows and coverage with each result. Label withheld cells. Show the government-approved reporting standard for the selected cycle. Give the Core Fit Programme Lead a list of incomplete or incompatible submissions by organization. Mark required tests separately from optional tests on the coach roster.
 
+## Guided athlete import
+
+Offer **Add athlete** and **Import roster** from Athletes and the onboarding checklist. Provide Excel and CSV templates, or let staff map an existing file. Show sample values, date interpretation and any unmapped required columns before validation.
+
+Show counts for **Ready**, **Possible match**, **Incomplete** and **Invalid**. Each row belongs to one group. Filter by group, identify the source row and field, explain corrections and allow bulk branch and team defaults with individual overrides. Hide unassigned candidates. Show a final selected count before confirmation and let staff cancel without changing the roster.
+
+Separate imported profiles awaiting activation from active enrolments. Link outstanding photo, consent and identity steps to the profile. Let staff resume unresolved rows without repeating successful imports.
+
 ## Guided setup and enrolment
 
 Collect the organization name, type, location, contacts and primary administrator. Invite the administrator after direct creation or application approval. After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later.
