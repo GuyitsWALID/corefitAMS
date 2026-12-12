@@ -16,7 +16,26 @@ Use the original Core Fit gym application as the visual reference. Its source us
 
 One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Show the current workspace and relevant branch or team in the header. A single assignment can open directly. Show the switcher when multiple workspaces are available.
 
-Combine a person's assignments within one organization in a single workspace. Let them choose and rearrange permitted dashboard widgets and set a preferred landing page per organization. Keep other organizations and the platform separate. List the organization once in the switcher. Show each permitted navigation item once. Label widgets with the branch or team they cover. Offer **Customize dashboard** to show, hide and reorder widgets or select a landing page.
+Combine a person's assignments within one organization in a single workspace. Let them choose and rearrange permitted dashboard widgets and set a preferred landing page per organization. Keep other organizations and the platform separate. List the organization once in the switcher. Show each permitted navigation item once. Label widgets with the branch or team they cover. Offer **Customize dashboard** and **Reset to role defaults**.
+
+### Dashboard widget library
+
+Start each workspace with a ready-to-use dashboard based on current roles. Users can show, hide, reorder and resize approved widgets, choose preferred branches, teams, reporting period and landing page, and reset to current role defaults. Personalization never grants access.
+
+| Widget | Primary content |
+| --- | --- |
+| Athlete overview | Active and newly enrolled athletes |
+| Performance trends | Comparable results by metric and period |
+| Assessment calendar | Upcoming assigned events |
+| Pending tasks | Approvals, transfers and incomplete submissions |
+| Development plans | Active objectives and overdue reviews |
+| Recovery overview | Availability and separately authorized recovery details |
+| Team comparison | Authorized squads with compatible measurements |
+| Assessment coverage | Completed and required tests with denominators |
+| Recent activity | Changes visible within the current assignment |
+| Quick actions | Permitted shortcuts to registration, assessments and reports |
+
+Support keyboard and touch controls for moving and resizing widgets. Preserve the saved order on phones and fit widgets to the available width. Show clear empty states before data arrives. If a preferred team or branch is no longer available, clear its results and ask for another selection.
 
 | Workspace | Role | Example home task |
 | --- | --- | --- |
