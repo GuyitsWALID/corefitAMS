@@ -1,0 +1,64 @@
+# Core Fit Athlete Performance Platform
+
+## Quick reference for the Addis Ababa pilot
+
+Use the [module plan](MODULES.md) for pilot scope and the [backend design](BACKEND.md) for open decisions. The assessment options below are candidates for local review.
+
+Every coach uses the same entry format and approved protocols for their assigned athletes. A trackable result can come from coach measurement at a district site or from equipment at a Core Fit gym. Each record retains its method. A gym-only metric can enrich the athlete's profile without adding a purchase requirement for every site.
+
+| Source | Practice worth adopting |
+| --- | --- |
+| [Kitman Labs](research/Kitman-Labs.md) | Use configurable forms, role-based access, athlete histories and individual plans. Bring instrument imports into the same workflow when practical. |
+| [Germany](research/Germany.md) | Publish exact layouts, scoring and fault rules for sprint and change-of-direction tests. Retain both attempts even when the best is reported. |
+| [England](research/England.md) | Set common protocols and quality checks across sites. Use age, maturation and position context where suitable reference data exist. |
+| [Spain](research/Spain.md) | Pair physical readings with coach observations, match context and individual training plans. |
+| [Saudi Arabia](research/Saudi-Arabia.md) | Connect school, district and club pathways. Collect comparable coach assessments at regional sites. |
+| [Qatar](research/Qatar.md) | Retest athletes over the season and connect results to a development review. Add specialist gym data to the athlete history. |
+| [Belgium](research/Belgium.md) | Give late developers time and multiple opportunities to demonstrate progress. |
+
+The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill instructions, measurements, scoring and sources for physical tests, ball skills and game observation.
+
+## Organization and athlete records
+
+Each independent gym or academy starts with one default branch and site. Teams can use multiple venues. Find an athlete through a restricted identity check with or without an AMS number, QR or optional ID evidence. Adding a second enrolment shares no history. An authorized transfer carries all prior finalized performance results with their source and method. Keep private coaching notes separate.
+
+## Shared battery and gym assessments
+
+| What coaches assess | Practical core option | Gym or specialist extension |
+| --- | --- | --- |
+| Acceleration and sprinting | One fixed distance on a measured straight lane, using a shared stopwatch protocol. The exact distance remains open. | Timing gates or validated video. Keep device and manual series distinct until equivalence is supported. |
+| Lower-body power | Standing broad jump with a tape measure | Hands-on-hips CMJ with a measured jump-height method, and optional drop-jump reactivity |
+| Change of direction | Approved modified 505 or cone slalom, with side and timing method recorded | Timing gates and a separate reactive cue test |
+| Endurance | One chosen standardized field test for the eligible group, such as Yo-Yo IR1 with cones and audio | 30–15 IFT or another approved test with its own result series |
+| Strength and muscular endurance | Standardized movement or bodyweight task; record correct reps or time and form | Qualified staff can assess maximal force with an isometric mid-thigh pull, or record a supervised load-and-repetition benchmark on a specific gym station. Keep exercise, resistance, equipment, range and rep rules constant. |
+| Flexibility and mobility | Sit-and-reach or knee-to-wall, with the chosen protocol and result in centimetres | Joint-specific range-of-motion assessment when qualified staff and equipment are available |
+
+Ball skills and game observations are optional extensions outside the shared fitness battery. Core Fit records attendance for test events in the pilot.
+
+### Future monitoring research
+
+A single fitness test cannot establish an athlete's durability. Attendance, training exposure and participation patterns can help a coach understand tolerance over time. A consistent 0–10 session rating of perceived exertion multiplied by minutes gives one device-free internal workload estimate. Record the actual rating, scale, response timing and duration alongside the product. Keep medical notes restricted. [Soccer monitoring review](https://pmc.ncbi.nlm.nih.gov/articles/PMC7967450/) · [Youth resistance-training consensus](https://doi.org/10.1136/bjsports-2013-092952)
+
+## One coach entry format
+
+| Always record | Test template supplies |
+| --- | --- |
+| Athlete, coach, date, site and session | Standard drill name, approved version, instructions, equipment and layout |
+| Attempt number, status and why if incomplete or invalid | Required metrics, allowed units, validation, attempts, rest and foul rules |
+| Raw values and collection method | Permitted input types and identifiers for split, side, target, speed stage or event |
+| Equipment when used and material deviations | Scoring rule and comparable protocol versions or methods |
+| Optional observation and next coaching action | Conditional fields, such as gate height, turn foot, passing faults or grounded landing |
+
+Start with a roster screen that copies session context across the squad. Coaches can enter each athlete's attempts, flag a fault or deferral, and review the computed result before saving the session. Core Fit can accept manual entry in every template where a valid manual method exists. For weak connectivity, keep a usable printable station sheet and later batch entry. Offline phone entry is a design choice to validate in the pilot.
+
+## How new tests enter the library
+
+1. A coach proposes a drill or creates an organization-scoped draft from a template. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
+2. A programme lead reviews and publishes the shared version. Authorized academy leads can publish academy-local tests. Coaches can enter both for assigned athletes and add observations alongside the scored result.
+3. A change to distance, start, equipment method, metric or scoring creates a new version. Older results keep their original definition. An incomplete, deferred or invalid result never becomes a numerical zero.
+4. The system calculates results from raw attempts using the rules supported by the published template. Coaches enter gym measurements manually for the pilot and record the actual method and equipment. File imports are a later capability.
+5. Progress charts use comparable versions by default and keep other series visible with their own labels. The lead can approve comparability with documented evidence. A coach can see who entered a result and what changed after review.
+
+**Example.** A district coach enters 4.54 s for a manually timed 30 m sprint. A gym coach later records 4.28 s with gates. Both appear on the athlete's profile with the method label. The system requires a matching or approved comparable method before calculating a change.
+
+**Example.** A coach proposes a 12 m shooting drill. The draft asks for shooting foot, called target, outcome and valid service. The approved version derives called-target hits from valid attempts and keeps the coach's note alongside the result.
