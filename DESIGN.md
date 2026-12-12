@@ -58,7 +58,9 @@ Configure the name, category, instructions, eligible groups, equipment, method, 
 
 Open the plan from an assigned athlete's profile or finalized results. Capture strengths, areas for improvement and coaching recommendations. Show each objective with its original measurement and date, current comparable value, target, unit, assigned coach, status, review period and next retest. Let coaches open earlier reviews and record the outcome of a retest. Label incompatible measurements separately.
 
-**Recovery view under discussion.** Track performance after injury against the athlete's own pre-injury results. Proposed approach pending confirmation. Compare each metric with a dated, comparable pre-injury reference, show the gap and progress over successive retests, and mark missing or incompatible comparisons as unavailable. A performance comparison does not determine medical clearance.
+## Recovery
+
+Show authorized staff an episode timeline with onset date, availability changes, restrictions and recorded clearance. Link recovery objectives to the IDP. Keep earlier episodes accessible separately. Chart each metric against its dated reference with the first and latest retests, units and direction of change. Show unavailable comparisons with a reason. Avoid a combined recovery percentage. Never infer clearance from performance.
 
 ## Staff permissions
 

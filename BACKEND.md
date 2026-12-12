@@ -75,6 +75,8 @@ The AMS provides six fixed role templates. Organization Administrators can enabl
 
 **Coaching follow-up.** The first release includes Individual Development Plans (IDPs). Assigned coaches record strengths, areas for improvement and recommendations. Each athlete can have multiple objectives with a priority, assessment metric, baseline, target, responsible coach, review period, retest date and status. Review compatible retests against each objective. Detailed workouts, exercise libraries and daily schedules remain outside the first release.
 
+**Performance recovery.** Track each injury episode separately with dated availability, restrictions, recovery objectives and authorized retests. Compare each metric with the athlete's own dated, compatible pre-injury reference. Show the gap in original units and progress across retests. Mark missing or incompatible comparisons unavailable. Only authorized staff record clearance decisions. Scores never grant clearance or lift restrictions. Clinical records, treatment plans and rehabilitation prescriptions remain outside the first release. Check active restrictions before accepting affected assessments. Keep episode details out of aggregate reporting and ordinary result-sharing grants. Preserve the verified performance results under existing transfer rules.
+
 ## Government partnership reporting
 
 Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement.
@@ -113,6 +115,7 @@ These are logical SQL tables for review. The exact column types for domain value
 | `result_metrics`, `assessment_observations` | Each numeric output references a result revision, metric, unit, source readings and formula version where calculated. Observations reference the assessment, optional attempt, author and scope. | Keep numeric results separate from qualitative text. Preserve the precise source of each score. |
 | `result_revisions`, `correction_requests` | Assessment reference, revision, grouped metric outputs and correction reason. Requests track reviewer and outcome. | Preserve previous revisions. One current finalized revision per assessment. |
 | `development_plans`, `development_objectives`, `objective_reviews` | Plan links athlete and organization. Each objective records priority, metric, baseline revision, target and unit, coach assignment, review period, retest date and status. Reviews record author, date, feedback and relevant retest revision. | Validate athlete, assignment, metric and method compatibility. Preserve prior reviews. Keep full plans private to assigned staff. Apply existing transfer rules only to explicitly selected shareable priorities or feedback. |
+| `recovery_episodes`, `availability_events`, `recovery_references` | Athlete, organization, episode date, dated status and restrictions, decision source, recorder and effective time. Link recovery objectives and per-metric reference revisions to the episode. | Restrict reads and writes separately. Check the reference belongs to the same athlete and predates the episode. Preserve history. No score-driven clearance. |
 | `coaching_notes`, `audit_events`, `command_receipts` | Note scope and author. Audit actor, action, target and timestamp. Receipt operation, caller/scope and key with request hash. | Notes have their own authorized visibility. Audit records append. Same request/key can replay safely. A changed payload with the same key returns a conflict. |
 
 ### Key relationships
@@ -195,7 +198,7 @@ Enable RLS on exposed tables, pair it with explicit table grants, and test `USIN
 | --- | --- |
 | Who authorizes full-history transfers? | Set the athlete or guardian role, source verification, objections, cutoff and revocation before exposing results. |
 | How long should photos and optional documents be kept? | Agree retention and deletion rules before collecting live evidence. |
-| How should recovery be tracked? | Track performance after injury against the athlete's own pre-injury results. Proposed approach pending confirmation. Compare each metric with a dated, comparable pre-injury reference, show the gap and progress over successive retests, and mark missing or incompatible comparisons as unavailable. A performance comparison does not determine medical clearance. |
+| How are references and access selected? | Confirm the reference selection rule, who can see episode history and who may record restrictions and clearance. |
 | Which aggregate outputs can be released? | Approved aggregates with restricted filters. Agree the reporting grain and minimum sample rule before live reporting. |
 | Who approves and records live youth-data permissions? | Name the responsible operator, define who may record or withdraw authorization, and settle data handling before live enrolment. |
 

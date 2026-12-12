@@ -63,6 +63,10 @@ Prepare an assigned event online. Offline, coaches can view the downloaded roste
 
 The first release includes Individual Development Plans (IDPs). Assigned coaches record strengths, areas for improvement and recommendations. Each athlete can have multiple objectives with a priority, assessment metric, baseline, target, responsible coach, review period, retest date and status. Review compatible retests against each objective. Detailed workouts, exercise libraries and daily schedules remain outside the first release.
 
+## Performance recovery
+
+Track each injury episode separately with dated availability, restrictions, recovery objectives and authorized retests. Compare each metric with the athlete's own dated, compatible pre-injury reference. Show the gap in original units and progress across retests. Mark missing or incompatible comparisons unavailable. Only authorized staff record clearance decisions. Scores never grant clearance or lift restrictions. Clinical records, treatment plans and rehabilitation prescriptions remain outside the first release.
+
 ## How new tests enter the library
 
 1. Authorized staff can start a local draft from supported fields or duplicate an accessible test. The copy has its own history and never inherits government reporting status. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
