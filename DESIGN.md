@@ -58,7 +58,9 @@ Use one short staff form with two choices, **In-person confirmation** and **Adul
 
 ## Staff authentication
 
-Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organizations can require it for staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Show each sign-in option as an alternative. Label email and authenticator codes distinctly. Guide first-time users through authenticator setup when required. Offer a workspace switcher, profile photo, preferences, password setup and recovery, sign-in history, active devices and sign-out everywhere.
+For Organization Administrators without 2FA, occasionally show a nonblocking account security reminder. Offer **Set up now**, **Remind me later** and **Do not remind me again**. Explain how to open an authenticator app, scan the setup QR code and enter the generated code to confirm. Keep setup available in account settings after dismissal. Stop reminders after activation.
+
+Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organization Administrators can choose whether to enable 2FA. Offer occasional, dismissible setup guidance. Organizations can set requirements for other staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Show each sign-in option as an alternative. Label email and authenticator codes distinctly. Guide first-time users through authenticator setup when required. Offer a workspace switcher, profile photo, preferences, password setup and recovery, sign-in history, active devices and sign-out everywhere.
 
 ## Language and calendar preferences
 

@@ -77,7 +77,7 @@ The first release supports only two consent methods. Authorized staff record an 
 
 ## Staff authentication
 
-Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organizations can require it for staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation.
+Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organization Administrators can choose whether to enable 2FA. Offer occasional, dismissible setup guidance. Organizations can set requirements for other staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation.
 
 ## Language and dates
 
