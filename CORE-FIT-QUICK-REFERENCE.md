@@ -65,7 +65,7 @@ The first release includes Individual Development Plans (IDPs). Assigned coaches
 
 ## Consent and assent
 
-Support signed paper forms with optional evidence upload, secure digital links for guardians without AMS accounts, approved in-person confirmation and eligible adult self-consent. Track registration, assessment, identification photos, recovery data, cross-organization sharing and optional media use separately. Check each required purpose independently. Only an applicable, current grant satisfies a required consent check. Declining optional media use leaves unrelated permissions unchanged. Record any required athlete assent separately. Confirm permitted methods and eligibility with local legal and safeguarding reviewers before live use.
+The first release supports only two consent methods. Authorized staff record an approved in-person confirmation from the guardian or other authorized person, or record an eligible adult athlete's own decision. Track registration, assessment, identification photos, recovery data, cross-organization sharing and optional media use separately. Check each required purpose independently. Only an applicable, current grant satisfies a required consent check. Declining optional media use leaves unrelated permissions unchanged. Record any required athlete assent separately. Confirm permitted methods and eligibility with local legal and safeguarding reviewers before live use.
 
 ## Notifications
 

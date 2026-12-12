@@ -48,9 +48,9 @@ Configure the name, category, instructions, eligible groups, equipment, method, 
 
 ## Consent and assent
 
-Show a separate status per purpose with the date, method and form version. Explain which action is blocked and why. Separate the required identification photo from optional media use. Show coaches only the status needed for their task. Limit evidence and withdrawal history to authorized staff.
+Show a separate status per purpose with the date, method and consent wording version. Explain which action is blocked and why. Separate the required identification photo from optional media use. Show coaches only the status needed for their task. Limit consent and withdrawal history to authorized staff.
 
-Let staff record receipt of a paper form with optional upload, document approved in-person confirmation, record eligible adult self-consent or send a guardian link. The guardian reviews the form and decides each purpose without an account. Show confirmation and a clear route to request withdrawal.
+Use one short staff form with two choices, **In-person confirmation** and **Adult self-consent**. Offer self-consent only for eligible adults. Identify who gave the decision, capture the purposes and record the staff member and time automatically. Show how to record withdrawal. Neither option requires an athlete or guardian account.
 
 ## Notification centre
 
