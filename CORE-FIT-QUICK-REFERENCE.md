@@ -65,6 +65,8 @@ The first release includes Individual Development Plans (IDPs). Assigned coaches
 
 ## Performance recovery
 
+Use existing organization roles and scoped assignments. Availability is visible to assigned staff. Restricted history and clearance recording are separate permissions. Recording clearance documents an authorized professional's decision. It never confers authority to issue clearance.
+
 Track each injury episode separately with dated availability, restrictions, recovery objectives and authorized retests. Compare each metric with the athlete's own dated, compatible pre-injury reference. Show the gap in original units and progress across retests. Mark missing or incompatible comparisons unavailable. Only authorized staff record clearance decisions. Scores never grant clearance or lift restrictions. Clinical records, treatment plans and rehabilitation prescriptions remain outside the first release.
 
 For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.

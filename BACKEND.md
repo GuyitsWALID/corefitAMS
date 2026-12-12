@@ -79,6 +79,23 @@ The AMS provides six fixed role templates. Organization Administrators can enabl
 
 **Recovery reference selection.** For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Filter authorized finalized assessments by athlete, metric, method and required qualifiers before ordering by measurement time. Use one result per assessment. Determine the best by improvement direction. With one or two results, show available choices without a three-result median. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.
 
+### First-release recovery permissions
+
+Use existing organization roles and scoped assignments. Availability is visible to assigned staff. Restricted history and clearance recording are separate permissions. Recording clearance documents an authorized professional's decision. It never confers authority to issue clearance.
+
+| Action | Organization Administrator | Branch Manager | Head Coach | Performance Coach |
+| --- | --- | --- | --- | --- |
+| View availability | Default | Default | Default | Default |
+| Record injury occurrence | Grant | Grant | Default | Default |
+| View restricted recovery history | Grant | Off | Default | Grant |
+| Confirm recovery baseline | Off | Off | Default | Grant |
+| Create recovery objectives | Off | Off | Default | Default |
+| Record recovery assessments | Off | Off | Default | Default |
+| Record authorized clearance | Grant | Off | Grant | Grant |
+| Manage recovery permissions | Default | Off | Off | Off |
+
+Default means enabled within the assignment. Grant requires explicit authorization. Off means unavailable by default. Managing permissions alone does not reveal episode history. Audit changes and recheck permissions on each request.
+
 ## Government partnership reporting
 
 Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement.
@@ -200,7 +217,7 @@ Enable RLS on exposed tables, pair it with explicit table grants, and test `USIN
 | --- | --- |
 | Who authorizes full-history transfers? | Set the athlete or guardian role, source verification, objections, cutoff and revocation before exposing results. |
 | How long should photos and optional documents be kept? | Agree retention and deletion rules before collecting live evidence. |
-| Who has recovery access? | Confirm who can see episode history and who may record restrictions and clearance. |
+| Who records participation restrictions? | Define who can update restrictions and whether they cover all assessments or selected tests. |
 | Which aggregate outputs can be released? | Approved aggregates with restricted filters. Agree the reporting grain and minimum sample rule before live reporting. |
 | Who approves and records live youth-data permissions? | Name the responsible operator, define who may record or withdraw authorization, and settle data handling before live enrolment. |
 
