@@ -75,6 +75,10 @@ The first release includes Individual Development Plans (IDPs). Assigned coaches
 
 The first release supports only two consent methods. Authorized staff record an approved in-person confirmation from the guardian or other authorized person, or record an eligible adult athlete's own decision. Track registration, assessment, identification photos, recovery data, cross-organization sharing and optional media use separately. Check each required purpose independently. Only an applicable, current grant satisfies a required consent check. Declining optional media use leaves unrelated permissions unchanged. Record any required athlete assent separately. Confirm permitted methods and eligibility with local legal and safeguarding reviewers before live use.
 
+## Language and dates
+
+Launch in English and Amharic. Let each staff member choose language and calendar independently of organization defaults. Support Ethiopian and Gregorian date entry and display. Localize assessment instructions, notifications and reports. Preserve names in multiple scripts. Add languages through translation resources. Switching the calendar changes how the same day appears.
+
 ## Retention and deletion
 
 The System Administrator sets retention policies by data category. Organizations operate within platform limits. Preserve authorized long-term assessment history, restrict archived records and support deletion requests, anonymization where appropriate, scheduled reviews and audited deletion and restoration. Confirm exact periods through local legal and safeguarding review before production.

@@ -118,6 +118,10 @@ Keep an append-only decision history for each athlete or provisional case, organ
 
 Allow only authorized staff to record decisions. Validate the method and eligibility on the server. Reject unsupported methods. Recheck current consent and any required assent on protected writes, offline sync, finalization and sharing. A cached grant cannot override withdrawal. Keep consent records and guardian information out of station downloads and transfer history. An authorized transfer still requires the applicable sharing permission.
 
+## Localization and dates
+
+Launch in English and Amharic. Let each staff member choose language and calendar independently of organization defaults. Support Ethiopian and Gregorian date entry and display. Localize assessment instructions, notifications and reports. Preserve names in multiple scripts. Add languages through translation resources. Use one Gregorian YYYY-MM-DD value for each calendar day in APIs and PostgreSQL DATE fields. Never convert a birth date or scheduled day through a device-local timestamp. Keep actual instants such as audit events and transfer deadlines separate. Switching language or calendar preserves the date, eligibility, reporting windows, measurements and scoring. Store locale and calendar as separate organization defaults and user overrides. Key protocol translations to the same version and retain stable codes for metrics and units. Pass explicit language and calendar choices to report and notification rendering. Keep the transfer deadline in elapsed hours.
+
 ## Retention and deletion
 
 The System Administrator sets retention policies by data category. Organizations operate within platform limits. Preserve authorized long-term assessment history, restrict archived records and support deletion requests, anonymization where appropriate, scheduled reviews and audited deletion and restoration. Confirm exact periods through local legal and safeguarding review before production.

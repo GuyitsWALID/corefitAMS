@@ -56,6 +56,14 @@ Show a separate status per purpose with the date, method and consent wording ver
 
 Use one short staff form with two choices, **In-person confirmation** and **Adult self-consent**. Offer self-consent only for eligible adults. Identify who gave the decision, capture the purposes and record the staff member and time automatically. Show how to record withdrawal. Neither option requires an athlete or guardian account.
 
+## Language and calendar preferences
+
+Launch in English and Amharic. Let each staff member choose language and calendar independently of organization defaults. Support Ethiopian and Gregorian date entry and display. Localize assessment instructions, notifications and reports. Preserve names in multiple scripts. Add languages through translation resources.
+
+Use one date field with Gregorian and Ethiopian modes. Build Ethiopian entry on [Ethiopian Date Picker](https://github.com/GuyitsWALID/ethiopian-date-picker) (ethiopian-date-picker-react). Its controlled value and inclusive limits use Gregorian YYYY-MM-DD. Extend its Amharic month, weekday, navigation and accessible labels for English, including the year selector. Keep the selected day when switching modes. Label the calendar explicitly on forms, reports and notifications. Match AMS styling through the picker CSS variables.
+
+Preserve keyboard and touch navigation. Test native popover and Ethiopic Intl support and provide a clearly labeled Gregorian alternative on unsupported browsers. Check Ethiopian years 1900 through 2099, the package's supported range. Never silently clamp dates outside the range. Keep the MIT copyright and license notice with any adapted source.
+
 ## Retention and deletion
 
 Show the System Administrator category rules, scope, review dates and pending deletion requests. Show organizations only permitted settings and their own records. Distinguish archive, anonymization and permanent deletion. Preview affected records and capture the decision reason. Offer restoration only for recoverable records.
