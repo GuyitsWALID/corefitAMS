@@ -47,6 +47,8 @@ The AMS provides six fixed role templates. Organization Administrators can enabl
 
 **Assessment builder.** Authorized staff can create a local draft from supported measurement types or copy an accessible protocol version. Give the copy its own test ID and retain the source version reference. Copy only configuration. Never copy results, permissions, publication state or reporting designations. Validate units, attempt limits, eligibility, scoring rule and improvement direction against the supported options on the server. Reject arbitrary formulas and incompatible combinations. Check local publishing permission and freeze each published version. Use the pinned definition to validate attempts and compute scores. Chart comparable results in the local test's own series. A local test cannot satisfy a designated shared test.
 
+**Multiple outputs.** Validate each raw reading against the pinned metric definition. Compute derived metrics on the server from explicit inputs under an approved formula version. Missing or invalid prerequisites leave that calculation unavailable without discarding other valid readings. Recompute dependent values in the same successor revision after an approved correction. Keep previous inputs and outputs intact. Group histories by compatible metric, method, unit and qualifiers. Filter to the designated reporting metric before counting or pairing athletes. Qualitative observations follow coaching access rules and never enter government aggregates.
+
 **Organization onboarding.** Collect profile, location, contacts, sports, group preferences and primary administrator. Create the organization, default branch and default site once and record a pending invite with its intended recipient, role, scope, expiry and audit history. Send the email through a trusted server path. If delivery fails, leave a retryable pending invite and show its delivery status. When the recipient signs in and accepts, verify their identity and the active invitation, then create the assignment and consume the invite in one transaction. Existing staff can accept an additional assignment without replacing their account. Application approval provisions through the same operation, with one linked organization per approved application.
 
 **Athlete identity and enrolment.** Require separate fields for the athlete's given name, father's name and grandfather's name, date of birth and a profile photograph. School and age-appropriate government ID documents remain optional. Resolve the athlete privately using the AMS number, an optional QR or a restricted match review. Neither a name match nor possession of a code proves identity. Do not expose an athlete directory. Keep optional ID uploads disabled until access, review and deletion rules are approved. Audit duplicate resolution. Preserve record ownership, enrolments and corrections. An identity merge must never grant new access by itself.
@@ -94,7 +96,9 @@ These are logical SQL tables for review. The exact column types for domain value
 | `test_events`, `event_tests` | Event organization/branch/site, date, window, state and draft revision. Each `event_tests` row pins a published version. | One event can run several tests and each configured version appears once per event. |
 | `event_roster_entries` | Event, attendance and exactly one of resolved enrolment or provisional case. Unique per event and athlete or pending case. | Attendance is recorded once. A present athlete can defer an individual test. An absent athlete cannot produce a valid event result. |
 | `assessments`, `attempts` | Assessment references a roster entry and configured event test. Attempts have ordinal, valid/invalid state, method, side or split and measured data. | Roster and test must belong to the same event. Each roster/test combination has one assessment, with multiple attempts. |
-| `result_revisions`, `correction_requests` | Assessment reference, revision, result/unit, source attempts and correction reason. Requests track reviewer and outcome. | Preserve previous revisions. One current finalized revision per assessment. |
+| `protocol_metrics`, `attempt_readings` | Versioned metric key, unit, validation, direction where applicable and approved calculation rule. Raw reading references an attempt and metric with side or split when relevant. | Enforce the pinned protocol version. Preserve each input used in a finalized revision. |
+| `result_metrics`, `assessment_observations` | Each numeric output references a result revision, metric, unit, source readings and formula version where calculated. Observations reference the assessment, optional attempt, author and scope. | Keep numeric results separate from qualitative text. Preserve the precise source of each score. |
+| `result_revisions`, `correction_requests` | Assessment reference, revision, grouped metric outputs and correction reason. Requests track reviewer and outcome. | Preserve previous revisions. One current finalized revision per assessment. |
 | `coaching_notes`, `audit_events`, `command_receipts` | Note scope and author. Audit actor, action, target and timestamp. Receipt operation, caller/scope and key with request hash. | Notes have their own authorized visibility. Audit records append. Same request/key can replay safely. A changed payload with the same key returns a conflict. |
 
 ### Key relationships
@@ -122,6 +126,12 @@ erDiagram
   EVENT_TESTS ||--o{ ASSESSMENTS : supplies
   ASSESSMENTS ||--o{ ATTEMPTS : records
   ASSESSMENTS ||--o{ RESULT_REVISIONS : produces
+  TEST_VERSIONS ||--o{ PROTOCOL_METRICS : defines
+  ATTEMPTS ||--o{ ATTEMPT_READINGS : captures
+  PROTOCOL_METRICS ||--o{ ATTEMPT_READINGS : identifies
+  RESULT_REVISIONS ||--o{ RESULT_METRICS : contains
+  PROTOCOL_METRICS ||--o{ RESULT_METRICS : identifies
+  ASSESSMENTS ||--o{ ASSESSMENT_OBSERVATIONS : records
 ```
 
 For example, use composite foreign keys on assessments to prevent a roster entry from event A being linked to a test from event B. This SQL excerpt illustrates the relationship and assumes the parent tables have the matching unique keys. It is not a migration.

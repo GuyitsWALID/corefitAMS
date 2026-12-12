@@ -30,6 +30,8 @@ In the organization dashboard, **Move between branches** updates assignments wit
 
 ## Assessment builder
 
+Let staff add multiple measurements, choose approved calculations and include qualitative observations. Group inputs by attempt and label sides or splits. Show calculated values as read-only with their units, source readings and an explanation when an input is missing. Give each numeric metric its own trend. Mark the designated reporting metric and keep observations out of aggregate reports.
+
 Show shared and local tests in one library. Offer **Create local test** and **Duplicate as local draft** to authorized staff. Keep the shared original unchanged. Show the source and label copies as local, outside government reporting.
 
 Configure the name, category, instructions, eligible groups, equipment, method, measurements, units, attempt limits, rest, validation, scoring and improvement direction. Offer only compatible scoring choices. Preview the generated station form and a sample result before publication. Show comparable progress in the test's original units. Editing a published definition starts a new version.
