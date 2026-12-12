@@ -10,7 +10,7 @@ One shared application supports all participating organizations. The first relea
 | 4 | Protocol library | Shared and organization-local tests, units, equipment and method, attempt rules, scoring and versions. | A published test can be selected for an event. Existing results retain the version used when tested. |
 | 5 | Assessment events | Roster, event attendance, station entry, raw attempts, review, finalization and corrections. | An athlete can attend and defer a test. Corrections preserve the original result and finalization can be retried safely. |
 | 6 | Athlete review and retest | Compatible result history, method context and retest workflow. | The coach can compare eligible results in their original units. Decide how much feedback or training planning belongs in this module before building those features. |
-| 7 | Programme reports | Event attendance, valid completions, comparable pairs and scope-controlled aggregates. | Authorized readers can review counts and change without exposing athlete records outside their assignment. |
+| 7 | Programme reports | The Core Fit Programme Lead oversees reporting against government-approved standards. Track attendance, valid completions, comparable pairs and scoped aggregates. | Authorized readers see district and city trends and compare districts on the same designated tests and windows. Local alternatives never fill required results. |
 
 ## Where development begins
 

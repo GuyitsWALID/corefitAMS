@@ -24,6 +24,10 @@ Each independent gym or academy starts with one default branch and site. Teams c
 
 A suspected duplicate gets a provisional enrolment without a second permanent AMS number. Staff may record provisional assessments only with valid consent and eligibility. Keep results pending until the case is linked to an existing identity or a new one is confirmed. Adding a second enrolment shares no history. An authorized transfer carries all prior finalized performance results with their source and method. Keep private coaching notes separate.
 
+## Government partnership reporting
+
+Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement. Show progress over time for each district and for Addis Ababa as a whole. Compare districts side by side using the same test, compatible method, eligibility rules and testing windows.
+
 ## Shared battery and gym assessments
 
 | What coaches assess | Practical core option | Gym or specialist extension |
@@ -56,7 +60,7 @@ Start with a roster screen that copies session context across the squad. Coaches
 ## How new tests enter the library
 
 1. A coach proposes a drill or creates an organization-scoped draft from a template. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
-2. A programme lead reviews and publishes the shared version. Authorized academy leads can publish academy-local tests. Coaches can enter both for assigned athletes and add observations alongside the scored result.
+2. The Core Fit Programme Lead publishes shared reporting standards after government approval. Authorized academy leads can publish academy-local tests. Coaches can enter both for assigned athletes and add observations alongside the scored result.
 3. A change to distance, start, equipment method, metric or scoring creates a new version. Older results keep their original definition. An incomplete, deferred or invalid result never becomes a numerical zero.
 4. The system calculates results from raw attempts using the rules supported by the published template. Coaches enter gym measurements manually for the pilot and record the actual method and equipment. File imports are a later capability.
 5. Progress charts use comparable versions by default and keep other series visible with their own labels. The lead can approve comparability with documented evidence. A coach can see who entered a result and what changed after review.

@@ -18,7 +18,7 @@ Use the original Core Fit gym application as the visual reference. Its source us
 - **Organizations** lets system admins create organizations, send first-admin invites and review applications. Organization admins manage their own branches, sites, teams and staff assignments.
 - **Athletes** opens an assigned roster and an athlete's assessment history. Measurements show units, date, protocol and method.
 - **Assessments** contains the protocol library and test events. Take attendance once per event. On a phone, enter one test station at a time with protocol instructions and units next to the fields. Show the coach which athletes still need an entry, then review and finalize.
-- **Reports** shows eligible athletes, event attendance, valid completions and comparable baseline–retest pairs. Keep raw-unit progress and the number of contributing athletes visible together.
+- **Reports** shows eligible athletes, event attendance, valid completions and comparable baseline–retest pairs. Offer district trends, citywide trends and a side-by-side district comparison. Show units, method, windows and coverage with each result. Label withheld cells. Show the government-approved reporting standard for the selected cycle. Give the Core Fit Programme Lead a list of incomplete or incompatible submissions by organization. Mark required tests separately from optional tests on the coach roster.
 
 ## Guided setup and enrolment
 
