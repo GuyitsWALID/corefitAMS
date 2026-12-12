@@ -22,6 +22,7 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 | 8 | [Report templates](DESIGN.md#report-templates) | Six templates with selectable periods, permitted sections, dashboard preview, PDF and Excel. | Outputs agree across formats. Access limits, mandatory sections and disclosure rules survive export. |
 | 9 | [Notifications](DESIGN.md#notification-centre) | In-app history, email, opt-in browser push, scheduled reminders, summaries and overdue escalation. | Staff receive authorized alerts according to preferences. Essential notices remain enabled. External messages omit sensitive athlete data. |
 | 10 | [Consent and assent](DESIGN.md#consent-and-assent) | Purpose-specific permissions, in-person confirmation and eligible adult self-consent only. Build alongside the athlete registry. | Staff can verify current authorization and withdrawal history. Guardians need no account. Optional media refusal does not block testing. |
+| 11 | [Retention and deletion](BACKEND.md#retention-and-deletion) | Platform rules by category, bounded organization settings, review schedules and deletion requests. | Expiry, anonymization, deletion and permitted restoration are auditable. Restoring a backup preserves completed deletions and revoked access. |
 
 ## Where development begins
 

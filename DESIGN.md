@@ -56,6 +56,10 @@ Show a separate status per purpose with the date, method and consent wording ver
 
 Use one short staff form with two choices, **In-person confirmation** and **Adult self-consent**. Offer self-consent only for eligible adults. Identify who gave the decision, capture the purposes and record the staff member and time automatically. Show how to record withdrawal. Neither option requires an athlete or guardian account.
 
+## Retention and deletion
+
+Show the System Administrator category rules, scope, review dates and pending deletion requests. Show organizations only permitted settings and their own records. Distinguish archive, anonymization and permanent deletion. Preview affected records and capture the decision reason. Offer restoration only for recoverable records.
+
 ## Notification centre
 
 Show unread counts, history, task links and due dates in the staff workspace. Let staff mark notices as read independently of completing tasks. Offer per-category delivery preferences, optional daily or weekly summaries and an explicit browser push opt-in. Explain locked essential notices. If access changes, hide restricted context and direct the user back to their workspace.

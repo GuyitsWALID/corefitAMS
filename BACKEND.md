@@ -118,6 +118,25 @@ Keep an append-only decision history for each athlete or provisional case, organ
 
 Allow only authorized staff to record decisions. Validate the method and eligibility on the server. Reject unsupported methods. Recheck current consent and any required assent on protected writes, offline sync, finalization and sharing. A cached grant cannot override withdrawal. Keep consent records and guardian information out of station downloads and transfer history. An authorized transfer still requires the applicable sharing permission.
 
+## Retention and deletion
+
+The System Administrator sets retention policies by data category. Organizations operate within platform limits. Preserve authorized long-term assessment history, restrict archived records and support deletion requests, anonymization where appropriate, scheduled reviews and audited deletion and restoration. Confirm exact periods through local legal and safeguarding review before production.
+
+| Category | Retention approach |
+| --- | --- |
+| Athlete identity | Retain only as needed for authorized identity continuity across enrolments. |
+| Verified assessments | Keep long-term history where permitted. Retention never extends expired access grants. |
+| Identification documents | Remove after verification and any required review period. |
+| Profile photographs | Retain only while an authorized identification purpose exists. |
+| Recovery records | Restrict access and review continued need periodically. |
+| Private coaching notes | Apply organization settings within platform limits. |
+| Consent records | Follow approved accountability requirements, including withdrawal history. |
+| Audit logs | Protect records for the configured period. |
+| Offline data | Remove local copies after successful synchronization or approved expiry. Never mark an unsynced draft as submitted. |
+| Anonymized statistics | Permit long-term programme analysis only where authorized and sufficiently anonymized. |
+
+Version rules by category and scope. Keep the triggering event, review date, action and policy version. Evaluate requests against ownership and other active enrolments. Record the reviewer, decision, reason and outcome without copying removed evidence into logs. Make retries safe. Before reopening restored data, reapply deletion decisions and revoked access. Restoration applies only to recoverable records.
+
 ## Notifications
 
 Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Defer SMS and WhatsApp.
