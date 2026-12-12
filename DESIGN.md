@@ -28,6 +28,8 @@ Require separate fields for the athlete's given name, father's name and grandfat
 
 In the organization dashboard, **Move between branches** updates assignments without a sharing request. **Transfer athlete** shows complete verified physical assessment history as automatically included. Give the outgoing administrator checkboxes only for supplementary items such as development priorities and feedback marked for sharing. Leave those unchecked by default. Never offer private coaching notes or identity evidence.
 
+Move a closed enrolment to **Archived athletes** for authorized staff. Show the former organization’s own records, enrolment dates and historical branch assignments. Remove inherited results from charts, comparisons and exports. A branch move keeps the enrolment active.
+
 Each active organization enrolment has exactly one primary branch and may have additional branches. Use the default branch automatically for a single-branch organization. Date assignment changes and preserve history. Count the athlete once under the primary branch for roster totals as of the reporting date. Record the actual branch and site for each assessment. Offer separate actions for adding an enrolment and transferring. Show the receiving organization, authorization status, outgoing response deadline, reminders, escalation and final outcome. Label escalation as awaiting System Administrator review. An outstanding request grants no preview of private results.
 
 ## Assessment events
