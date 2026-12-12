@@ -55,7 +55,7 @@ A single fitness test cannot establish an athlete's durability. Attendance, trai
 | Equipment when used and material deviations | Scoring rule and comparable protocol versions or methods |
 | Optional observation and next coaching action | Conditional fields, such as gate height, turn foot, passing faults or grounded landing |
 
-Start with a roster screen that copies session context across the squad. Coaches can enter each athlete's attempts, flag a fault or deferral, and review the computed result before saving the session. Core Fit can accept manual entry in every template where a valid manual method exists. For weak connectivity, keep a usable printable station sheet and later batch entry. Offline phone entry is a design choice to validate in the pilot.
+Run an individual, group or team event with one coach or several. A solo coach can lead without setting up stations. For larger events, assign coaches to one or more stations. Share attendance once per athlete, validate and autosave entries, and show live completion. The assigned event lead reviews and finalizes the event. Coaches can enter each athlete's attempts, flag a fault or deferral, and review the computed result before saving the session. Core Fit can accept manual entry in every template where a valid manual method exists. For weak connectivity, keep a usable printable station sheet and later batch entry. Offline phone entry is a design choice to validate in the pilot.
 
 ## How new tests enter the library
 
