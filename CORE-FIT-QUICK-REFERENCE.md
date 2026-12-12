@@ -63,6 +63,10 @@ Prepare an assigned event online. Offline, coaches can view the downloaded roste
 
 The first release includes Individual Development Plans (IDPs). Assigned coaches record strengths, areas for improvement and recommendations. Each athlete can have multiple objectives with a priority, assessment metric, baseline, target, responsible coach, review period, retest date and status. Review compatible retests against each objective. Detailed workouts, exercise libraries and daily schedules remain outside the first release.
 
+## Athlete evaluation
+
+Show personal progress first. Enable peer comparisons only for authorized, sufficiently large, compatible cohorts. Show reference bands only after the Programme Lead publishes a validated, versioned standard for the relevant population. Keep raw values visible and avoid an overall talent ranking. Compare like methods and consider age and maturation context. External benchmarks require local validation.
+
 ## Performance recovery
 
 Use existing organization roles and scoped assignments. Availability is visible to assigned staff. Restricted history and clearance recording are separate permissions. Recording clearance documents an authorized professional's decision. It never confers authority to issue clearance.

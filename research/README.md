@@ -4,6 +4,8 @@ Start with the [quick reference](../CORE-FIT-QUICK-REFERENCE.md) for the pilot c
 
 ## Product and engineering
 
+- [Fractall daily and weekly reports](Fractall-reports.md) reviews the supplied PDFs and proposes assessment-focused reports for coaches.
+
 - [AMS product benchmark](AMS-PRODUCT-BENCHMARK.md) compares five platforms and walks through assessment entry, reporting and coach workflows.
 - [Kitman Labs](Kitman-Labs.md) covers configurable forms, role-based reports and development plans.
 - [Assessment protocol library](../CORE-FIT-ASSESSMENT-RESEARCH.md) describes raw measurements, scoring, repeatability and equipment. The examples need local approval before live use.

@@ -96,6 +96,14 @@ Use existing organization roles and scoped assignments. Availability is visible 
 
 Default means enabled within the assignment. Grant requires explicit authorization. Off means unavailable by default. Managing permissions alone does not reveal episode history. Audit changes and recheck permissions on each request.
 
+## Athlete performance evaluation
+
+Show personal progress first. Enable peer comparisons only for authorized, sufficiently large, compatible cohorts. Show reference bands only after the Programme Lead publishes a validated, versioned standard for the relevant population. Keep raw values visible and avoid an overall talent ranking.
+
+Use current finalized scores and approved compatibility rules. Compute absolute change in original units and percentage change only with a meaningful nonzero baseline. Label improvement direction. Restrict peer summaries to approved filters and periods. Count distinct eligible athletes, enforce minimum sample and quality rules before disclosure, and expose no identifiable peers through the comparison. Keep benchmarking disabled until the release criteria are agreed.
+
+Version reference bands separately from protocol definitions. Record metric, method, unit, population, source, sample size, cutoffs, direction, approval and effective dates. Retain the version used for a past interpretation. An approved reporting test alone does not authorize a reference band. A Programme Lead can publish standards without browsing individual athletes.
+
 ## Government partnership reporting
 
 Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement.

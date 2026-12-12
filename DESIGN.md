@@ -58,6 +58,10 @@ Configure the name, category, instructions, eligible groups, equipment, method, 
 
 Open the plan from an assigned athlete's profile or finalized results. Capture strengths, areas for improvement and coaching recommendations. Show each objective with its original measurement and date, current comparable value, target, unit, assigned coach, status, review period and next retest. Let coaches open earlier reviews and record the outcome of a retest. Label incompatible measurements separately.
 
+## Athlete evaluation
+
+Lead with the athlete's own result, unit, date, personal best, change and objective. Show authorized recovery context separately. When eligible, add an aggregate peer comparison with its cohort, date range and contributing count. Label approved bands in text and show the reference population and version. Keep unavailable comparisons distinct from low performance. Never use a missing benchmark as a zero or a talent score.
+
 ## Recovery
 
 Show availability on the assigned roster without exposing episode details. Label the permission-controlled action **Record authorized clearance** and capture the decision source and effective date. Show the recorder separately. Use the [recovery permission matrix](BACKEND.md#first-release-recovery-permissions).
