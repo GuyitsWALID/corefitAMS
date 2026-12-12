@@ -20,6 +20,7 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 | 6b | Athlete evaluation | Personal development, authorized peer comparisons and Programme Lead standards. | Personal trends work independently. Peer summaries require sufficient compatible data and bands require validated, published standards. |
 | 7 | Programme reports | The Core Fit Programme Lead oversees reporting against government-approved standards. Track attendance, valid completions, comparable pairs and scoped aggregates. | Programme Leads see district and city trends and compare districts on the same designated tests and windows. Local alternatives never fill required results. The lead reviews reports before authorized release to the government partner. |
 | 8 | [Report templates](DESIGN.md#report-templates) | Six templates with selectable periods, permitted sections, dashboard preview, PDF and Excel. | Outputs agree across formats. Access limits, mandatory sections and disclosure rules survive export. |
+| 9 | [Notifications](DESIGN.md#notification-centre) | In-app history, email, opt-in browser push, scheduled reminders, summaries and overdue escalation. | Staff receive authorized alerts according to preferences. Essential notices remain enabled. External messages omit sensitive athlete data. |
 
 ## Where development begins
 

@@ -46,6 +46,10 @@ Show shared and local tests in one library. Offer **Create local test** and **Du
 
 Configure the name, category, instructions, eligible groups, equipment, method, measurements, units, attempt limits, rest, validation, scoring and improvement direction. Offer only compatible scoring choices. Preview the generated station form and a sample result before publication. Show comparable progress in the test's original units. Editing a published definition starts a new version.
 
+## Notification centre
+
+Show unread counts, history, task links and due dates in the staff workspace. Let staff mark notices as read independently of completing tasks. Offer per-category delivery preferences, optional daily or weekly summaries and an explicit browser push opt-in. Explain locked essential notices. If access changes, hide restricted context and direct the user back to their workspace.
+
 ## Report templates
 
 Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.

@@ -104,6 +104,16 @@ Use current finalized scores and approved compatibility rules. Compute absolute 
 
 Version reference bands separately from protocol definitions. Record metric, method, unit, population, source, sample size, cutoffs, direction, approval and effective dates. Retain the version used for a past interpretation. An approved reporting test alone does not authorize a reference band. A Programme Lead can publish standards without browsing individual athletes.
 
+## Notifications
+
+Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Defer SMS and WhatsApp.
+
+Record pending notifications alongside committed workflow changes. Schedule reminders separately and cancel obsolete reminders when tasks are resolved or rescheduled. Deduplicate by event or reminder occurrence, recipient and channel. Retry failed deliveries independently without repeating the business action. Recheck current scope before delivery and when opening a link. Apply the same checks to summaries, escalations and history.
+
+Route invitations through the existing trusted sender. Send applications to system administrators, transfers and duplicate cases to authorized administrators, and standards and deadlines to participating organization administrators. Assign event reminders to coaches, unfinished events to leads, retests and development reviews to responsible coaches, recovery reviews to authorized staff, corrections to independent reviewers and report reviews to Programme Leads.
+
+Keep notification history and read state per recipient. Store channel preferences separately from browser subscriptions. External messages use generic task prompts with authenticated links. Never include athlete identifiers, results, injury details or private notes. Summary emails do not distribute report attachments.
+
 ## Report generation
 
 Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.
