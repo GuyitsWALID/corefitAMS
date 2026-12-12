@@ -54,6 +54,12 @@ Configure the name, category, instructions, eligible groups, equipment, method, 
 4. **Quality checks.** Flag incompatible methods, missing tests and incomplete submissions. Direct follow-up to the responsible organization administrator without revealing individual results.
 5. **Report review.** Compare districts and review citywide progress, contributing counts, valid pairs, coverage, methods and periods before authorized release. Government partners receive approved aggregates outside the AMS.
 
+## Individual Development Plan
+
+Open the plan from an assigned athlete's profile or finalized results. Capture strengths, areas for improvement and coaching recommendations. Show each objective with its original measurement and date, current comparable value, target, unit, assigned coach, status, review period and next retest. Let coaches open earlier reviews and record the outcome of a retest. Label incompatible measurements separately.
+
+**Recovery view under discussion.** Track performance after injury against the athlete's own pre-injury results. Proposed approach pending confirmation. Compare each metric with a dated, comparable pre-injury reference, show the gap and progress over successive retests, and mark missing or incompatible comparisons as unavailable. A performance comparison does not determine medical clearance.
+
 ## Staff permissions
 
 When inviting or editing staff, select a fixed role and scope. Show the default actions, let the Organization Administrator toggle allowed permissions and explain locked actions. Preview the affected branches and teams before saving. Offer a reset to role defaults. Changes affect only the selected assignment.

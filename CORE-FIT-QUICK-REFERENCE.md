@@ -59,6 +59,10 @@ Run an individual, group or team event with one coach or several. A solo coach c
 
 Prepare an assigned event online. Offline, coaches can view the downloaded roster and instructions and save attendance, measurements and observations as local drafts. Registration, protocol changes, transfers, organization reports and official finalization require a connection. Reconnect and check for conflicts. Each assigned station confirms completion after syncing. A solo coach confirms automatically during online final review after syncing. Outstanding stations block normal finalization. An authorized override requires a reason and an audit record. Late submissions require review before changing official results. Keep an approved paper station sheet as a fallback.
 
+## Coaching follow-up
+
+The first release includes Individual Development Plans (IDPs). Assigned coaches record strengths, areas for improvement and recommendations. Each athlete can have multiple objectives with a priority, assessment metric, baseline, target, responsible coach, review period, retest date and status. Review compatible retests against each objective. Detailed workouts, exercise libraries and daily schedules remain outside the first release.
+
 ## How new tests enter the library
 
 1. Authorized staff can start a local draft from supported fields or duplicate an accessible test. The copy has its own history and never inherits government reporting status. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
