@@ -4,7 +4,7 @@ Working draft for review · 12 December 2026
 
 ## Architecture
 
-One React/TypeScript app serves every organization participating in the AMS. Core Fit Gym Management is a separate application under Core Fit and provides the visual reference. The AMS has its own assignments. A person's gym management title does not grant access to the AMS. Supabase Auth verifies staff identity. PostgreSQL stores organization assignments, athlete enrolments, protocols, events and results. It checks access on each request. The organization, site and team selected in the interface tell the app what to display. The database checks whether the signed-in person is allowed to act there.
+One React/TypeScript app serves every organization participating in the AMS. Core Fit Gym Management is a separate application under Core Fit and provides the visual reference. The AMS has its own assignments. A person's gym management title does not grant access to the AMS. Supabase Auth verifies staff identity. PostgreSQL stores organization assignments, athlete enrolments, protocols, events and results. It checks access on each request. The organization, branch, site and team selected in the interface tell the app what to display. The database checks whether the signed-in person is allowed to act there.
 
 Reads use scoped database access. Operations that change several records together use a database command with one transaction. A server-side endpoint handles invitation delivery. The public application form uses a narrowly scoped submission endpoint. Reporting readers use an aggregate report command with fixed filters and programme or geographic scope.
 
@@ -29,7 +29,7 @@ Each staff account may have multiple assignments. An assignment defines the job 
 | Role | What the person does | Access and handoff |
 | --- | --- | --- |
 | Core Fit system administrator | Creates an organization, invites its first administrator, and reviews organization applications. Can resend or revoke an outstanding invite. | Manages platform setup. Routine athlete record access requires an explicit coaching or operational assignment. |
-| Organization administrator | Accepts the invitation, creates sites and teams, assigns AMS staff, manages local roster setup, and reviews requests to share results recorded by their organization with a receiving organization. | Works within the assigned AMS organization. Site and team assignments can limit coaching access. |
+| Organization administrator | Accepts the invitation, manages branches, sites, teams, staff and rosters within the organization. | Works within the assigned AMS organization. Branch, site and team assignments can limit coaching access. |
 | Programme lead | Publishes shared test versions and reporting windows, reviews data quality, and authorizes comparability rules where documented. | Sees approved aggregate reports in their assigned programme. Athlete detail requires a separate assignment. |
 | Authorized academy lead | Publishes organization-local test versions for their own staff to use. | A local protocol enters shared reporting only through the programme's separate approval and publication process. |
 | Head coach or authorized correction reviewer | Reviews assigned squads or correction requests according to their assignment. An assigned head coach can open athlete histories and manage coaching follow-up. | May approve finalized-result corrections within their scope if someone else requested the correction. |
@@ -42,9 +42,11 @@ Medical and scouting roles are future modules.
 
 ## Main write workflows
 
-**Organization onboarding.** Create the organization and record a pending invite with its intended recipient, role, scope, expiry and audit history. Send the email through a trusted server path. If delivery fails, leave a retryable pending invite and show its delivery status. When the recipient signs in and accepts, verify their identity and the active invitation, then create the assignment and consume the invite in one transaction. Existing staff can accept an additional assignment without replacing their account. Application approval provisions through the same operation, with one linked organization per approved application.
+**Organization onboarding.** Collect profile, location, contacts, sports, group preferences and primary administrator. Create the organization, default branch and default site once and record a pending invite with its intended recipient, role, scope, expiry and audit history. Send the email through a trusted server path. If delivery fails, leave a retryable pending invite and show its delivery status. When the recipient signs in and accepts, verify their identity and the active invitation, then create the assignment and consume the invite in one transaction. Existing staff can accept an additional assignment without replacing their account. Application approval provisions through the same operation, with one linked organization per approved application.
 
-**Athlete enrolment and transfer.** Authorized staff find or register an athlete, link them to a dated enrolment and record eligibility and consent status. The internal athlete identity survives a transfer. The receiving organization requests access to earlier results. The previous organization's AMS administrator approves access to results recorded by that organization. Receiving coaches can then view the granted results while assigned to that athlete. Previous coach notes remain restricted to their existing assignments. Cross-organization identity resolution avoids disclosing candidate records to unassigned staff.
+**Athlete identity and enrolment.** Resolve the athlete privately using the AMS number, an optional QR or a restricted match review. Neither a name match nor possession of a code proves identity. Do not expose an athlete directory. Support optional school ID or age-appropriate government ID uploads and a document-free route. Keep uploads disabled until access, review and deletion rules are approved. Audit duplicate resolution. Preserve record ownership, enrolments and corrections. An identity merge must never grant new access by itself.
+
+**Transfer.** Adding an enrolment leaves other enrolments active and shares no prior results. A transfer ends only the specified departing enrolment. Once authorized, assigned receiving staff see all prior finalized performance results across sources, including method and protocol context. Proposed implementation links existing results through a transfer grant with a cutoff. Exclude coach notes, identity evidence and later unrelated tests. Keep each result under its original organization and resolve its current approved revision. The approval process across sources is open.
 
 **Test day.** Open a draft event, select published test versions, and add eligible athletes to the roster. Record attendance at the event, then enter assessments and raw attempts. Save with the expected draft revision. The assigned tester reviews and finalizes the event. The command locks the event, rechecks the tester's assignment and applicable consent, validates attempt and roster states, computes results and writes the audit event together. An idempotency key returns the original receipt when the same finalization is retried.
 
@@ -57,16 +59,17 @@ These are logical SQL tables for review. The exact column types for domain value
 | Table | Important columns and keys | Relationship and invariant |
 | --- | --- | --- |
 | `programmes`, `districts` | `id`, `name` | Programme defines the reporting domain. District identifies geographic attribution. |
-| `organizations` | `id` PK, `programme_id` FK, `name`, `state` | A programme contains multiple organizations. |
-| `sites`, `teams` | `id` PK, `organization_id` FK. Site has `district_id`. Team has a site when designated. | Site and team references must belong to the same organization as the operation creating them. |
+| `organizations`, `programme_memberships` | Organization ID, name, type, sports and state. Membership links programme to organization and optionally a site with effective dates. | Independent operators may participate in multiple programmes or none. Type guides onboarding. |
+| `branches`, `sites`, `teams`, `team_sites` | Branch belongs to organization. Site belongs to branch and records location and district where known. Team belongs to organization. | Enforce same-organization references. Teams can use sites across branches. Provision exactly one initial branch and site per new organization. |
 | `staff_profiles`, `staff_assignments` | Profile ID references `auth.users(id)`. Assignment has `user_id`, `role`, `scope_type`, typed scope references and effective dates. | Check role and scope together. Use real FKs and a check constraint for the allowed target combination. The database owns assignment state. |
 | `organization_applications`, `staff_invitations` | Application state, contact, reviewer and optional unique approved organization reference. Invitation organization, role/scope, recipient, expiry, state and acceptance identity. | Application approval creates at most one organization. Invitation acceptance creates the intended assignment once. A pending record grants no access. |
-| `athletes`, `athlete_enrolments` | Athlete ID and programme reference. Enrolment links athlete and organization to site/team with start and end dates. | One programme identity can have multiple dated enrolments. Access derives from the authorized enrolment or a specific history grant. |
-| `athlete_history_grants` | Athlete, source and receiving organization, scope of approved performance history, approving actor, effective date and revocation date. | Only an active approval permits receiving coaches with an active assignment to read the granted prior performance results. Coach notes are excluded. |
+| `athletes`, `athlete_enrolments`, `enrolment_assignments` | Permanent athlete ID, unique AMS number. Enrolment has organization, local ID and dates. Separate dated links cover branches, sites and teams. | Simultaneous enrolments use one identity. Validate assignment scope against its organization. |
+| `identity_reviews`, `identity_evidence` | Restricted candidate references, review outcome, reviewer, optional private document reference and deletion deadline. | Proposed review model. Audit merges and preserve prior identifiers. Keep documents out of roster views, logs and history grants. |
+| `athlete_transfers`, `athlete_history_grants` | Athlete, departing and receiving enrolments, cutoff, authorization evidence, effective and revocation dates. | Require approved transfer scope and an active receiving assignment. Reference historical results across sources without changing ownership. No access while approval is unresolved. |
 | `athlete_identity_details`, `consent_records` | Identity details link to athlete. Consent records capture purpose, state, effective date and recorded-by identity. | Store identifiers and consent evidence separately from visible performance rows. Expose the minimum necessary fields to each role. |
 | `tests`, `test_versions` | Test category and ownership scope. Version has `test_id`, `version_no`, rules, units, inputs and publication state. | Unique version number per test. Published definitions are immutable. A local version is visible in its own organization. |
 | `test_windows`, `cohort_memberships` | Programme, period, eligible cohort and approved definition. | Preserve the report's eligibility inputs so membership changes cannot silently change past denominators. |
-| `test_events`, `event_tests` | Event organization/site, date, window, state and draft revision. Each `event_tests` row pins a published version. | One event can run several tests and each configured version appears once per event. |
+| `test_events`, `event_tests` | Event organization/branch/site, date, window, state and draft revision. Each `event_tests` row pins a published version. | One event can run several tests and each configured version appears once per event. |
 | `event_roster_entries` | Event, athlete enrolment and attendance state. Unique athlete per event. | Attendance is recorded once. A present athlete can defer an individual test. An absent athlete cannot produce a valid event result. |
 | `assessments`, `attempts` | Assessment references a roster entry and configured event test. Attempts have ordinal, valid/invalid state, method, side or split and measured data. | Roster and test must belong to the same event. Each roster/test combination has one assessment, with multiple attempts. |
 | `result_revisions`, `correction_requests` | Assessment reference, revision, result/unit, source attempts and correction reason. Requests track reviewer and outcome. | Preserve previous revisions. One current finalized revision per assessment. |
@@ -76,8 +79,13 @@ These are logical SQL tables for review. The exact column types for domain value
 
 ```mermaid
 erDiagram
-  PROGRAMMES ||--o{ ORGANIZATIONS : includes
-  ORGANIZATIONS ||--o{ SITES : manages
+  PROGRAMMES ||--o{ PROGRAMME_MEMBERSHIPS : includes
+  ORGANIZATIONS ||--o{ PROGRAMME_MEMBERSHIPS : joins
+  SITES o|--o{ PROGRAMME_MEMBERSHIPS : limits
+  ORGANIZATIONS ||--|{ BRANCHES : operates
+  BRANCHES ||--o{ SITES : contains
+  TEAMS ||--o{ TEAM_SITES : uses
+  SITES ||--o{ TEAM_SITES : hosts
   ORGANIZATIONS ||--o{ TEAMS : manages
   ORGANIZATIONS ||--o{ ATHLETE_ENROLMENTS : hosts
   ATHLETES ||--o{ ATHLETE_ENROLMENTS : has
@@ -115,8 +123,8 @@ RLS is PostgreSQL's filter for which rows a caller can read or change. The user'
 
 | Data or operation | Rule |
 | --- | --- |
-| Organization, site, team and staff directory | Scope reads to the caller's active assignment. Limit organization provisioning and staff role changes to authorized commands. Staff cannot grant authority above their own scope. |
-| Athlete roster and history | Derive local access through permitted enrolment or event assignment. Cross-organization history access requires an active history grant and a current assignment to the receiving athlete. The grant applies to approved prior performance results and their interpretation fields. Coach notes keep their own scope. |
+| Organization, branch, site, team and staff directory | Scope reads to the caller's active assignment. Limit organization provisioning and staff role changes to authorized commands. Staff cannot grant authority above their own scope. |
+| Athlete roster and history | Derive local access through permitted enrolment or event assignment. Cross-organization history access requires an active history grant and a current assignment to the receiving athlete. The grant applies to all prior finalized performance results covered by the authorized transfer and their interpretation fields. Coach notes keep their own scope. |
 | Identity and consent | Keep base tables outside the exposed schema. Return limited data through checked operations for specifically authorized duties. RLS filters rows. Private columns need separate grants or projections. |
 | Protocol versions | Permit shared published versions within the programme and local versions in the owning organization. Publishing and supersession are checked writes. |
 | Events, attendance, attempts and results | Read within assigned scope. Check both the existing row and proposed state during any allowed direct update. Finalization and corrections use commands that enforce scope, state, membership, consent and cross-table consistency. |
@@ -128,13 +136,15 @@ Enable RLS on exposed tables, pair it with explicit table grants, and test `USIN
 
 ## Implementation order and open questions
 
-1. Implement organizations, sites, teams, staff profiles and scoped assignments. Add the admin-led invite flow and its authorization checks. Prove that first-admin acceptance and retries are safe.
+1. Implement organizations, branches, sites, teams, staff profiles and scoped assignments. Add the admin-led invite flow and its authorization checks. Prove that first-admin acceptance and retries are safe.
 2. Add organization applications on the same approval and provisioning workflow. Implement the roster and consent-state interfaces after settling athlete history scope.
 3. Add protocol versions, events, attendance, attempts, finalization and correction revisions. Add retest history and scoped aggregate reporting.
 4. Build the workflows and empty states before populating the verification environment. Then test at least two organizations and two sites, including assignment revocation, cross-scope denial, pending invitations, correction history and aggregate disclosure.
 
 | Decision to confirm | Draft recommendation |
 | --- | --- |
+| Who authorizes full-history transfers? | Set the athlete or guardian role, source verification, objections, cutoff and revocation before exposing results. |
+| How are uncertain matches handled? | Proposed restricted review queue with reversible merges and no second permanent ID while a likely duplicate is pending. |
 | What does the coach deliver after testing? | Begin with a result summary, a development priority and a retest date. Confirm whether structured training plans belong in the first release. |
 | What can programme or government readers see? | Approved aggregates with restricted filters. Agree the reporting grain and minimum sample rule before live reporting. |
 | Who approves and records live youth-data permissions? | Name the responsible operator, define who may record or withdraw authorization, and settle data handling before live enrolment. |

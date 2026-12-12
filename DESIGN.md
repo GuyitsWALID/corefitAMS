@@ -9,21 +9,27 @@ Use the original Core Fit gym application as the visual reference. Its source us
 | Typography | Outfit for page and section headings. Inter for navigation, labels, forms and tables. |
 | Color | Begin with the original muted teal hue (174°) and light neutral surfaces. Use darker text for primary actions or a darker button tone where needed for legibility. Match semantic colors for success, warnings and errors, with a text or icon cue. |
 | Surfaces | White panels over a light gray page, subtle borders and the original 0.75rem base radius. Use cards for bounded tasks and tables for scanning records. |
-| Navigation | Collapsible sidebar on desktop, sticky header and slide-out drawer on phones. Put the active organization and, where relevant, site in the header. Show links by assigned role and verify access on the server. |
+| Navigation | Collapsible sidebar on desktop, sticky header and slide-out drawer on phones. Put the active organization and, where relevant, branch and site in the header. Show links by assigned role and verify access on the server. |
 | Controls | Reuse the visual conventions of the original's Tailwind, shadcn and Lucide stack. Use labeled inputs, keyboard focus, and explicit feedback for saving, empty states and failures. |
 
 ## Workspace layout
 
 - **Home** shows the next task for the signed-in role. For example, an organization admin can finish setup and a coach can open an assessment in progress.
-- **Organizations** lets system admins create organizations, send first-admin invites and review applications. Organization admins manage their own sites, teams and staff assignments.
+- **Organizations** lets system admins create organizations, send first-admin invites and review applications. Organization admins manage their own branches, sites, teams and staff assignments.
 - **Athletes** opens an assigned roster and an athlete's assessment history. Measurements show units, date, protocol and method.
 - **Assessments** contains the protocol library and test events. Take attendance once per event. On a phone, enter one test station at a time with protocol instructions and units next to the fields. Show the coach which athletes still need an entry, then review and finalize.
 - **Reports** shows eligible athletes, event attendance, valid completions and comparable baseline–retest pairs. Keep raw-unit progress and the number of contributing athletes visible together.
+
+## Guided setup and enrolment
+
+Collect organization name, type, location, contact details, sports, team or group preferences and primary administrator. Use answers to suggest terminology and dashboard tasks. Keep capabilities independent of type. Invite the administrator after creation or application approval. On acceptance show the default branch and site, then offer staff invitations, teams and extra venues. Skip detailed configuration for a single location.
+
+Let staff enter an AMS number, scan an optional QR or continue without either. Offer optional school or age-appropriate government ID once document handling is approved. Keep a route without uploads. Show a pending verification state without revealing possible matches. Distinguish adding another enrolment from transferring. For an authorized transfer show complete prior finalized results with source labels, keeping incompatible methods separate and private notes hidden.
 
 ## First screens
 
 1. **Sign in and accept an invite.** Use the Core Fit form style and show the organization linked to the invitation.
 2. **Organizations list and create form.** Let the system admin see which organizations have received or accepted their first-admin invite.
-3. **Organization settings.** Show staff, sites and teams as straightforward sections with their own empty states and actions.
+3. **Organization settings.** Show staff, branches, sites and teams as straightforward sections with their own empty states and actions.
 
 Review these screens against the gym application at desktop and phone widths before extending the layout to athlete and assessment pages. The visual direction is based on the gym application's source. Pixel-level review is still pending.

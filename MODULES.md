@@ -4,9 +4,9 @@ One shared application supports all participating organizations. The first relea
 
 | Order | Module | Owns | Ready when |
 | --- | --- | --- | --- |
-| 1 | Workspace and access | Sign-in, role-aware navigation, organization and site context, staff assignments and permission enforcement. | Staff can enter an assigned workspace, and the server rejects reads and writes outside their assignment. |
-| 2 | Organization onboarding | Admin-created organizations, first-admin invitations, applicant submissions and Core Fit approval. Build admin-created onboarding first. | The intended recipient can accept the invitation. An application grants access only after approval and acceptance. Retrying approval creates one organization. |
-| 3 | Athlete registry | Athlete identity, team and site enrolment, participation eligibility and consent status. | Staff can manage assigned athletes and the assessment workflow uses the athlete's recorded eligibility. |
+| 1 | Workspace and access | Sign-in, role-aware navigation, organization, branch and site context, staff assignments and permission enforcement. | Staff can enter an assigned workspace, and the server rejects reads and writes outside their assignment. |
+| 2 | Organization onboarding | Guided profile, default branch and site, first-admin invitations, applicant submissions and Core Fit approval. Build admin-created onboarding first. | The intended recipient can accept the invitation. An application grants access only after approval and acceptance. Retrying approval creates one organization. |
+| 3 | Athlete registry | Universal identity, optional ID evidence, duplicate review, simultaneous enrolments, branch/site/team assignments, full-history transfers, participation eligibility and consent status. | Staff can manage assigned athletes and the assessment workflow uses the athlete's recorded eligibility. |
 | 4 | Protocol library | Shared and organization-local tests, units, equipment and method, attempt rules, scoring and versions. | A published test can be selected for an event. Existing results retain the version used when tested. |
 | 5 | Assessment events | Roster, event attendance, station entry, raw attempts, review, finalization and corrections. | An athlete can attend and defer a test. Corrections preserve the original result and finalization can be retried safely. |
 | 6 | Athlete review and retest | Compatible result history, method context and retest workflow. | The coach can compare eligible results in their original units. Decide how much feedback or training planning belongs in this module before building those features. |
@@ -14,8 +14,8 @@ One shared application supports all participating organizations. The first relea
 
 ## Where development begins
 
-Start with **Workspace and access** plus the admin-created path in **Organization onboarding**. Implement the Core Fit app shell and empty states, authentication, organization/site/team structure, scoped staff membership, and the first-admin invitation. The rest of the modules rely on the organization and staff assignment.
+Start with **Workspace and access** plus the admin-created path in **Organization onboarding**. Implement the Core Fit app shell and empty states, authentication, organization/branch/site/team structure, scoped staff membership, and the first-admin invitation. The rest of the modules rely on the organization and staff assignment.
 
-Before implementing the athlete and assessment modules, specify the operation-level permissions, which existing test-event states a coach can edit, and which role approves corrections. Before building coaching plans, decide what the first release gives an athlete after a test day. Publishing the live battery and setting consent, hosting and report release rules are pre-launch decisions.
+Before implementing the athlete and assessment modules, specify the operation-level permissions, which existing test-event states a coach can edit, and how to assign the independent correction reviewer and authorize history transfers. Before building coaching plans, decide what the first release gives an athlete after a test day. Publishing the live battery and setting consent, hosting and report release rules are pre-launch decisions.
 
 Build the first-release modules and wire their workflows before populating the app with test data. Unit checks can use inputs in memory and the app can be exercised in empty states during construction. After implementation, populate a verification environment with synthetic organizations and assessment events to check the complete workflow. Production data comes after the launch approvals.
