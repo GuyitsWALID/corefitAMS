@@ -24,6 +24,8 @@ flowchart LR
 
 ## Roles and day-to-day workflows
 
+One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Recheck permissions and any required second factor on entry and switching. Clear the previous workspace's visible records, filters and selections. Keep offline drafts bound to their original user, organization and event. Reject out-of-scope links and requests on the server.
+
 Each staff account may have multiple assignments. An assignment defines the job and its reach. For example, a person can be a coach at one site and an organization administrator elsewhere. Platform administration, organization operations, coaching, and reporting are distinct permissions.
 
 | Role | What the person does | Access and handoff |

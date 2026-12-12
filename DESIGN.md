@@ -14,6 +14,19 @@ Use the original Core Fit gym application as the visual reference. Its source us
 
 ## Workspace layout
 
+One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Show the current workspace and relevant branch or team in the header. A single assignment can open directly. Show the switcher when multiple workspaces are available.
+
+| Workspace | Role | Example home task |
+| --- | --- | --- |
+| Platform | System Administrator | Review applications, invite administrators and resolve escalated transfers. |
+| Platform | Programme Lead | Publish approved tests, monitor coverage and review district reports. No individual athlete browsing. |
+| Organization | Organization Administrator | Manage branches, sites, staff invitations, permissions and transfers. |
+| Organization | Branch Manager | Coordinate assigned sites and review incomplete events in the current branch. |
+| Organization | Head Coach | Review assigned teams, development objectives and authorized correction requests. |
+| Organization | Performance Coach | Resume an assigned station, enter attempts and confirm synchronization. |
+
+Platform navigation covers Dashboard, Organizations, Applications, Programme Management, Assessment Library, Government Reports, Transfer Requests, Identity Resolution, Audit Logs and Platform Settings. Organization navigation covers Dashboard, Athletes, Teams and Groups, Assessments, Development Plans, Recovery, Reports, Branches and Sites, Staff and Settings. Show each destination and action only where permitted.
+
 - **Home** shows the next task for the signed-in role. For example, an organization admin can finish setup and a coach can open an assessment in progress.
 - **Organizations** lets system admins create organizations, send first-admin invites and review applications. Organization admins manage their own branches, sites, teams and staff assignments.
 - **Athletes** opens an assigned roster and profile. Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.
