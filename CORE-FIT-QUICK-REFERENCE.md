@@ -63,6 +63,10 @@ Prepare an assigned event online. Offline, coaches can view the downloaded roste
 
 The first release includes Individual Development Plans (IDPs). Assigned coaches record strengths, areas for improvement and recommendations. Each athlete can have multiple objectives with a priority, assessment metric, baseline, target, responsible coach, review period, retest date and status. Review compatible retests against each objective. Detailed workouts, exercise libraries and daily schedules remain outside the first release.
 
+## Consent and assent
+
+Support signed paper forms with optional evidence upload, secure digital links for guardians without AMS accounts, approved in-person confirmation and eligible adult self-consent. Track registration, assessment, identification photos, recovery data, cross-organization sharing and optional media use separately. Check each required purpose independently. Only an applicable, current grant satisfies a required consent check. Declining optional media use leaves unrelated permissions unchanged. Record any required athlete assent separately. Confirm permitted methods and eligibility with local legal and safeguarding reviewers before live use.
+
 ## Notifications
 
 Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Defer SMS and WhatsApp. Open a notification to review the task. Marking it read does not complete the task.

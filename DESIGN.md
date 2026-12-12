@@ -46,6 +46,12 @@ Show shared and local tests in one library. Offer **Create local test** and **Du
 
 Configure the name, category, instructions, eligible groups, equipment, method, measurements, units, attempt limits, rest, validation, scoring and improvement direction. Offer only compatible scoring choices. Preview the generated station form and a sample result before publication. Show comparable progress in the test's original units. Editing a published definition starts a new version.
 
+## Consent and assent
+
+Show a separate status per purpose with the date, method and form version. Explain which action is blocked and why. Separate the required identification photo from optional media use. Show coaches only the status needed for their task. Limit evidence and withdrawal history to authorized staff.
+
+Let staff record receipt of a paper form with optional upload, document approved in-person confirmation, record eligible adult self-consent or send a guardian link. The guardian reviews the form and decides each purpose without an account. Show confirmation and a clear route to request withdrawal.
+
 ## Notification centre
 
 Show unread counts, history, task links and due dates in the staff workspace. Let staff mark notices as read independently of completing tasks. Offer per-category delivery preferences, optional daily or weekly summaries and an explicit browser push opt-in. Explain locked essential notices. If access changes, hide restricted context and direct the user back to their workspace.
