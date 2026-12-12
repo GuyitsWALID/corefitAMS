@@ -32,6 +32,8 @@ In the organization dashboard, **Move between branches** updates assignments wit
 
 Choose an athlete, group or team. Let a solo coach proceed directly to entry. For a multi-coach event, select a lead and assign stations. Coaches can switch among their assigned stations. Show shared attendance, live completion by station and clear saving, saved and conflict states. Preserve unsaved input when a conflict occurs. The lead reviews the latest confirmed entries and outstanding exceptions before finalizing.
 
+Offer **Prepare for offline use** while connected and confirm when the assigned roster and instructions are available. Show **Saved on this device**, **Syncing**, **Synced**, **Conflict** or **Rejected** per change. Show a pending count and the last server refresh. Never imply that local drafts are visible to the lead. Explain disabled online actions and warn before signing out with pending changes.
+
 ## Assessment builder
 
 Choose how valid attempts contribute to each score. For best overall, select the deciding metric and show the winning attempt. For independent best values, show the source attempt beside each value. Offer minimum, maximum, mean, sum, success count and separate side scores where compatible. Preview the score before publication. Published rules are read-only. Offer a new version for changes.
