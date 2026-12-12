@@ -20,6 +20,8 @@ The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill 
 
 ## Organization and athlete records
 
+After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later. Football is the only selectable sport at launch. Show Basketball, Athletics, Volleyball, Swimming, General fitness and Other sports as disabled choices, each labeled “Coming soon”.
+
 Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.
 
 Each active organization enrolment has exactly one primary branch and may have additional branches. Use the default branch automatically for a single-branch organization. Date assignment changes and preserve history. Count the athlete once under the primary branch for roster totals as of the reporting date. Record the actual branch and site for each assessment.
