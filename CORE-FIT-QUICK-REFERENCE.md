@@ -59,7 +59,7 @@ Start with a roster screen that copies session context across the squad. Coaches
 
 ## How new tests enter the library
 
-1. A coach proposes a drill or creates an organization-scoped draft from a template. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
+1. Authorized staff can start a local draft from supported fields or duplicate an accessible test. The copy has its own history and never inherits government reporting status. They supply instructions, source, equipment, eligible group and how it is scored. A simple local tracking drill can use an approved count, time, distance or rubric template.
 2. The Core Fit Programme Lead publishes shared reporting standards after government approval. Staff with local publishing permission can publish academy-local tests. Coaches can enter both for assigned athletes and add observations alongside the scored result.
 3. A change to distance, start, equipment method, metric or scoring creates a new version. Older results keep their original definition. An incomplete, deferred or invalid result never becomes a numerical zero.
 4. The system calculates results from raw attempts using the rules supported by the published template. Coaches enter gym measurements manually for the pilot and record the actual method and equipment. File imports are a later capability.

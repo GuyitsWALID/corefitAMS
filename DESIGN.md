@@ -28,6 +28,12 @@ Require separate fields for the athlete's given name, father's name and grandfat
 
 In the organization dashboard, **Move between branches** updates assignments without a sharing request. **Transfer athlete** shows complete verified physical assessment history as automatically included. Give the outgoing administrator checkboxes only for supplementary items such as development priorities and feedback marked for sharing. Leave those unchecked by default. Never offer private coaching notes or identity evidence.
 
+## Assessment builder
+
+Show shared and local tests in one library. Offer **Create local test** and **Duplicate as local draft** to authorized staff. Keep the shared original unchanged. Show the source and label copies as local, outside government reporting.
+
+Configure the name, category, instructions, eligible groups, equipment, method, measurements, units, attempt limits, rest, validation, scoring and improvement direction. Offer only compatible scoring choices. Preview the generated station form and a sample result before publication. Show comparable progress in the test's original units. Editing a published definition starts a new version.
+
 ## Programme Lead dashboard
 
 1. **Assessment library.** Set the designated test per category, instructions, demonstrations, units, equipment, attempts, rest, eligibility, validation and scoring. Indicate government reporting status. Publish changes as new versions.
