@@ -30,6 +30,8 @@ In the organization dashboard, **Move between branches** updates assignments wit
 
 ## Assessment builder
 
+Choose how valid attempts contribute to each score. For best overall, select the deciding metric and show the winning attempt. For independent best values, show the source attempt beside each value. Offer minimum, maximum, mean, sum, success count and separate side scores where compatible. Preview the score before publication. Published rules are read-only. Offer a new version for changes.
+
 Let staff add multiple measurements, choose approved calculations and include qualitative observations. Group inputs by attempt and label sides or splits. Show calculated values as read-only with their units, source readings and an explanation when an input is missing. Give each numeric metric its own trend. Mark the designated reporting metric and keep observations out of aggregate reports.
 
 Show shared and local tests in one library. Offer **Create local test** and **Duplicate as local draft** to authorized staff. Keep the shared original unchanged. Show the source and label copies as local, outside government reporting.
