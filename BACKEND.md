@@ -26,6 +26,8 @@ flowchart LR
 
 One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Recheck permissions and any required second factor on entry and switching. Clear the previous workspace's visible records, filters and selections. Keep offline drafts bound to their original user, organization and event. Reject out-of-scope links and requests on the server.
 
+Combine a person's assignments within one organization in a single workspace. Let them choose and rearrange permitted dashboard widgets and set a preferred landing page per organization. Keep other organizations and the platform separate. Key layout preferences by user and organization. Store widget identifiers, order and landing page only. Recheck each widget query against current assignments. Deduplicate overlapping data by record ID. Ignore inaccessible preferences and fall back to the authorized dashboard when a landing page is no longer available.
+
 Each staff account may have multiple assignments. An assignment defines the job and its reach. For example, a person can be a coach at one site and an organization administrator elsewhere. Platform administration, organization operations, coaching, and reporting are distinct permissions.
 
 | Role | What the person does | Access and handoff |

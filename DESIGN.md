@@ -16,6 +16,8 @@ Use the original Core Fit gym application as the visual reference. Its source us
 
 One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Show the current workspace and relevant branch or team in the header. A single assignment can open directly. Show the switcher when multiple workspaces are available.
 
+Combine a person's assignments within one organization in a single workspace. Let them choose and rearrange permitted dashboard widgets and set a preferred landing page per organization. Keep other organizations and the platform separate. List the organization once in the switcher. Show each permitted navigation item once. Label widgets with the branch or team they cover. Offer **Customize dashboard** to show, hide and reorder widgets or select a landing page.
+
 | Workspace | Role | Example home task |
 | --- | --- | --- |
 | Platform | System Administrator | Review applications, invite administrators and resolve escalated transfers. |
