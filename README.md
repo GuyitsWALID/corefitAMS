@@ -2,7 +2,7 @@
 
 Core Fit AMS is a staff workspace for athlete assessments, test-event attendance, and progress over time.
 
-Independently run gyms and academies each manage their own branches and sites. One athlete can enrol with several organizations. A shared identity alone grants no access to another organization's results. Full prior performance history follows an authorized transfer. Approval details remain open.
+Independently run gyms and academies each manage their own branches and sites. One athlete can enrol with several organizations. A shared identity alone grants no access to another organization's results. Full prior performance history follows an authorized transfer. The System Administrator decides disputed or unanswered transfer requests. Each active enrolment has one primary branch and may include additional branches.
 
 - [Research and assessment protocols](research/README.md)
 - [Design](DESIGN.md)

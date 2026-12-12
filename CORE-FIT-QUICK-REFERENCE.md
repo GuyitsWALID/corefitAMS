@@ -20,6 +20,12 @@ The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill 
 
 ## Organization and athlete records
 
+Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.
+
+Each active organization enrolment has exactly one primary branch and may have additional branches. Use the default branch automatically for a single-branch organization. Date assignment changes and preserve history. Count the athlete once under the primary branch for roster totals as of the reporting date. Record the actual branch and site for each assessment.
+
+The receiving organization requests a transfer. Record the athlete's or guardian's applicable authorization before notifying the outgoing Organization Administrator. They can approve or dispute. Disputes and unanswered requests go to the System Administrator for a final decision. Silence never grants access. Audit each step.
+
 Each independent gym or academy starts with one default branch and site. Teams can use multiple venues. Find an athlete through a restricted identity check with or without an AMS number, QR or optional ID evidence. Require separate fields for the athlete's given name, father's name and grandfather's name and date of birth. Require a profile photo by default and collect it only with permission. If declined, an Organization Administrator may approve a documented alternative identity check. School and age-appropriate government ID documents remain optional. A matching ID and photo can support an exception review. The AMS automates routine identity checks before issuing a number. Reuse a confirmed identity. Keep uncertain matches provisional without exposing another roster or automatically merging profiles. Existing administrators handle exceptions. No separate verification post is required.
 
 A suspected duplicate gets a provisional enrolment without a second permanent AMS number. Staff may record provisional assessments only with valid consent and eligibility. Keep results pending until the case is linked to an existing identity or a new one is confirmed. Adding a second enrolment shares no history. An authorized transfer carries all prior finalized performance results with their source and method. Keep private coaching notes separate.
