@@ -60,6 +60,8 @@ Offer **Import past results** separately from **Import roster**. Preview the ath
 
 Show counts for ready rows and each issue alongside the total number of distinct rows. Let an authorized Organization Administrator or designated Head Coach choose **Approve ready rows** with the exact count in scope. Keep flagged rows out of the selection and open each with its source value and reason. After approval, show accepted and pending counts. Display evidence verification separately from acceptance.
 
+From import history, offer **Reverse entire import** and **Reverse selected rows** to authorized staff. Preview affected and unaffected counts, athlete histories, personal bests, recovery comparisons, reports and development plans. Collect a reason and send the request to a different authorized reviewer. Keep results active while pending. After approval show reversed rows, items needing review and **Import corrected results**.
+
 ## Guided athlete import
 
 Offer **Add athlete** and **Import roster** from Athletes and the onboarding checklist. Provide Excel and CSV templates, or let staff map an existing file. Show sample values, date interpretation and any unmapped required columns before validation.

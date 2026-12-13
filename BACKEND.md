@@ -61,6 +61,12 @@ The AMS provides six fixed role templates. Organization Administrators can enabl
 
 ### Historical assessment imports
 
+#### Reversals
+
+Authorized staff can request reversal of a whole historical import or selected rows. Preview affected athlete histories, personal bests, recovery comparisons, reports and development plans. Require a reason and approval by a different authorized reviewer. Preserve originals and the audit trail, recalculate affected statistics, flag dependent records for review and allow a corrected import. Bind the request to the exact accepted row revisions in the preview. Recheck scope and reject self-approval or stale selections before applying changes. Record requester, reviewer, reason, timestamps and row references. Mark selected rows reversed atomically and make retries idempotent. Exclude reversed revisions from current calculations. Preserve issued report versions and link corrected imports to the reversal.
+
+#### Validation and acceptance
+
 Check athlete matches, duplicate results, dates, units, valid ranges, protocol compatibility, missing methods and suspicious values before approval. An authorized Organization Administrator or designated Head Coach can approve validated historical results in bulk within their scope. Review flagged rows individually. Record the approver, timestamp, original source and verification status for each decision. Batch approval alone leaves unverified measurements unverified. At approval, recheck permissions, row scope and validation on the server. Accept only unchanged, ready rows from the reviewed selection. Return changed rows for review. Link each accepted row to its batch decision and make retries idempotent.
 
 Import historical assessments from Excel or CSV separately from roster registration in the first release. Match existing athletes, map tests and metrics, check dates and units, record known methods and equipment, and flag missing details. Require authorized review before acceptance. Preserve source history and label imported results.

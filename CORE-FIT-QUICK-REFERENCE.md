@@ -26,6 +26,8 @@ Import historical assessments from Excel or CSV separately from roster registrat
 
 An authorized Organization Administrator or designated Head Coach can approve validated historical results in bulk within their scope. Review flagged rows individually. Record the approver, timestamp, original source and verification status for each decision. Batch approval alone leaves unverified measurements unverified.
 
+Authorized staff can request reversal of a whole historical import or selected rows. Preview affected athlete histories, personal bests, recovery comparisons, reports and development plans. Require a reason and approval by a different authorized reviewer. Preserve originals and the audit trail, recalculate affected statistics, flag dependent records for review and allow a corrected import.
+
 After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later. Football is the only selectable sport at launch. Show Basketball, Athletics, Volleyball, Swimming, General fitness and Other sports as disabled choices, each labeled “Coming soon”.
 
 Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.
