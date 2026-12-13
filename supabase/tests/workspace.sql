@@ -11,6 +11,7 @@ grant usage on schema auth to authenticated;
 \ir ../migrations/20261213000100_workspace_foundation.sql
 \ir ../migrations/20261213000200_staff_scope.sql
 \ir ../migrations/20261213000300_invitations.sql
+\ir ../migrations/20261213000400_localized_content.sql
 
 set search_path = ams_private, public;
 insert into auth.users values (gen_random_uuid()) returning id as coach \gset
@@ -68,5 +69,6 @@ do $$ begin
   assert not exists (select 1 from organizations);
 end $$;
 reset role;
+\ir foundation.sql
 \ir invitations.sql
 rollback;

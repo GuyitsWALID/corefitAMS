@@ -6,8 +6,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../verify-01-foundation/tasks.md)
 
-- [ ] 1.1 Verify workspace payloads for zero, one and multiple assignments. (P07, P78)
-- [ ] 1.2 Keep calendar days stable in storage and return localized protocol content. (P50, P51)
+- [x] 1.1 Verify workspace payloads for zero, one and multiple assignments. (P07, P78)
+- [x] 1.2 Keep calendar days stable in storage and return localized protocol content. (P50, P51)
 - [ ] 1.3 Isolate auth, databases, storage, secrets and test notification targets. (P76)
 
 ## 2. Staff access integration
@@ -94,3 +94,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 10.1 Bind the authorized person to each athlete and revoke obsolete grants. (P79)
 
 ## Evidence
+
+- 1.1–1.3 local checks. Passed `python supabase/tests/run.py` and `python checks/workspace.py` with zero, exact one (contracts/staff-access.json) and multiple grants. Tested PostgreSQL date storage around Pagume 6 and New Year in three time zones with English, Amharic and fallback content. Reviewed invoker access and removed inherited libpq overrides. Calendar conversion is a client/integration check. 1.3 stays open for provider separation of Auth, storage, credentials and notification environments.
