@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Notice } from './notices'
 
 const categories = ['Assessment reminders','Development reviews','Report updates'] as const
 type Category = typeof categories[number]
@@ -19,7 +20,17 @@ function readChoices(key: string): Choices {
   return fallback
 }
 
-export function Notifications({ account }: { account:string }) {
+const labels = {entry:'Record attempts', finalize:'Finalize results', manage_invitations:'Staff invitations'}
+interface Props {
+  account: string
+  items: Notice[]
+  connected: boolean
+  read: Set<string>
+  mark: (id:string) => void
+  open: (item:Notice) => void
+}
+
+export default function Notifications({ account, items, connected, read, mark, open }: Props) {
   const key = 'ams:notifications:' + account
   const [choices, setChoices] = useState(() => readChoices(key))
   const [permission, setPermission] = useState(() =>
@@ -43,7 +54,22 @@ export function Notifications({ account }: { account:string }) {
     } catch { setMessage('Permission request unavailable. Email choices are unchanged.') }
     finally { setRequesting(false) }
   }
-  return <section className="panel">
+  const unread = items.filter(item=>!item.read_at && !read.has(item.id))
+  return <>
+  <section className="panel">
+    <h2>History</h2>
+    {!connected ? <p>Notification history is not connected yet.</p> :
+      <p role="status">{unread.length} unread · {items.length} total</p>}
+    {items.map(item=><article key={item.id}>
+      <strong>{labels[item.required_action]}</strong>
+      <p>{item.category} · Due <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
+      <div className="actions">
+        <button onClick={()=>open(item)}>Open workspace task</button>
+        {item.read_at || read.has(item.id) ? <span>Read</span> : <button onClick={()=>mark(item.id)}>Mark as read</button>}
+      </div>
+    </article>)}
+  </section>
+  <section className="panel">
     <h2>Notification preferences</h2>
     <p>These settings apply to this tab. Account sync, email summaries and push delivery are not connected yet.</p>
     <label className="check"><input disabled checked type="checkbox" readOnly/>Security and administrative notices</label>
@@ -59,11 +85,13 @@ export function Notifications({ account }: { account:string }) {
         onChange={e=>change({summary:e.target.value as Schedule})}>
         {['Off','Daily','Weekly'].map(period=><option key={period}>{period}</option>)}
       </select></label>
+      {choices.summary !== 'Off' && <p>{choices.summary} summary preview · {choices.email.length
+        ? choices.email.join(', ') : 'No optional alerts selected'}. Essential notices stay separate.</p>}
       {permission==='unsupported' ? <p>Browser push is unavailable.</p> :
         permission==='denied' ? <p>Push blocked. Change browser permissions to opt in.</p> :
         choices.push && permission==='granted' ? <button onClick={()=>change({push:false})}>Turn off push preference</button>
           : <button onClick={optIn}>Allow browser notifications</button>}
     </fieldset>
     <p role="status">{message}</p>
-  </section>
+  </section></>
 }

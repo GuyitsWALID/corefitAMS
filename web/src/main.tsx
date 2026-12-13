@@ -1,9 +1,10 @@
-import { Notifications } from './notifications'
+import { notices } from './notice-source'
+import { history } from './notices'
 import { Preferences, usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
@@ -11,13 +12,15 @@ import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import { available, scopeLabel } from './workspace'
 
+const Notifications = lazy(() => import('./notifications'))
+
 const guide = [
   ['Request workspace access', 'Ask your organization administrator for an invitation using your staff email. If your invitation has expired, ask for a new one.'],
   ['Prepare an event', 'Confirm the team, venue, published protocol and assigned station with the event lead. Check availability before testing.'],
   ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
 ]
 
-function App({ account, context, controls, roles, api, finish, notice, selected, refresh, enroll }: Staff) {
+function App({ account, context, controls, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
   const rows = context.assignments
   const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
   if (roles.length) organizations.set('platform', 'Core Fit platform')
@@ -28,7 +31,10 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
   const target = current ?? (scopes.length === 1 ? scopes[0] : undefined)
   const can = (action: string) => target && available(rows, target, action)
   const platform = org === 'platform'
-  const [view, setView] = useState('')
+  const items = history(notices ?? [], account, target)
+  const unread = items.filter(item => !item.read_at && !read.has(item.id)).length
+  const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
+    ? 'manage' : destination?.required_action ?? '')
   const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
   actions.push(['notifications','Notifications'])
   actions.push(['accept','Join workspace'])
@@ -52,7 +58,7 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
       <button title="Getting started" aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
       {actions.map(([action,label]) => <button key={action} aria-label={label} title={label}
         aria-current={!help && action===view ? 'page' : undefined} onClick={() => open(action)}>
-        <ClipboardList/><span>{label}</span></button>)}
+        <ClipboardList/><span>{label}{action==='notifications' && unread>0 ? ' ('+unread+')' : ''}</span></button>)}
       {controls}
     </nav>
   </>
@@ -90,7 +96,10 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
-        {!help && view==='notifications' ? <Notifications account={account}/> :
+        {!help && view==='notifications' ? <Suspense fallback={<p role="status">Loading notifications…</p>}>
+          <Notifications account={account} items={items} read={read} connected={notices !== undefined}
+            mark={mark} open={item=>refresh(item.assignment_id,item)}/>
+        </Suspense> :
           !help && view==='accept' ? <Accept api={api} finished={finish}/> :
           !help && view==='manage' && manager && target ? <Invitations api={api} target={target}/> :
           help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">

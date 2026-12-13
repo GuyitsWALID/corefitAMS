@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { useEffect, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
 import { parsePlatform, type PlatformRole, parseWorkspace, type WorkspaceContext } from './workspace'
 
@@ -62,7 +63,10 @@ export interface Staff {
   notice?: string
   finish: (message:string) => void
   selected?: string
-  refresh: (selected?: string) => void
+  refresh: (selected?: string, destination?: Notice) => void
+  destination?: Notice
+  read: Set<string>
+  mark: (id:string) => void
   enroll?: () => void
 }
 type Screen = { context: WorkspaceContext, roles: PlatformRole[], verified: boolean }
@@ -75,7 +79,15 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   const [notice, notify] = useState<string>()
   const [selected, select] = useState<string>()
   const leaving = screen === 'leaving' || screen === 'locked'
-  function refresh(next?: string) { notify(undefined); select(next); setScreen('loading'); setRevision(n => n + 1) }
+  const [read, setRead] = useState(new Set<string>())
+  const [destination, setDestination] = useState<Notice>()
+  function refresh(next?: string, link?: Notice) {
+    setDestination(link)
+    notify(undefined)
+    select(next)
+    setScreen('loading')
+    setRevision(n => n + 1)
+  }
   useEffect(() => {
     if (leaving) return
     let current = true
@@ -104,6 +116,12 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
       const context = parseWorkspace(response.data)
       const roles = parsePlatform(platform.data)
       if (roles.length && !verified) throw Error()
+      if (destination && (destination.recipient !== session.user.id ||
+          !context.assignments.some(row => coversNotice(row,destination)))) {
+        setDestination(undefined)
+        select(undefined)
+        notify('This task is no longer available. Choose an authorized workspace.')
+      }
       setScreen({ context, roles, verified })
     }
     void load().catch(() => { if (current) setScreen('retry') })
@@ -123,7 +141,8 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   }
   const controls = <button disabled={screen === 'leaving'} onClick={signOut}>Sign out everywhere</button>
   if (typeof screen === 'object' && 'context' in screen) return children({
-    account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh,
+    account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh, destination,
+    read, mark: id => setRead(current => new Set(current).add(id)),
     notice, finish: message => { refresh(); notify(message) },
     enroll: screen.verified ? undefined : () => setScreen({ optional: true })
   })

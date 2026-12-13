@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -23,6 +24,7 @@ let failLogout = false
 
   const {output} = await build({
     envFile:false, logLevel:'error',
+    resolve:{alias:{'./notice-source':resolve('tests/notice-fixture.ts')}},
     define:{
       'import.meta.env.VITE_SUPABASE_URL':JSON.stringify('https://api.test'),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify('sb_publishable_fixture')
@@ -170,6 +172,22 @@ try {
   await choose('Assignment scope',yeka.assignment_id)
   await click('Record attempts')
   assert.equal(await page.getByText('Finalize results',{exact:true}).count(),0)
+  await click('Notifications')
+  await see('1 unread · 1 total')
+  await click('Mark as read')
+  await see('0 unread · 1 total')
+  await click('Assessments')
+  await click('Notifications')
+  await see('0 unread · 1 total')
+  await click('Open workspace task')
+  await see('Record attempts · No assigned events.')
+  await click('Notifications')
+  await see('0 unread · 1 total')
+  context={assignments:[bole,other]}
+  await click('Open workspace task')
+  await see('This task is no longer available. Choose an authorized workspace.')
+  assert.equal(await page.getByText('Record attempts',{exact:true}).count(),0)
+  console.log('Notice history, filtering, read status and revoked task link passed')
   await choose('Workspace',other.organization_id)
   await see('No assessment actions assigned in this scope.')
   assert.equal(await page.getByText('Record attempts').count(),0)
@@ -182,6 +200,7 @@ try {
   assert(await page.getByLabel('Security and administrative notices').isDisabled())
   await page.getByLabel('Assessment reminders').check()
   await page.getByLabel('Email summary').selectOption('Daily')
+  await see('Daily summary preview · Assessment reminders. Essential notices stay separate.')
   await click('Allow browser notifications')
   await see('Push blocked. Change browser permissions to opt in.')
   assert(await page.getByLabel('Assessment reminders').isChecked())
@@ -192,6 +211,7 @@ try {
   })
   await click('Notifications')
   assert.equal(await page.getByLabel('Email summary').inputValue(),'Weekly')
+  await see('Weekly summary preview · Assessment reminders. Essential notices stay separate.')
   await click('Allow browser notifications')
   await click('Turn off push preference')
   assert(await page.getByLabel('Security and administrative notices').isChecked())
