@@ -1,0 +1,66 @@
+-- Empty local PostgreSQL only. Simulate the tiny subset of Supabase Auth needed here.
+begin;
+create role anon;
+create role authenticated;
+create role service_role;
+create schema auth;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable
+as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$;
+grant usage on schema auth to authenticated;
+\ir ../migrations/20261213000100_workspace_foundation.sql
+
+set search_path = ams_private, public;
+insert into auth.users values (gen_random_uuid()) returning id as coach \gset
+insert into auth.users values (gen_random_uuid()) returning id as other \gset
+insert into organizations(name) values ('Academy') returning id as org \gset
+insert into organizations(name) values ('Unrelated') returning id as outside \gset
+insert into branches(organization_id,name) values (:'org','Bole') returning id as bole \gset
+insert into branches(organization_id,name) values (:'org','Yeka') returning id as yeka \gset
+insert into sites(organization_id,branch_id,name) values (:'org',:'yeka','Field') returning id as pitch \gset
+insert into staff_assignments(user_id,organization_id,branch_id,site_id,role,actions)
+values (:'coach',:'org',:'bole',null,'head_coach','{finalize}'),
+       (:'coach',:'org',:'yeka',:'pitch','performance_coach','{entry}'),
+       (:'other',:'outside',null,null,'organization_administrator','{}');
+insert into staff_assignments(user_id,organization_id,role,starts_at,ends_at)
+values (:'coach',:'outside','performance_coach',now()-interval '2 days',now()-interval '1 day'),
+       (:'coach',:'outside','performance_coach',now()+interval '1 day',null);
+
+do $$
+begin
+  begin
+    update staff_assignments set branch_id = (select id from branches where name='Bole')
+      where organization_id = (select id from organizations where name='Unrelated');
+    raise exception 'cross-organization branch accepted';
+  exception when foreign_key_violation then null; end;
+  begin
+    update staff_assignments set branch_id = (select id from branches where name='Bole') where site_id is not null;
+    raise exception 'mismatched site accepted';
+  exception when foreign_key_violation then null; end;
+  assert not has_function_privilege('anon','public.get_workspace_context()','execute');
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'coach', true);
+do $$
+declare payload jsonb := public.get_workspace_context()->'assignments';
+begin
+  assert (select count(*) from organizations) = 1;
+  assert (select count(*) from staff_assignments) = 2;
+  assert jsonb_array_length(payload) = 2;
+  assert payload @> '[{"role":"head_coach","actions":["finalize"],"site_id":null,"team_id":null}]';
+  assert payload @> '[{"role":"performance_coach","actions":["entry"]}]';
+  assert not payload @> '[{"role":"performance_coach","actions":["finalize"]}]';
+  begin
+    update staff_assignments set actions = '{finalize}';
+    raise exception 'permission escalation accepted';
+  exception when insufficient_privilege then null; end;
+end $$;
+select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
+reset role;
+update staff_assignments set revoked_at=now() where user_id=:'coach';
+set local role authenticated;
+do $$ begin
+  assert public.get_workspace_context() = '{"assignments":[]}'::jsonb;
+  assert not exists (select 1 from organizations);
+end $$;
+rollback;
