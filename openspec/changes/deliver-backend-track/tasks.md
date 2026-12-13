@@ -21,7 +21,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 2.5 Define platform assignment discovery and verify authenticator assurance server-side. (P52, P53)
 - [x] 2.6 Bind invitation issuance and management to the server-verified issuer matrix. (P23, P67, P80)
 - [x] 2.7 Wrap private acceptance behind a checked public boundary and provide request and response fixtures. (P67)
-- [ ] 2.8 Connect a trusted test sender and scheduler with one reminder per active link. (P40, P41, P67)
+- [x] 2.8 Connect a trusted test sender and scheduler with one reminder per active link. (P40, P41, P67)
 
 ## 3. Organizations and staff
 
@@ -100,3 +100,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 2.1, 2.2, 2.5. Passed `python supabase/tests/run.py` and `python checks/workspace.py`. Upgraded populated foundation, verified role discovery against the programme fixture, restrictive organization policy, enrolled TOTP plus AAL2, invalid AMR, expiry, deleted session, revoked role and scoped denials. Reviewed grants and moved the generated payload to the upgraded schema. Local server checks use synthetic auth.sessions, auth.jwt() and auth.mfa_factors. 2.1 remains open for actual multi-device Auth invalidation and provider claim verification.
 
 - 2.6–2.7. Passed `python supabase/tests/run.py`, `python checks/workspace.py` and `deno test --no-config --cached-only supabase/tests/endpoint_test.ts` (2 tests). Verified the five shared fixtures with intercepted HTTP and SQL tests. Reviewed session forwarding, restricted grants, scope, platform MFA, programme denial, conflicting receipt reuse, issuer revocation, stale links and sanitized errors. Two independent psql clients demonstrably waited on locks for accept vs accept and accept vs revoke. Exactly one transition won. Lost-response retries created no extra assignment. No live gateway or Auth provider used. See supabase/README.md for the limited action vocabulary, private delivery material and remaining provider checks.
+
+- 2.3 and 2.8. Passed `python supabase/tests/run.py` and `python checks/workspace.py`. Local scheduler plus restricted example.invalid sink exercised queued initial mail, failure, delayed retry, successful delivery, early and duplicate reminder rejection, 72-hour eligibility, cancellation, expiry cleanup and acceptance races. Reviewed worker grants, locking and secret lifetime. 2.8 covers the test sender only. 2.3 remains open for an approved real sender and scheduled runtime.

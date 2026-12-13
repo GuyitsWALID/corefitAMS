@@ -81,6 +81,8 @@ insert into auth.sessions(id,user_id) select id,id from auth.users;
 \ir assurance.sql
 \ir ../migrations/20261213000600_invitation_boundary.sql
 \ir boundary.sql
+\ir ../migrations/20261213000700_delivery.sql
+\ir delivery.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
