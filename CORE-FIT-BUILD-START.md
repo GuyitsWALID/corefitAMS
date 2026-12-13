@@ -14,6 +14,26 @@ Phase 1 delivers the full staff web platform and an installable coach progressiv
 
 **After Phase 1.** Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. For P79, test two siblings, revoked authority, transition to independent access and sign-out on a shared device. Native apps and advanced integrations are outside the first two phases.
 
+## Development sequence
+
+Agree request, response, error, authorization and retry examples before each stage. Integrate on shared synthetic fixtures. Run automated checks and review both sides before moving on.
+
+| Stage | Frontend | Backend | Joint check |
+| --- | --- | --- | --- |
+| 1. Foundation | Responsive React shell and design tokens | Database foundation and migrations | Clean build, empty state, isolated tenants |
+| 2. Authentication | Sign-in, invitations and workspace selection | Authentication, assignment permissions and isolation | Revocation and branch denial |
+| 3. Organizations | Onboarding, branches, sites, staff | Provisioning and assignments | Retry without duplicate records |
+| 4. Athlete registry | Profiles, enrolment and imports | Identity, duplicate review, consent and transfers | January test verified in April after March transfer appears once. An April test stays excluded. |
+| 5. Assessment library | Builder and protocol library | Versions, validation and scoring | Locked protocol and local copy |
+| 6. Events | Coach PWA, stations and attendance | Attempts, sync and finalization | Run P81 and P82 offline |
+| 7. Development | Trends, objectives and recovery | Metrics, comparisons and restrictions | Compatible retest and new restriction |
+| 8. Reporting | Dashboards and exports | Aggregation, disclosure and release versions | Bole baseline and Yeka retest count once for Bole progress and once citywide. Preserve issued report on correction. |
+| 9. Verification | Mobile usability and end-to-end tests | Isolation, performance and recovery | Full two-organization rehearsal and restore |
+
+### Foundation contract
+
+The web app lives in web/ and database artifacts in supabase/. Stage 1 requires no live participant data. For stage 2, authenticated get_workspace_context() returns an assignments array. Each assignment supplies assignment_id, organization_id, organization_name, role, branch_id, site_id, team_id and actions. IDs are UUID strings, branch/site/team scopes may be null and actions are strings. An empty array grants no workspace. The server authorizes each operation against a single applicable assignment.
+
 ## First implementation slice
 
 For P80, combine Bole finalization and Yeka entry on one account. Test both branches through navigation, direct requests and sync after permission revocation. Verify no cross-branch privilege transfer.
@@ -93,6 +113,8 @@ Use synthetic injury episodes to test gap direction, missing references, restric
 Create two IDP objectives with different targets and retest dates. Verify that the assigned coach can review one against a compatible retest without altering the other. Check that an incompatible method stays outside the comparison.
 
 ### Offline rehearsal
+
+P81 and P82 — Disconnect a coach, introduce a restriction elsewhere, relay it through the lead and defer the test. Verify a new local concern survives reconnection. Have two coaches time one run and enter their agreed result once. Then record separate runs on disconnected devices that both propose attempt two. Reconcile to attempts two and three even if values match. Retry both and verify no fourth attempt. Repeat after finalization and verify late review.
 
 Leave one station disconnected. Confirm that normal finalization is blocked and only a permitted override with a reason succeeds. Reconnect and retry the late upload. Verify one review item, unchanged official scores pending approval and a complete audit trail. Repeat with a solo coach to confirm automatic confirmation after sync.
 

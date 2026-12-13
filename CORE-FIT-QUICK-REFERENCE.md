@@ -2,6 +2,16 @@
 
 ## Quick reference for the Addis Ababa pilot
 
+Download current restrictions with the roster. Show last refresh and stale warnings. Confirm availability before testing, record new concerns offline and have the lead relay changes across stations. Defer when eligibility is uncertain. Recheck on sync.
+
+One physical run produces one agreed result per metric. Coaches timing the same run agree before one records it. Separate runs are separate attempts in performance order, even if devices suggest the same number.
+
+Use the original assessment date against the approved transfer cutoff. Include later verified pre-transfer results after checking active authorization. Reflect corrections and reversals. Exclude subsequent tests by the former organization from that grant.
+
+Use actual test locations for participation and freeze the baseline district for paired progress in each cycle. Flag transfers. Count athletes once per citywide pair. Predefine a consistent selection rule across eligible submissions. Preserve eligibility inputs and released report versions. Issue corrections as new versions.
+
+Agree contracts before each stage. Build frontend and backend in parallel and integrate and test each stage before advancing. Follow the [nine-stage sequence](CORE-FIT-BUILD-START.md#development-sequence).
+
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
 
 Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals. Automate migrations and pre-release tests. Control production releases, monitor errors, schedule backups and rehearse restoration and rollback.

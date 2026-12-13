@@ -12,6 +12,8 @@ The design supports a synthetic prototype. Settle assignment rules and offline b
 
 ## Findings in implementation order
 
+**Follow-up.** Decisions 32–37 supersede the proposals below. See the [decision log](CORE-FIT-DECISION-LOG.md) and [development sequence](CORE-FIT-BUILD-START.md#development-sequence).
+
 ### 1. Keep permissions attached to their scope
 
 **Decision 32C accepted.** Use one workspace per organization. Authorize each action only when one active assignment covers both the action and its target. Never combine privileges from one branch with reach in another. Enforce this on the server for direct requests and offline sync. The checks below remain implementation work.
@@ -34,7 +36,7 @@ The design supports a synthetic prototype. Settle assignment rules and offline b
 
 [P28 and P29](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) correctly separate local drafts, server receipts and late review. A second device can still have an unseen attempt when the other confirms the station. Request IDs prevent retries of the same operation. Two independently captured attempts have different IDs.
 
-**Proposed contract.** Identify the station's responsible coach, show other known pending devices, and require confirmation of handoff. Reconcile attempt position and revision for each athlete and test. Make conflicting readings visible. Preserve the existing reasoned override and late-review route. Never count a second capture of the same attempt as an extra trial.
+One physical run produces one agreed result per metric. Coaches timing the same run agree before one records it. Separate runs are separate attempts in performance order, even if devices suggest the same number. Use a stable capture ID across retries and a separate display ordinal. Never infer a duplicate from an ordinal, timestamp or measured value alone. If offline records collide, ask the coaches whether these were the same run or separate runs. For one run retain one agreed official value and the audit trail. For separate runs confirm their order and assign distinct ordinals transactionally. Preserve linked splits and apply protocol limits. Changes after finalization use the existing independent correction process.
 
     Prepared → Local draft → Sync → Server receipt → Station confirmation → Final review
                                 ↘ Conflict or rejection → Visible resolution
@@ -46,11 +48,11 @@ The design supports a synthetic prototype. Settle assignment rules and offline b
 
 [Decision 25](CORE-FIT-DECISION-LOG.md) preserves verified history. [Backend transfer rules](BACKEND.md#main-write-workflows) apply an approval cutoff and resolve current revisions. Specify how to handle a January test first verified in April after a March transfer.
 
-**Recommendation.** Keep a previously shared result linked to its approved corrections and reversals. Require a fresh scope check before newly verified historical records become visible. Test a correction, a late import, an unrelated later test and a closed enrolment against the profile, personal best, recovery reference, export and cached report. Preserve source ownership. A withdrawn permission must also affect derived views.
+Use the original assessment date against the approved transfer cutoff. Include later verified pre-transfer results after checking active authorization. Reflect corrections and reversals. Exclude subsequent tests by the former organization from that grant.
 
 ### 5. Make released reports reproducible
 
-[Government reporting](CORE-FIT-PRD.md#government-reporting) requires one citywide contribution per athlete. [The backend](BACKEND.md#government-partnership-reporting) leaves district attribution open. Decide which eligible result wins when two organizations submit valid scores for the same athlete and window. Freeze the selected result revisions, district, eligibility and reason for exclusion. Define how an injury-related deferral affects the denominator.
+Use actual test locations for participation and freeze the baseline district for paired progress in each cycle. Flag transfers. Count athletes once per citywide pair. Predefine a consistent selection rule across eligible submissions. Preserve eligibility inputs and released report versions. Issue corrections as new versions.
 
 **Before external release**, retain the reviewed report version, applicable thresholds, filters, approver and release record. Recheck access at download. Flag affected releases after a correction and issue an explicit replacement. An exported file cannot be recalled by changing a database permission.
 

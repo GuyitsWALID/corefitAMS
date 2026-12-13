@@ -106,6 +106,10 @@ Each active organization enrolment has exactly one primary branch and may have a
 
 ## Assessment events
 
+Download current restrictions with the roster. Show last refresh and stale warnings. Confirm availability before testing, record new concerns offline and have the lead relay changes across stations. Defer when eligibility is uncertain. Recheck on sync.
+
+One physical run produces one agreed result per metric. Coaches timing the same run agree before one records it. Separate runs are separate attempts in performance order, even if devices suggest the same number. Offer **Same run** and **Separate runs** only for ambiguous saves. Show source, time and value. Let coaches confirm the agreed result or chronological order before submission.
+
 Choose an athlete, group or team. Let a solo coach proceed directly to entry. For a multi-coach event, select a lead and assign stations. Coaches can switch among their assigned stations. Show shared attendance, live completion by station and clear saving, saved and conflict states. Preserve unsaved input when a conflict occurs. The lead reviews the latest confirmed entries and outstanding exceptions before finalizing.
 
 Offer **Prepare for offline use** while connected and confirm when the assigned roster and instructions are available. Show **Saved on this device**, **Syncing**, **Synced**, **Conflict** or **Rejected** per change. Show a pending count and the last server refresh. Never imply that local drafts are visible to the lead. Explain disabled online actions and warn before signing out with pending changes.

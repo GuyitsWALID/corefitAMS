@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="733" viewBox="0 0 1200 733" role="img" aria-labelledby="title desc">
 <title id="title">Core Fit pilot software architecture</title>
-<desc id="desc">Coaches, programme leads and reporting readers use one web application. Supabase Auth identifies staff. PostgreSQL authorization controls assessment and reporting. The database stores assessment records and returns athlete history or authorized aggregate progress.</desc>
+<desc id="desc">Coaches and programme leads use the web app. Government recipients receive approved aggregate reports. Supabase Auth identifies staff. PostgreSQL authorization controls assessment and reporting. The database stores assessment records and returns athlete history or authorized aggregate progress.</desc>
 <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#267267"/></marker><style>text{font-family:Segoe UI,Arial,sans-serif;fill:#173733}.heading{font-size:40px;font-weight:700}.summary{font-size:22px}.label{font-size:23px;font-weight:700}.detail{font-size:18px}.edge{fill:none;stroke:#267267;stroke-width:2.5;marker-end:url(#arrow)}</style></defs>
 <rect width="1200" height="733" fill="#f1f7f5"/>
 <text x="44" y="65" class="heading">Core Fit pilot architecture</text>
 <text x="44" y="98" class="summary">From a coach’s assessment to an athlete trend and a citywide report</text>
 <rect x="44" y="127" width="350" height="88" rx="14" fill="#ffffff" stroke="#b5c6c4" stroke-width="2"/><text x="64" y="158" class="label">Coaches and academy leads</text><text x="64" y="185" class="detail">Assess athletes · Publish local tests</text>
 <rect x="425" y="127" width="350" height="88" rx="14" fill="#ffffff" stroke="#b5c6c4" stroke-width="2"/><text x="445" y="158" class="label">Core Fit programme lead</text><text x="445" y="185" class="detail">Publish shared tests · Review results</text>
-<rect x="806" y="127" width="350" height="88" rx="14" fill="#ffffff" stroke="#b5c6c4" stroke-width="2"/><text x="826" y="158" class="label">Reporting readers</text><text x="826" y="185" class="detail">View approved aggregates</text>
-<path class="edge" d="M219 215 V235 H420 V255"/><path class="edge" d="M600 215 V255"/><path class="edge" d="M981 215 V235 H780 V255"/>
+<rect x="806" y="127" width="350" height="88" rx="14" fill="#ffffff" stroke="#b5c6c4" stroke-width="2"/><text x="826" y="158" class="label">Government recipients</text><text x="826" y="185" class="detail">Approved aggregate reports only</text>
+<path class="edge" d="M219 215 V235 H420 V255"/><path class="edge" d="M600 215 V255"/><path class="edge" d="M780 255 V235 H981 V215"/>
 <rect x="300" y="255" width="600" height="87" rx="14" fill="#e3f3ed" stroke="#b5c6c4" stroke-width="2"/><text x="320" y="286" class="label">Core Fit web app</text><text x="320" y="313" class="detail">Roster and test forms · Athlete history · Dashboard</text>
 <path class="edge" d="M600 342 V380"/><path class="edge" d="M300 287 H273"/>
 <rect x="44" y="255" width="226" height="87" rx="14" fill="#ffffff" stroke="#b5c6c4" stroke-width="2"/><text x="64" y="286" class="label">Supabase Auth</text><text x="64" y="313" class="detail">Staff sign-in</text>
