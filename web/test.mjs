@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { build } from 'vite'
@@ -69,6 +70,31 @@ try {
   await click('Verify email code')
   await see('Connect to your organization')
   await click('Open navigation')
+  await page.keyboard.press('Escape')
+  assert(await page.getByLabel('Open navigation').evaluate(el=>el===document.activeElement))
+  await page.keyboard.press('Enter')
+  await click('Getting started')
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.setViewportSize({width:1200,height:800})
+  await click('Toggle sidebar')
+  await page.locator('input[type=date]').fill('2023-09-11')
+  const selects = page.locator('.preferences select')
+  await selects.nth(1).selectOption('ethiopic')
+  await page.locator('.ethiopian-picker-trigger').click()
+  await page.getByLabel('Previous month').waitFor()
+  await page.keyboard.press('Escape')
+  await selects.first().selectOption('am')
+  await see('ቋንቋ እና የቀን አቆጣጠር')
+  assert.match(await page.locator('.ethiopian-picker-trigger').innerText(),/ጳጉ/)
+  await selects.nth(1).selectOption('gregory')
+  assert.equal(await page.locator('input[type=date]').inputValue(),'2023-09-11')
+  await selects.first().selectOption('en')
+  await click('Assessments')
+  for(const icon of JSON.parse(readFileSync('public/manifest.webmanifest')).icons){
+    const png=readFileSync('public'+icon.src)
+    assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),icon.sizes)
+  }
+  console.log('Keyboard, drawer, sidebar, icons and four calendar/language combinations passed')
   failLogout=true
   await click('Sign out everywhere')
   await page.getByText(/Sign-out failed/).waitFor()

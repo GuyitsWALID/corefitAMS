@@ -7,7 +7,9 @@ function configure() {
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
   if (!url || !key?.startsWith('sb_publishable_')) return
   try {
-    return createClient(url, key, { auth: { storage: sessionStorage, flowType: 'pkce' } })
+    const endpoint = new URL(url)
+    if (endpoint.origin !== url || (endpoint.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(endpoint.hostname))) return
+    return createClient(url, key, { auth: { storageKey: 'ams:' + endpoint.origin, storage: sessionStorage, flowType: 'pkce' } })
   } catch { return }
 }
 const client = configure()
@@ -51,7 +53,7 @@ function SignIn({ api }: { api: SupabaseClient }) {
 }
 
 type Screen = { context: WorkspaceContext } | { factor: string } | 'loading' | 'retry' | 'locked' | 'leaving'
-type Render = (context: WorkspaceContext, controls: ReactNode, refresh: () => void) => ReactNode
+type Render = (account: string, context: WorkspaceContext, controls: ReactNode, refresh: () => void) => ReactNode
 
 function Verified({ api, session, children }: { api: SupabaseClient, session: Session, children: Render }) {
   const [screen, setScreen] = useState<Screen>('loading')
@@ -91,7 +93,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
     } catch { setScreen('locked') }
   }
   const controls = <button disabled={screen === 'leaving'} onClick={signOut}>Sign out everywhere</button>
-  if (typeof screen === 'object' && 'context' in screen) return children(screen.context, controls, refresh)
+  if (typeof screen === 'object' && 'context' in screen) return children(session.user.id, screen.context, controls, refresh)
   return <main className="access">
     {screen === 'loading' && <p role="status">Checking workspace access…</p>}
     {screen === 'retry' && <><p role="alert">We couldn’t verify access.</p><button onClick={refresh}>Retry</button></>}

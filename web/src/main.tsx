@@ -1,3 +1,4 @@
+import { Preferences, usePreferences } from './preferences'
 import { Access } from './access'
 import { type ReactNode, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -13,11 +14,13 @@ const guide = [
   ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
 ]
 
-function App({ context, controls }: { context: WorkspaceContext, controls: ReactNode }) {
+function App({ account, context, controls }: { account: string, context: WorkspaceContext, controls: ReactNode }) {
+  const prefs = usePreferences(account)
+  const { t } = prefs
   const [compact, setCompact] = useState(false)
   const [help, setHelp] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
-  const title = help ? 'Getting started' : 'Assessments'
+  const title = help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
   const show = (guideOpen: boolean) => {
     setHelp(guideOpen)
     drawer.current?.close()
@@ -25,8 +28,8 @@ function App({ context, controls }: { context: WorkspaceContext, controls: React
   const navigation = <>
     <div className="brand"><img alt="" width="36" height="36" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      <button title="Assessments" aria-label="Assessments" aria-current={!help ? 'page' : undefined} onClick={() => show(false)}><ClipboardList/><span>Assessments</span></button>
-      <button title="Getting started" aria-label="Getting started" aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>Getting started</span></button>
+      <button title="Assessments" aria-label="Assessments" aria-current={!help ? 'page' : undefined} onClick={() => show(false)}><ClipboardList/><span>{t('Assessments','ምዘናዎች')}</span></button>
+      <button title="Getting started" aria-label="Getting started" aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
       {controls}</nav>
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
@@ -39,17 +42,21 @@ function App({ context, controls }: { context: WorkspaceContext, controls: React
       <header>
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
-        Staff workspace
-        <div className="status"><Building2/>{context.assignments.length ? 'Select organization' : 'No organization linked'}</div>
+        {t('Staff workspace','የሠራተኞች የሥራ ቦታ')}
+        <div className="status"><Building2/>{context.assignments.length ? 'Select organization' : t('No organization linked','ድርጅት አልተገናኘም')}</div>
       </header>
       <main>
         <h1>{title}</h1>
-        {help ? <section className="guide" aria-label="Coach guide">
-          {guide.map(([label, text], i) => <details key={label} open={i === 0}>
+        {help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
+          {(prefs.am ? [
+            ['መዳረሻ ይጠይቁ','የሥራ ኢሜይልዎን በመጠቀም ከድርጅትዎ አስተዳዳሪ ግብዣ ይጠይቁ።'],
+            ['ዝግጅት ያድርጉ','ቡድኑን፣ ቦታውንና የምዘና ሂደቱን ያረጋግጡ።'],
+            ['ስልክ ይጠቀሙ','ይህንን ገጽ በስልክዎ አሳሽ ይክፈቱ። መጫን አማራጭ ነው።']
+          ] : guide).map(([label, text], i) => <details key={label} open={i === 0}>
             <summary>{label}<ChevronDown/></summary><p>{text}</p>
           </details>)}
-        </section> : <>
-          <p>Manage testing sessions and record athlete performance.</p>
+        </section></> : <>
+          <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
           <section className="empty">
             <svg aria-hidden="true" viewBox="0 0 200 150" width="180">
               <ellipse cx="100" cy="87" rx="95" ry="48" fill="#deefeb"/>
@@ -64,9 +71,9 @@ function App({ context, controls }: { context: WorkspaceContext, controls: React
                 <circle cx="136" cy="108" r="26"/><path d="M136 93v15l11 6" fill="none"/>
               </g>
             </svg>
-            <h2>Connect to your organization</h2>
-            <p>Your assigned assessment events will appear here once you have workspace access.</p>
-            <button className="primary" onClick={() => show(true)}>How to get access <ArrowRight/></button>
+            <h2>{t('Connect to your organization','ከድርጅትዎ ጋር ይገናኙ')}</h2>
+            <p>{t('Your assigned assessment events will appear here once you have workspace access.','መዳረሻ ሲያገኙ የተመደቡባቸው ምዘናዎች እዚህ ይታያሉ።')}</p>
+            <button className="primary" onClick={() => show(true)}>{t('How to get access','መዳረሻ እንዴት ይገኛል?')} <ArrowRight/></button>
           </section>
         </>}
       </main>
@@ -74,4 +81,4 @@ function App({ context, controls }: { context: WorkspaceContext, controls: React
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<Access>{(context, controls) => <App context={context} controls={controls}/>}</Access>)
+createRoot(document.getElementById('root')!).render(<Access>{(account, context, controls) => <App account={account} context={context} controls={controls}/>}</Access>)

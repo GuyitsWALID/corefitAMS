@@ -6,9 +6,9 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../verify-01-foundation/tasks.md)
 
-- [ ] 1.1 Check the responsive sidebar, phone drawer, keyboard focus and install assets. (P07, P78)
-- [ ] 1.2 Provide English and Amharic text and independent calendar preferences. (P50, P51)
-- [ ] 1.3 Separate public environment configuration and show safe setup errors. (P76)
+- [x] 1.1 Check the responsive sidebar, phone drawer, keyboard focus and install assets. (P07, P78)
+- [x] 1.2 Provide English and Amharic text and independent calendar preferences. (P50, P51)
+- [x] 1.3 Separate public environment configuration and show safe setup errors. (P76)
 
 ## 2. Staff access integration
 
@@ -94,3 +94,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 10.1 Build one read-only summary and a personal access request flow. (P79)
 
 ## Evidence
+
+- 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.

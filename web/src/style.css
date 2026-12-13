@@ -56,3 +56,8 @@ input,select{width:100%;min-height:46px;border:1px solid #839793;border-radius:8
 .access button{width:100%;justify-content:center;margin-top:10px}
 [role=alert]{color:#923822}
 .compact aside nav button:last-child{overflow-wrap:anywhere;font-size:11px;padding:3px}
+:lang(am){font-family:'Noto Sans Ethiopic',sans-serif}
+.preferences{padding:18px;max-width:540px}
+.preferences h2{margin:0}
+.ethiopian-picker{margin-top:18px;--ethiopian-picker-ink:#172d2b;--ethiopian-picker-accent:var(--teal)}
+.ethiopian-picker-dialog button{min-height:0;padding:0;justify-content:center}
