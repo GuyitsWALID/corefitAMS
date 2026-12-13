@@ -17,7 +17,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 2.1 Require platform second factor and revoke expired sessions across devices. (P52, P53, P54)
 - [x] 2.2 Verify active scope and second factor before granting a workspace. (P55, P80)
 - [ ] 2.3 Connect trusted sending, day-three reminders and atomic acceptance. (P67)
-- [ ] 2.4 Queue scoped notifications with retries, deduplication and cancellation. (P40, P41)
+- [x] 2.4 Queue scoped notifications with retries, deduplication and cancellation. (P40, P41)
 - [x] 2.5 Define platform assignment discovery and verify authenticator assurance server-side. (P52, P53)
 - [x] 2.6 Bind invitation issuance and management to the server-verified issuer matrix. (P23, P67, P80)
 - [x] 2.7 Wrap private acceptance behind a checked public boundary and provide request and response fixtures. (P67)
@@ -102,3 +102,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 2.6–2.7. Passed `python supabase/tests/run.py`, `python checks/workspace.py` and `deno test --no-config --cached-only supabase/tests/endpoint_test.ts` (2 tests). Verified the five shared fixtures with intercepted HTTP and SQL tests. Reviewed session forwarding, restricted grants, scope, platform MFA, programme denial, conflicting receipt reuse, issuer revocation, stale links and sanitized errors. Two independent psql clients demonstrably waited on locks for accept vs accept and accept vs revoke. Exactly one transition won. Lost-response retries created no extra assignment. No live gateway or Auth provider used. See supabase/README.md for the limited action vocabulary, private delivery material and remaining provider checks.
 
 - 2.3 and 2.8. Passed `python supabase/tests/run.py` and `python checks/workspace.py`. Local scheduler plus restricted example.invalid sink exercised queued initial mail, failure, delayed retry, successful delivery, early and duplicate reminder rejection, 72-hour eligibility, cancellation, expiry cleanup and acceptance races. Reviewed worker grants, locking and secret lifetime. 2.8 covers the test sender only. 2.3 remains open for an approved real sender and scheduled runtime.
+
+- 2.4. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `deno test --no-config --cached-only supabase/tests/endpoint_test.ts`. Reviewed BACKEND.md Notifications and P40–41. Tested internal organization queue deduplication by occurrence, recipient and channel, mandatory vs optional preferences, push opt-in, retry delay, cancellation, read state, isolation and revocation before delivery and history access. Opaque target links still require independent authorization by their destination. No public preference contract, digest renderer, browser push or mail provider was assumed.

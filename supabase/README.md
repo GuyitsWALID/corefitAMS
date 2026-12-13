@@ -14,3 +14,7 @@ Keep ams_private outside exposed schemas. The shared examples in contracts/staff
 ## Invitation delivery
 
 The private queue schedules initial and 72-hour jobs on issuance. The owner worker calls take_notice and finish_notice in one bounded transaction, using the invitation ID and kind as the provider idempotency key. Failures back off for up to five attempts. Polling removes expired material. Accept, revoke and replacement remove material and cancel queued jobs atomically. The local test scheduler in tests/delivery.sql accepts only example.invalid and never makes a network call. A real scheduler and provider adapter are still required.
+
+## Scoped staff notifications
+
+Internal workflow producers insert staff_notices with the committed event, one occurrence ID per schedule, recipient and channel. Use ON CONFLICT DO NOTHING for retries. Cancel the previous occurrence on completion or rescheduling. A trusted worker takes and finishes one notice in a single transaction and uses its ID for provider deduplication. Missing optional preferences default to enabled, while push requires opt-in. Mandatory security and administrative notices bypass optional opt-out. The database stores opaque targets. Reauthorize each destination independently when opening a link. This queue has no public preferences API, external transport or summary renderer.
