@@ -30,3 +30,27 @@ export function parseWorkspace(value: unknown): WorkspaceContext {
   }
   return { assignments: value.assignments }
 }
+
+export interface PlatformRole {
+  role: 'programme_lead' | 'system_administrator'
+  programme_id: string | null
+}
+export function parsePlatform(value: unknown): PlatformRole[] {
+  if (!value || typeof value !== 'object' || !('roles' in value) || !Array.isArray(value.roles)
+    || !value.roles.every(r => r && ['programme_lead','system_administrator'].includes(r.role)
+      && (isId(r.programme_id) || (r.role === 'system_administrator' && r.programme_id === null))))
+    throw Error('Invalid platform role')
+  return value.roles
+}
+
+export function available(rows: WorkspaceAssignment[], target: WorkspaceAssignment, action: string) {
+  return rows.some(row => row.organization_id === target.organization_id && row.actions.includes(action)
+    && (row.branch_id === null || row.branch_id === target.branch_id)
+    && (row.site_id === null || row.site_id === target.site_id)
+    && (row.team_id === null || row.team_id === target.team_id))
+}
+
+export function scopeLabel(row: WorkspaceAssignment) {
+  return [['Branch',row.branch_id],['Site',row.site_id],['Team',row.team_id]]
+    .filter(([,id]) => id).map(([label,id]) => label+' '+id).join(' · ') || 'Organization'
+}

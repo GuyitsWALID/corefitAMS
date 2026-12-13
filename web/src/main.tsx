@@ -1,12 +1,13 @@
 import { Preferences, usePreferences } from './preferences'
-import { Access } from './access'
-import { type ReactNode, useRef, useState } from 'react'
+import { Reminder } from './security'
+import { Access, type Staff } from './access'
+import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/outfit/index.css'
 import './style.css'
-import type { WorkspaceContext } from './workspace'
+import { available, scopeLabel } from './workspace'
 
 const guide = [
   ['Request workspace access', 'Ask your organization administrator for an invitation using your staff email. If your invitation has expired, ask for a new one.'],
@@ -14,13 +15,26 @@ const guide = [
   ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
 ]
 
-function App({ account, context, controls }: { account: string, context: WorkspaceContext, controls: ReactNode }) {
+function App({ account, context, controls, roles, selected, refresh, enroll }: Staff) {
+  const rows = context.assignments
+  const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
+  if (roles.length) organizations.set('platform', 'Core Fit platform')
+  const current = rows.find(row => row.assignment_id === selected)
+  const org = current?.organization_id ?? (selected === 'platform' && roles.length ? 'platform'
+    : !selected && organizations.size === 1 ? [...organizations.keys()][0] : '')
+  const scopes = rows.filter(row => row.organization_id === org)
+  const target = current ?? (scopes.length === 1 ? scopes[0] : undefined)
+  const can = (action: string) => target && available(rows, target, action)
+  const platform = org === 'platform'
+  const [view, setView] = useState('')
+  const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
+  const open = (id: string) => { setView(id); show(false) }
   const prefs = usePreferences(account)
   const { t } = prefs
   const [compact, setCompact] = useState(false)
   const [help, setHelp] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
-  const title = help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
+  const title = !help && platform ? 'Platform workspace' : help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
   const show = (guideOpen: boolean) => {
     setHelp(guideOpen)
     drawer.current?.close()
@@ -28,9 +42,13 @@ function App({ account, context, controls }: { account: string, context: Workspa
   const navigation = <>
     <div className="brand"><img alt="" width="36" height="36" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      <button title="Assessments" aria-label="Assessments" aria-current={!help ? 'page' : undefined} onClick={() => show(false)}><ClipboardList/><span>{t('Assessments','ምዘናዎች')}</span></button>
-      <button title="Getting started" aria-label="Getting started" aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
-      {controls}</nav>
+      <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}><ClipboardList/><span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span></button>
+      <button title="Getting started" aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
+      {actions.map(([action,label]) => <button key={action} aria-label={label} title={label}
+        aria-current={!help && action===view ? 'page' : undefined} onClick={() => open(action)}>
+        <ClipboardList/><span>{label}</span></button>)}
+      {controls}
+    </nav>
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
     <aside>{navigation}</aside>
@@ -43,10 +61,28 @@ function App({ account, context, controls }: { account: string, context: Workspa
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
         {t('Staff workspace','የሠራተኞች የሥራ ቦታ')}
-        <div className="status"><Building2/>{context.assignments.length ? 'Select organization' : t('No organization linked','ድርጅት አልተገናኘም')}</div>
+        <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? 'Select workspace' : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
       </header>
       <main>
         <h1>{title}</h1>
+        <div className="switchers">
+          {organizations.size > 1 && <label>Workspace<select aria-label="Workspace" value={org} onChange={event => {
+            const id = event.target.value
+            refresh(id === 'platform' ? id : rows.find(row => row.organization_id === id)?.assignment_id)
+          }}>
+            <option disabled value="">Select workspace</option>
+            {[...organizations].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>}
+          {scopes.length > 1 && <label>Assignment scope<select aria-label="Assignment scope" value={target?.assignment_id ?? ''}
+            onChange={e => refresh(e.target.value)}>
+            <option disabled value="">Select scope</option>
+            {scopes.map(row => <option key={row.assignment_id} value={row.assignment_id}>
+              {row.role.replaceAll('_',' ')} · {scopeLabel(row)}
+            </option>)}
+          </select></label>}
+        </div>
+        {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
+        {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
           {(prefs.am ? [
             ['መዳረሻ ይጠይቁ','የሥራ ኢሜይልዎን በመጠቀም ከድርጅትዎ አስተዳዳሪ ግብዣ ይጠይቁ።'],
@@ -55,7 +91,16 @@ function App({ account, context, controls }: { account: string, context: Workspa
           ] : guide).map(([label, text], i) => <details key={label} open={i === 0}>
             <summary>{label}<ChevronDown/></summary><p>{text}</p>
           </details>)}
-        </section></> : <>
+        </section></> : platform ? <section className="panel">
+          {roles.map((role,i) => <p key={i}>{role.role === 'programme_lead' ? 'Programme Lead' : 'System Administrator'} {role.programme_id}</p>)}
+        </section> : organizations.size ? <section className="panel">
+          {target ? <>
+            <h2>{target.organization_name}</h2>
+            <p>{target.role.replaceAll('_',' ')} · {scopeLabel(target)}</p>
+            {view ? <p>{actions.find(([id]) => id === view)?.[1]} · No assigned events.</p>
+              : <p>{actions.length ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>}
+          </> : <p>Choose a workspace and assignment scope to continue.</p>}
+        </section> : <>
           <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
           <section className="empty">
             <svg aria-hidden="true" viewBox="0 0 200 150" width="180">
@@ -81,4 +126,4 @@ function App({ account, context, controls }: { account: string, context: Workspa
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<Access>{(account, context, controls) => <App account={account} context={context} controls={controls}/>}</Access>)
+createRoot(document.getElementById('root')!).render(<Access>{staff => <App {...staff}/>}</Access>)

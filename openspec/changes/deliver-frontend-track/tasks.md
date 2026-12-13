@@ -14,11 +14,11 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../verify-02-access/tasks.md)
 
-- [ ] 2.1 Exercise all three sign-ins, authenticator enrollment, skip and reminder dismissal. (P52, P53, P54)
-- [ ] 2.2 Clear stale navigation, selections and results on workspace change. (P55, P80)
+- [x] 2.1 Exercise all three sign-ins, authenticator enrollment, skip and reminder dismissal. (P52, P53, P54)
+- [x] 2.2 Clear stale navigation, selections and results on workspace change. (P55, P80)
 - [ ] 2.3 Connect invitation status, resend, revoke and acceptance screens. (P67)
 - [ ] 2.4 Build notification preferences, summaries and browser push opt-in. (P40, P41)
-- [ ] 2.5 Show a distinct platform workspace only after an authorized response. (P52, P53)
+- [x] 2.5 Show a distinct platform workspace only after an authorized response. (P52, P53)
 - [ ] 2.6 Capture recipient, role and permitted scope without exposing secret material. (P23, P67, P80)
 - [ ] 2.7 Refresh assignments after uncertain acceptance and show generic denial to wrong accounts. (P67)
 - [ ] 2.8 Show authorized delivery failures and distinguish them from expired invitations. (P40, P41, P67)
@@ -96,3 +96,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 ## Evidence
 
 - 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.
+
+- 2.1, 2.2, 2.5 npm run build and npm test passed against intercepted password, Google PKCE, OTP, enrollment and returning TOTP challenge, skip, snooze, dismissal, account switch, expiry, focus revocation, Bole/Yeka and second organization fixtures. Applied DESIGN.md Staff authentication, Workspace layout and Staff permissions, MODULES.md 1 and 13, BACKEND.md Staff authentication. Scoped review checked stale async reads, deny-by-default and missing roles. Synthetic only. Live OAuth, MFA, revocation, reminder sync, recovery and privileged direct requests remain joint checks. Scope UUIDs substitute for unavailable names.

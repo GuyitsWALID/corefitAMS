@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import { useEffect, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { parseWorkspace, type WorkspaceContext } from './workspace'
+import { Authenticator } from './security'
+import { parsePlatform, type PlatformRole, parseWorkspace, type WorkspaceContext } from './workspace'
 
 function configure() {
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
@@ -52,16 +53,26 @@ function SignIn({ api }: { api: SupabaseClient }) {
   </form>
 }
 
-type Screen = { context: WorkspaceContext } | { factor: string } | 'loading' | 'retry' | 'locked' | 'leaving'
-type Render = (account: string, context: WorkspaceContext, controls: ReactNode, refresh: () => void) => ReactNode
+export interface Staff {
+  account: string
+  context: WorkspaceContext
+  roles: PlatformRole[]
+  controls: ReactNode
+  api: SupabaseClient
+  selected?: string
+  refresh: (selected?: string) => void
+  enroll?: () => void
+}
+type Screen = { context: WorkspaceContext, roles: PlatformRole[], verified: boolean }
+  | { factor?: string, optional?: boolean } | 'loading' | 'retry' | 'locked' | 'leaving'
+type Render = (staff: Staff) => ReactNode
 
 function Verified({ api, session, children }: { api: SupabaseClient, session: Session, children: Render }) {
   const [screen, setScreen] = useState<Screen>('loading')
   const [revision, setRevision] = useState(0)
-  const [badCode, setBadCode] = useState(false)
-  const [checking, setChecking] = useState(false)
+  const [selected, select] = useState<string>()
   const leaving = screen === 'leaving' || screen === 'locked'
-  function refresh() { setScreen('loading'); setRevision(n => n + 1) }
+  function refresh(next?: string) { select(next); setScreen('loading'); setRevision(n => n + 1) }
   useEffect(() => {
     if (leaving) return
     let current = true
@@ -76,15 +87,30 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
         if (current) setScreen({ factor: factor.id })
         return
       }
-      const response = await api.rpc('get_workspace_context')
-      if (response.error) throw response.error
+      const [response, platform] = await Promise.all([
+        api.rpc('get_workspace_context'), api.rpc('get_platform_context')
+      ])
+      if (!current) return
+      const verified = assurance.data.currentLevel === 'aal2'
+      if (response.error?.message === 'mfa_required' || platform.error?.message === 'mfa_required') {
+        if (verified) throw Error()
+        setScreen({ factor: undefined })
+        return
+      }
+      if (response.error || platform.error) throw Error()
       const context = parseWorkspace(response.data)
-      if (current) setScreen({ context })
+      const roles = parsePlatform(platform.data)
+      if (roles.length && !verified) throw Error()
+      setScreen({ context, roles, verified })
     }
     void load().catch(() => { if (current) setScreen('retry') })
-    window.addEventListener('focus', refresh)
-    return () => { current = false; window.removeEventListener('focus', refresh) }
   }, [revision, leaving, session, api])
+  useEffect(() => {
+    if (typeof screen !== 'object' || !('context' in screen)) return
+    const recheck = () => refresh(selected)
+    window.addEventListener('focus', recheck)
+    return () => window.removeEventListener('focus', recheck)
+  }, [screen, selected])
   async function signOut() {
     setScreen('leaving')
     try {
@@ -93,25 +119,16 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
     } catch { setScreen('locked') }
   }
   const controls = <button disabled={screen === 'leaving'} onClick={signOut}>Sign out everywhere</button>
-  if (typeof screen === 'object' && 'context' in screen) return children(session.user.id, screen.context, controls, refresh)
+  if (typeof screen === 'object' && 'context' in screen) return children({
+    account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh,
+    enroll: screen.verified ? undefined : () => setScreen({ optional: true })
+  })
   return <main className="access">
     {screen === 'loading' && <p role="status">Checking workspace access…</p>}
-    {screen === 'retry' && <><p role="alert">We couldn’t verify access.</p><button onClick={refresh}>Retry</button></>}
+    {screen === 'retry' && <><p role="alert">We couldn’t verify access.</p><button onClick={() => refresh()}>Retry</button></>}
     {screen === 'locked' && <p role="alert">Sign-out failed. Retry before leaving this device.</p>}
-    {typeof screen === 'object' && 'factor' in screen && <form onSubmit={async event => {
-      event.preventDefault()
-      const code = String(new FormData(event.currentTarget).get('code'))
-      setChecking(true)
-      try {
-        const result = await api.auth.mfa.challengeAndVerify({ factorId: screen.factor, code })
-        if (result.error) throw result.error
-        refresh()
-      } catch { setBadCode(true) } finally { setChecking(false) }
-    }}>
-      <label>Authenticator code<input required name="code" inputMode="numeric" pattern="[0-9]{6}"/></label>
-      {badCode && <p role="alert">Check your authenticator code and retry.</p>}
-      <button className="primary" disabled={checking}>Verify identity</button>
-    </form>}
+    {typeof screen === 'object' && <Authenticator api={api} factor={screen.factor}
+      cancel={screen.optional ? () => refresh(selected) : undefined}/>}
     {controls}
   </main>
 }

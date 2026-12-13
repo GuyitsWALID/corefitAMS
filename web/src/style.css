@@ -61,3 +61,11 @@ input,select{width:100%;min-height:46px;border:1px solid #839793;border-radius:8
 .preferences h2{margin:0}
 .ethiopian-picker{margin-top:18px;--ethiopian-picker-ink:#172d2b;--ethiopian-picker-accent:var(--teal)}
 .ethiopian-picker-dialog button{min-height:0;padding:0;justify-content:center}
+.switchers,.actions{display:flex;gap:12px;flex-wrap:wrap}
+.switchers label{min-width:0;flex:1 1 260px}
+.switchers select{min-width:0}
+.panel{padding:20px;overflow-wrap:anywhere}
+.panel h2{margin:0}
+.status{min-width:0;overflow-wrap:anywhere}
+.status small{max-width:22vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:12px}
+@media(max-width:760px){.status{display:block;max-height:58px;overflow:auto}.status svg{display:none}.status small{display:block;max-width:100%}}

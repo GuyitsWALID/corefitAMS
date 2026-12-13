@@ -7,6 +7,10 @@ const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || '
 const email = 'staff@example.test'
 const user = {id:'10000000-0000-4000-8000-000000000001', email, factors:[], aud:'authenticated'}
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
+const fixtures=JSON.parse(readFileSync('../contracts/staff-access.json'))
+let platform={roles:[]}
+let required=false
+let verified=false
 let context = {assignments:[]}
 let expired = false
 let otp
@@ -34,11 +38,22 @@ async function open(configured) {
     }
     const reply = (json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}})
     if(hostname !== 'api.test') return route.abort()
+    if(pathname==='/auth/v1/authorize'){
+      assert.equal(new URL(request.url()).searchParams.get('provider'),'google')
+      return route.fulfill({status:302,headers:{location:'https://ams.test/?code=fixture'}})
+    }
     if(pathname==='/auth/v1/otp'){otp=request.postDataJSON();return reply({})}
-    if(pathname==='/auth/v1/token' || pathname==='/auth/v1/verify'){
+    if(pathname==='/rest/v1/rpc/get_platform_context') return required && !verified ? reply({message:'mfa_required'},403) : reply(platform)
+    if(pathname==='/auth/v1/factors') return reply({id:'factor',type:'totp',totp:{qr_code:'<svg xmlns="http://www.w3.org/2000/svg"/>'}})
+    if(pathname.endsWith('/challenge')) return reply({id:'challenge'})
+    if(pathname.endsWith('/factor/verify')) {
+      verified=true
+      user.factors=[{id:'factor',status:'verified',factor_type:'totp'}]
+    }
+    if(pathname.endsWith('/factor/verify') || pathname==='/auth/v1/token' || pathname==='/auth/v1/verify'){
       if(request.postDataJSON().password==='bad') return reply({message:'invalid'},400)
       const exp=Math.floor(Date.now()/1000)+(expired?600:3600)
-      const access_token=[encode({alg:'HS256'}),encode({sub:user.id,aal:'aal1',exp}),encode('fixture')].join('.')
+      const access_token=[encode({alg:'HS256'}),encode({sub:user.id,aal:verified?'aal2':'aal1',exp}),encode('fixture')].join('.')
       return reply({user,access_token,refresh_token:'fixture',expires_in:3600,expires_at:exp,token_type:'bearer'})
     }
     if(pathname==='/auth/v1/user') return reply(user)
@@ -61,6 +76,10 @@ try {
     await page.getByLabel('Password',{exact:true}).fill(password)
     await click('Sign in')
   }
+  await click('Continue with Google')
+  await see('Connect to your organization')
+  await click('Open navigation')
+  await click('Sign out everywhere')
   await signIn('bad')
   await page.getByRole('alert').waitFor()
   await click('Use an email code')
@@ -102,6 +121,69 @@ try {
   failLogout=false
   await click('Sign out everywhere')
   await see('Staff sign-in')
+  const yeka=fixtures.get_workspace_context.assignments[0]
+  const bole={...yeka,assignment_id:crypto.randomUUID(),branch_id:crypto.randomUUID(),actions:['finalize'],role:'head_coach'}
+  const other={...yeka,assignment_id:crypto.randomUUID(),organization_id:crypto.randomUUID(),organization_name:'Gym B',role:'organization_administrator',actions:[]}
+  context={assignments:[bole,yeka,other]}
+  await signIn('synthetic')
+  const workspace=()=>page.locator('.switchers select').first()
+  const choose=async (label,value)=>{
+    await Promise.all([
+      page.waitForResponse(r=>r.url().endsWith('get_workspace_context')),
+      page.getByRole('combobox',{name:label,exact:true}).selectOption(value)
+    ])
+    await page.locator('aside').waitFor()
+  }
+  await workspace().waitFor()
+  assert.equal(await workspace().locator('option').count(),3)
+  await choose('Workspace',bole.organization_id)
+  await click('Finalize results')
+  await see('Finalize results · No assigned events.')
+  await choose('Assignment scope',yeka.assignment_id)
+  await click('Record attempts')
+  assert.equal(await page.getByText('Finalize results',{exact:true}).count(),0)
+  await choose('Workspace',other.organization_id)
+  await see('No assessment actions assigned in this scope.')
+  assert.equal(await page.getByText('Record attempts').count(),0)
+  await click('Remind me later')
+  await page.reload()
+  await choose('Workspace',other.organization_id)
+  assert.equal(await page.getByText('Set up now').count(),0)
+  await page.evaluate(()=>localStorage.clear())
+  await page.reload()
+  await choose('Workspace',other.organization_id)
+  await click('Do not remind me again')
+  await click('Set up authenticator')
+  await click('Cancel setup')
+  await see('No assessment actions assigned in this scope.')
+  assert.equal(await page.getByText('Set up now').count(),0)
+  context={assignments:[]}
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await see('Connect to your organization')
+  assert.equal(await page.locator('.switchers select').count(),0)
+  required=true
+  platform=fixtures.get_platform_context
+  await page.reload()
+  await click('Show QR code')
+  assert.equal(await page.locator('aside').count(),0)
+  await page.getByLabel('Authenticator code').fill('123456')
+  await click('Verify identity')
+  await page.getByRole('heading',{name:'Platform workspace'}).waitFor()
+  await click('Sign out everywhere')
+  verified=false
+  await signIn('synthetic')
+  await page.getByLabel('Authenticator code').fill('123456')
+  assert.equal(await page.locator('aside').count(),0)
+  await click('Verify identity')
+  await page.getByRole('heading',{name:'Platform workspace'}).waitFor()
+  await click('Sign out everywhere')
+  await see('Staff sign-in')
+  user.id=crypto.randomUUID()
+  user.factors=[]
+  required=false
+  verified=false
+  platform={roles:[]}
+  console.log('Scope switching, revocation, reminders, enrollment and platform MFA passed')
   await page.clock.install()
   expired=true
   await signIn('synthetic')
