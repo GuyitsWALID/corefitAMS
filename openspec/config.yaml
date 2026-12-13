@@ -1,0 +1,8 @@
+schema: spec-driven
+context: |
+  Core Fit AMS uses React, TypeScript, PostgreSQL and Supabase Auth.
+  Follow CORE-FIT-BUILD-START.md, CORE-FIT-PRD.md and CORE-FIT-DECISION-LOG.md.
+  Consult DESIGN.md, BACKEND.md, MODULES.md, CORE-FIT-ARCHITECTURE-REVIEW.md and research/.
+  Keep assignments independent per P80. Use only synthetic data locally.
+  Use gstack review at checkpoints. Validate OpenSpec, update tasks with evidence and commit only owned paths.
+  Frontend owns web and its change. Backend owns supabase and its change. Integration owns checks and shared docs.
