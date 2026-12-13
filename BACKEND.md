@@ -117,6 +117,10 @@ At confirmation recheck current scope and identity, then apply the individual re
 
 **Performance recovery.** Track each injury episode separately with dated availability, restrictions, recovery objectives and authorized retests. Compare each metric with the athlete's own dated, compatible pre-injury reference. Show the gap in original units and progress across retests. Mark missing or incompatible comparisons unavailable. Only authorized staff record clearance decisions. Scores never grant clearance or lift restrictions. Clinical records, treatment plans and rehabilitation prescriptions remain outside the first release. Check active restrictions before accepting affected assessments. Keep episode details out of aggregate reporting and ordinary result-sharing grants. Preserve the verified performance results under existing transfer rules.
 
+Restrict participation by assessment category or individual test. Block affected submissions and allow otherwise eligible tests. Require explicit authorization for conditional recovery tests. A review date prompts reassessment and never lifts a restriction. Require recorded authorized clearance to lift it. Preserve the full history and distinguish injury-related nonparticipation from absence and missing data. Organization Administrators and Head Coaches may manage restrictions when granted that permission within scope. Branch Managers see availability. Performance Coaches can report injuries and conduct permitted tests. Recording professional clearance requires a separate grant.
+
+Keep dated revisions with episode, category or test, effective time, review date, source and recorder. Check all applicable restrictions on entry, submission, sync and finalization. Limit conditional authorization to its specified recovery test and scope. Prevent edits from silently lifting restrictions. Clearing one episode leaves other applicable restrictions in force.
+
 **Recovery reference selection.** For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Filter authorized finalized assessments by athlete, metric, method and required qualifiers before ordering by measurement time. Use one result per assessment. Determine the best by improvement direction. With one or two results, show available choices without a three-result median. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.
 
 ### First-release recovery permissions
@@ -131,6 +135,7 @@ Use existing organization roles and scoped assignments. Availability is visible 
 | Confirm recovery baseline | Off | Off | Default | Grant |
 | Create recovery objectives | Off | Off | Default | Default |
 | Record recovery assessments | Off | Off | Default | Default |
+| Manage participation restrictions | Grant | Off | Grant | Off |
 | Record authorized clearance | Grant | Off | Grant | Grant |
 | Manage recovery permissions | Default | Off | Off | Off |
 
@@ -320,7 +325,6 @@ Enable RLS on exposed tables, pair it with explicit table grants, and test `USIN
 | --- | --- |
 | Archive retention | Set retention periods by record type and define the process for revoking sharing during an active enrolment. |
 | How long should photos and optional documents be kept? | Agree retention and deletion rules before collecting live evidence. |
-| Who records participation restrictions? | Define who can update restrictions and whether they cover all assessments or selected tests. |
 | Which aggregate outputs can be released? | Approved aggregates with restricted filters. Agree the reporting grain and minimum sample rule before live reporting. |
 | Who approves and records live youth-data permissions? | Name the responsible operator, define who may record or withdraw authorization, and settle data handling before live enrolment. |
 

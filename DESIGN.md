@@ -171,6 +171,8 @@ Show availability on the assigned roster without exposing episode details. Label
 
 Show authorized staff an episode timeline with onset date, availability changes, restrictions and recorded clearance. Link recovery objectives to the IDP. Keep earlier episodes accessible separately. Chart each metric against its dated reference with the first and latest retests, units and direction of change. Show unavailable comparisons with a reason. Avoid a combined recovery percentage. Never infer clearance from performance.
 
+Show **Permitted**, **Restricted** or **Conditional** beside each test. Disable restricted entry and explain any required authorization without exposing private episode details. Keep unaffected tests available. Record **Injury-related nonparticipation** separately from absence or a missing result. Let authorized staff select categories or tests, set review dates and inspect prior decisions. Show overdue reviews without automatically enabling tests. Keep clearance recording separately permissioned.
+
 For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Show dates and units for the contributing results. Keep the personal best visible after confirmation. Hide the median when fewer than three results qualify. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.
 
 ## Staff permissions
