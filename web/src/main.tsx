@@ -1,4 +1,5 @@
 import { Preferences, usePreferences } from './preferences'
+import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
 import { useRef, useState } from 'react'
@@ -15,7 +16,7 @@ const guide = [
   ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
 ]
 
-function App({ account, context, controls, roles, selected, refresh, enroll }: Staff) {
+function App({ account, context, controls, roles, api, finish, notice, selected, refresh, enroll }: Staff) {
   const rows = context.assignments
   const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
   if (roles.length) organizations.set('platform', 'Core Fit platform')
@@ -28,6 +29,9 @@ function App({ account, context, controls, roles, selected, refresh, enroll }: S
   const platform = org === 'platform'
   const [view, setView] = useState('')
   const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
+  if (!platform) actions.push(['accept','Join workspace'])
+  const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
+  if (manager) actions.push(['manage','Invitations'])
   const open = (id: string) => { setView(id); show(false) }
   const prefs = usePreferences(account)
   const { t } = prefs
@@ -83,7 +87,10 @@ function App({ account, context, controls, roles, selected, refresh, enroll }: S
         </div>
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
-        {help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
+        {notice && <p role="status">{notice}</p>}
+        {!help && view==='accept' ? <Accept api={api} finished={finish}/> :
+          !help && view==='manage' && manager && target ? <Invitations api={api} target={target}/> :
+          help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
           {(prefs.am ? [
             ['መዳረሻ ይጠይቁ','የሥራ ኢሜይልዎን በመጠቀም ከድርጅትዎ አስተዳዳሪ ግብዣ ይጠይቁ።'],
             ['ዝግጅት ያድርጉ','ቡድኑን፣ ቦታውንና የምዘና ሂደቱን ያረጋግጡ።'],
@@ -98,7 +105,7 @@ function App({ account, context, controls, roles, selected, refresh, enroll }: S
             <h2>{target.organization_name}</h2>
             <p>{target.role.replaceAll('_',' ')} · {scopeLabel(target)}</p>
             {view ? <p>{actions.find(([id]) => id === view)?.[1]} · No assigned events.</p>
-              : <p>{actions.length ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>}
+              : <p>{can('entry') || can('finalize') ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>}
           </> : <p>Choose a workspace and assignment scope to continue.</p>}
         </section> : <>
           <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>

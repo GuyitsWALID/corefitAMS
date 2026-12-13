@@ -59,6 +59,8 @@ export interface Staff {
   roles: PlatformRole[]
   controls: ReactNode
   api: SupabaseClient
+  notice?: string
+  finish: (message:string) => void
   selected?: string
   refresh: (selected?: string) => void
   enroll?: () => void
@@ -70,9 +72,10 @@ type Render = (staff: Staff) => ReactNode
 function Verified({ api, session, children }: { api: SupabaseClient, session: Session, children: Render }) {
   const [screen, setScreen] = useState<Screen>('loading')
   const [revision, setRevision] = useState(0)
+  const [notice, notify] = useState<string>()
   const [selected, select] = useState<string>()
   const leaving = screen === 'leaving' || screen === 'locked'
-  function refresh(next?: string) { select(next); setScreen('loading'); setRevision(n => n + 1) }
+  function refresh(next?: string) { notify(undefined); select(next); setScreen('loading'); setRevision(n => n + 1) }
   useEffect(() => {
     if (leaving) return
     let current = true
@@ -121,6 +124,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   const controls = <button disabled={screen === 'leaving'} onClick={signOut}>Sign out everywhere</button>
   if (typeof screen === 'object' && 'context' in screen) return children({
     account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh,
+    notice, finish: message => { refresh(); notify(message) },
     enroll: screen.verified ? undefined : () => setScreen({ optional: true })
   })
   return <main className="access">

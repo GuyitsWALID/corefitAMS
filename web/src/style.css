@@ -69,3 +69,7 @@ input,select{width:100%;min-height:46px;border:1px solid #839793;border-radius:8
 .status{min-width:0;overflow-wrap:anywhere}
 .status small{max-width:22vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:12px}
 @media(max-width:760px){.status{display:block;max-height:58px;overflow:auto}.status svg{display:none}.status small{display:block;max-width:100%}}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
+.check input{width:20px;min-height:20px;accent-color:var(--teal)}
+article{border-top:1px solid var(--line);margin-top:16px;padding:16px 0}
+.panel form,.panel label{max-width:480px}

@@ -14,7 +14,7 @@ export interface WorkspaceAssignment {
 }
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
-const isId = (id: unknown) => typeof id === 'string' && uuid.test(id)
+export const isId = (id: unknown) => typeof id === 'string' && uuid.test(id)
 export function parseWorkspace(value: unknown): WorkspaceContext {
   if (!value || typeof value !== 'object' || !('assignments' in value) || !Array.isArray(value.assignments))
     throw Error('Invalid workspace')
@@ -50,7 +50,7 @@ export function available(rows: WorkspaceAssignment[], target: WorkspaceAssignme
     && (row.team_id === null || row.team_id === target.team_id))
 }
 
-export function scopeLabel(row: WorkspaceAssignment) {
+export function scopeLabel(row: Pick<WorkspaceAssignment,'branch_id'|'site_id'|'team_id'>) {
   return [['Branch',row.branch_id],['Site',row.site_id],['Team',row.team_id]]
     .filter(([,id]) => id).map(([label,id]) => label+' '+id).join(' · ') || 'Organization'
 }

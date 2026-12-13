@@ -8,6 +8,11 @@ const email = 'staff@example.test'
 const user = {id:'10000000-0000-4000-8000-000000000001', email, factors:[], aud:'authenticated'}
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url')
 const fixtures=JSON.parse(readFileSync('../contracts/staff-access.json'))
+const [issue,list,resend,revoke,accept]=fixtures['staff-invitations']
+let invites=[]
+let acceptance='denied'
+let issueRetry
+let attempts=0
 let platform={roles:[]}
 let required=false
 let verified=false
@@ -43,6 +48,29 @@ async function open(configured) {
       return route.fulfill({status:302,headers:{location:'https://ams.test/?code=fixture'}})
     }
     if(pathname==='/auth/v1/otp'){otp=request.postDataJSON();return reply({})}
+    if(pathname==='/functions/v1/staff-invitations'){
+      const body=request.postDataJSON()
+      const {operation,request_id}=body
+      assert.match(request_id,/^[a-f0-9-]{36}$/)
+      const example=fixtures['staff-invitations'].find(item=>item.request.operation===operation)
+      assert.deepEqual({...body,request_id:example.request.request_id},example.request)
+      if(operation==='list') return reply({invitations:invites})
+      if(operation==='accept'){
+        attempts++
+        if(acceptance==='denied') return reply(fixtures.error,404)
+        context=fixtures.get_workspace_context
+        if(acceptance==='lost') return reply({},503)
+        return reply(accept.response)
+      }
+      if(operation==='issue'){
+        if(!issueRetry){issueRetry=request_id;return reply({},503)}
+        assert.equal(request_id,issueRetry)
+        invites=[{...list.response.invitations[0],delivery_status:'failed'},
+          {...issue.response,invitation_id:crypto.randomUUID(),state:'expired',delivery_status:'cancelled'},
+          {...issue.response,branch_id:crypto.randomUUID(),email:'hidden@example.invalid'}]
+      }else invites=[example.response]
+      return reply(example.response)
+    }
     if(pathname==='/rest/v1/rpc/get_platform_context') return required && !verified ? reply({message:'mfa_required'},403) : reply(platform)
     if(pathname==='/auth/v1/factors') return reply({id:'factor',type:'totp',totp:{qr_code:'<svg xmlns="http://www.w3.org/2000/svg"/>'}})
     if(pathname.endsWith('/challenge')) return reply({id:'challenge'})
@@ -161,6 +189,47 @@ try {
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await see('Connect to your organization')
   assert.equal(await page.locator('.switchers select').count(),0)
+  const acceptCode=async ()=>{
+    await page.getByLabel('Invitation code').fill(accept.request.secret)
+    await click('Accept invitation')
+  }
+  await click('Join workspace')
+  await acceptCode()
+  await page.getByText(/Invitation unavailable/).waitFor()
+  assert.equal(await page.getByLabel('Invitation code').inputValue(),'')
+  acceptance='lost'
+  await acceptCode()
+  await page.getByText(/Acceptance was not confirmed/).waitFor()
+  await click('Record attempts')
+  assert.equal(attempts,2)
+  await click('Join workspace')
+  acceptance='success'
+  await acceptCode()
+  await page.getByText(/Invitation accepted/).waitFor()
+  acceptance='denied'
+  await click('Join workspace')
+  await acceptCode()
+  await page.getByText(/Invitation unavailable/).waitFor()
+  assert.equal(await page.getByText('Invitations',{exact:true}).count(),0)
+  context={assignments:[{...yeka,role:'organization_administrator',actions:['entry','manage_invitations']}]}
+  await page.reload()
+  await click('Invitations')
+  await see('No invitations in this scope.')
+  await page.getByLabel('Recipient email').fill(issue.request.email)
+  await page.getByLabel('entry',{exact:true}).check()
+  assert.equal(await page.getByLabel('finalize',{exact:true}).count(),0)
+  await click('Issue invitation')
+  await see('Status: pending · Delivery: failed')
+  await see('Status: expired · Delivery: cancelled')
+  assert.equal(await page.getByText('hidden@example.invalid').count(),0)
+  await click('Resend')
+  await see('Status: pending · Delivery: queued')
+  await click('Revoke')
+  await see('Status: revoked · Delivery: cancelled')
+  assert.equal(await page.getByRole('button',{name:'Resend'}).count(),0)
+  assert(!(await page.content()).includes(accept.request.secret))
+  console.log('Invitation fixtures, wrong account, replay, uncertain acceptance, retry, filtering and revoke passed')
+  context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
   await page.reload()
