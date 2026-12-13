@@ -8,6 +8,12 @@ create table auth.users(id uuid primary key, email text, email_confirmed_at time
 create function auth.uid() returns uuid language sql stable
 as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$;
 grant usage on schema auth to authenticated;
+create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+create table auth.mfa_factors(user_id uuid,status text,factor_type text);
+create function auth.jwt() returns jsonb language sql stable as $$
+  select jsonb_build_object('session_id',auth.uid(),'exp',extract(epoch from now())::bigint+3600,
+    'aal','aal1') || coalesce(nullif(current_setting('test.claims',true),''),'{}')::jsonb
+$$;
 \ir ../migrations/20261213000100_workspace_foundation.sql
 \ir ../migrations/20261213000200_staff_scope.sql
 \ir ../migrations/20261213000300_invitations.sql
@@ -58,7 +64,6 @@ begin
     raise exception 'permission escalation accepted';
   exception when insufficient_privilege then null; end;
 end $$;
-select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
 \ir scope.sql
 update staff_assignments set revoked_at=now() where user_id=:'coach';
@@ -71,4 +76,10 @@ end $$;
 reset role;
 \ir foundation.sql
 \ir invitations.sql
+\ir ../migrations/20261213000500_session_assurance.sql
+insert into auth.sessions(id,user_id) select id,id from auth.users;
+\ir assurance.sql
+set local role authenticated;
+select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
+reset role;
 rollback;

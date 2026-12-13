@@ -1,0 +1,46 @@
+savepoint assurance;
+create function pg_temp.expect_denial(command text,reason text) returns void language plpgsql as $$
+begin
+  execute command;
+  raise exception 'expected denial';
+exception when sqlstate 'PT401' or sqlstate 'PT403' then assert sqlerrm=reason;
+end $$;
+set local role authenticated;
+select pg_temp.check_access(public.get_platform_context()='{"roles":[]}'::jsonb);
+select pg_temp.check_access(jsonb_array_length(public.get_workspace_context()->'assignments')=2);
+select pg_temp.check_access(can_act(:'org','entry',:'yeka',:'pitch',:'squad'));
+select pg_temp.check_access(not can_act(:'org','finalize',:'yeka',:'pitch',:'squad'));
+select pg_temp.check_access(not has_function_privilege('ams_private.accept_invitation(uuid)','execute'));
+select pg_temp.check_access(not has_function_privilege('anon','public.get_platform_context()','execute'));
+select pg_temp.check_access(not has_table_privilege('ams_private.platform_assignments','select'));
+reset role;
+insert into platform_assignments(user_id,role,programme_id)
+values (:'coach','programme_lead','00000000-0000-4000-8000-000000000004');
+update organizations set require_mfa=true where id=:'org';
+set local role authenticated;
+select pg_temp.expect_denial('select public.get_platform_context()','mfa_required');
+select pg_temp.check_access(public.get_workspace_context()='{"assignments":[]}'::jsonb);
+select pg_temp.check_access(not can_act(:'org','entry',:'yeka',:'pitch',:'squad'));
+set local test.claims='{"aal":"aal2","amr":[{"method":"totp"}]}';
+select pg_temp.expect_denial('select public.get_platform_context()','mfa_required');
+reset role;
+insert into auth.mfa_factors values (:'coach','verified','totp');
+set local role authenticated;
+set local test.claims='{"aal":"aal2","amr":[{"method":"otp"}]}';
+select pg_temp.expect_denial('select public.get_platform_context()','mfa_required');
+select pg_temp.expect_denial('select public.get_workspace_context()','mfa_required');
+set local test.claims='{"aal":"aal2","amr":[{"method":"totp"}]}';
+select pg_temp.check_access(public.get_platform_context()=(:'contract'::jsonb->'get_platform_context'));
+select pg_temp.check_access(jsonb_array_length(public.get_workspace_context()->'assignments')=2);
+select pg_temp.check_access(can_act(:'org','entry',:'yeka',:'pitch',:'squad'));
+reset role;
+update platform_assignments set revoked_at=now();
+select pg_temp.check_access(public.get_platform_context()='{"roles":[]}'::jsonb);
+set local test.claims='{"exp":0}';
+select pg_temp.expect_denial('select public.get_workspace_context()','unauthenticated');
+set local test.claims='{}';
+update auth.sessions set not_after=now() where user_id=:'coach';
+select pg_temp.expect_denial('select public.get_platform_context()','unauthenticated');
+delete from auth.sessions where user_id=:'coach';
+select pg_temp.expect_denial('select public.get_workspace_context()','unauthenticated');
+rollback to assurance;

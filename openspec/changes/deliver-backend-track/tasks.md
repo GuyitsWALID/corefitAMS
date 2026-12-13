@@ -15,10 +15,10 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 [Acceptance checks](../verify-02-access/tasks.md)
 
 - [ ] 2.1 Require platform second factor and revoke expired sessions across devices. (P52, P53, P54)
-- [ ] 2.2 Verify active scope and second factor before granting a workspace. (P55, P80)
+- [x] 2.2 Verify active scope and second factor before granting a workspace. (P55, P80)
 - [ ] 2.3 Connect trusted sending, day-three reminders and atomic acceptance. (P67)
 - [ ] 2.4 Queue scoped notifications with retries, deduplication and cancellation. (P40, P41)
-- [ ] 2.5 Define platform assignment discovery and verify authenticator assurance server-side. (P52, P53)
+- [x] 2.5 Define platform assignment discovery and verify authenticator assurance server-side. (P52, P53)
 - [ ] 2.6 Bind invitation issuance and management to the server-verified issuer matrix. (P23, P67, P80)
 - [ ] 2.7 Wrap private acceptance behind a checked public boundary and provide request and response fixtures. (P67)
 - [ ] 2.8 Connect a trusted test sender and scheduler with one reminder per active link. (P40, P41, P67)
@@ -96,3 +96,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 ## Evidence
 
 - 1.1–1.3 local checks. Passed `python supabase/tests/run.py` and `python checks/workspace.py` with zero, exact one (contracts/staff-access.json) and multiple grants. Tested PostgreSQL date storage around Pagume 6 and New Year in three time zones with English, Amharic and fallback content. Reviewed invoker access and removed inherited libpq overrides. Calendar conversion is a client/integration check. 1.3 stays open for provider separation of Auth, storage, credentials and notification environments.
+
+- 2.1, 2.2, 2.5. Passed `python supabase/tests/run.py` and `python checks/workspace.py`. Upgraded populated foundation, verified role discovery against the programme fixture, restrictive organization policy, enrolled TOTP plus AAL2, invalid AMR, expiry, deleted session, revoked role and scoped denials. Reviewed grants and moved the generated payload to the upgraded schema. Local server checks use synthetic auth.sessions, auth.jwt() and auth.mfa_factors. 2.1 remains open for actual multi-device Auth invalidation and provider claim verification.
