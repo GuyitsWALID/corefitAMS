@@ -4,12 +4,13 @@ create role anon;
 create role authenticated;
 create role service_role;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable
 as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$;
 grant usage on schema auth to authenticated;
 \ir ../migrations/20261213000100_workspace_foundation.sql
 \ir ../migrations/20261213000200_staff_scope.sql
+\ir ../migrations/20261213000300_invitations.sql
 
 set search_path = ams_private, public;
 insert into auth.users values (gen_random_uuid()) returning id as coach \gset
@@ -66,4 +67,6 @@ do $$ begin
   assert public.get_workspace_context() = '{"assignments":[]}'::jsonb;
   assert not exists (select 1 from organizations);
 end $$;
+reset role;
+\ir invitations.sql
 rollback;
