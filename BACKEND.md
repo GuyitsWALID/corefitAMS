@@ -173,18 +173,22 @@ The System Administrator sets retention policies by data category. Organizations
 
 | Category | Retention approach |
 | --- | --- |
-| Athlete identity | Retain only as needed for authorized identity continuity across enrolments. |
-| Verified assessments | Keep long-term history where permitted. Retention never extends expired access grants. |
-| Identification documents | Remove after verification and any required review period. |
-| Profile photographs | Retain only while an authorized identification purpose exists. |
-| Recovery records | Restrict access and review continued need periodically. |
+| Universal athlete identity | Preserve long term for authorized continuity across enrolments. |
+| Verified performance history | Preserve long term where authorized. Retention never extends expired access grants. |
+| Historical assessment results | Preserve authorized history long term, including accepted imports. Preserve verification status and eligibility limits. |
+| Organization enrolments | Archive on departure. End inherited access immediately and restrict the archive to organization-owned records. |
+| Identification documents | Keep for the shortest necessary period. Remove after verification and any required review. |
+| Profile photographs | Apply a separate photo policy while an authorized identification purpose exists. |
+| Injury and recovery records | Apply restricted retention and access. Review continued need periodically. |
 | Private coaching notes | Apply organization settings within platform limits. |
 | Consent records | Follow approved accountability requirements, including withdrawal history. |
-| Audit logs | Protect records for the configured period. |
+| Audit logs | Protect audit events for the defined security retention period. |
+| Temporary import files | Automatically delete roster and assessment uploads after processing. Preserve approved records and necessary provenance separately. |
+| Deleted records | Restrict access during the approved recovery period, then permanently delete. Honor earlier mandatory deletion deadlines. |
 | Offline data | Remove local copies after successful synchronization or approved expiry. Never mark an unsynced draft as submitted. |
 | Anonymized statistics | Permit long-term programme analysis only where authorized and sufficiently anonymized. |
 
-Version rules by category and scope. Keep the triggering event, review date, action and policy version. Evaluate requests against ownership and other active enrolments. Record the reviewer, decision, reason and outcome without copying removed evidence into logs. Make retries safe. Before reopening restored data, reapply deletion decisions and revoked access. Restoration applies only to recoverable records.
+Version rules by category and scope. Keep the triggering event, review date, action and policy version. Evaluate requests against ownership and other active enrolments. Record the reviewer, decision, reason and outcome without copying removed evidence into logs. Make retries safe. Before reopening restored data, reapply deletion decisions and revoked access. Restoration applies only to recoverable records. Schedule cleanup when import processing ends. Retry failed cleanup without replaying the import. Exclude recoverable records from ordinary reads and exports. Enforce the recovery deadline on every restore request and purge expired records. Apply the [PRD retention policy](CORE-FIT-PRD.md#retention-policy) and approved deletion requests across categories.
 
 ## Notifications
 

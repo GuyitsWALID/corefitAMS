@@ -101,6 +101,8 @@ Launch in English and Amharic. Let each staff member choose language and calenda
 
 The System Administrator sets retention policies by data category. Organizations operate within platform limits. Preserve authorized long-term assessment history, restrict archived records and support deletion requests, anonymization where appropriate, scheduled reviews and audited deletion and restoration. Confirm exact periods through local legal and safeguarding review before production.
 
+Preserve universal athlete identity, verified performance history and historical assessments long term where authorized. Archive enrolments on departure and restrict access to organization-owned records. Apply organization-specific limits to private notes, restricted retention to injury and recovery records, a separate photo policy, the shortest necessary retention for identity documents and a defined security period for audit logs. Automatically remove temporary import files after processing. Allow a controlled recovery period for eligible deleted records before permanent deletion. All categories remain subject to privacy requirements and approved deletion requests. See the [retention policy](CORE-FIT-PRD.md#retention-policy).
+
 ## Notifications
 
 Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Exclude SMS. Defer WhatsApp. Open a notification to review the task. Marking it read does not complete the task.
