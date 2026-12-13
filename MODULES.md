@@ -1,5 +1,7 @@
 # Core Fit AMS modules
 
+Use the [decision log](CORE-FIT-DECISION-LOG.md) and [PRD acceptance checks](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) for approved behavior and the [build sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. This guide describes intended behavior. Check the current migrations and tested contracts before calling an API. Flag discrepancies before implementing the affected workflow.
+
 One shared application supports all participating organizations. The first release is the staff workflow for physical assessments and progress. Memberships, billing and facility operations belong to the wider gym programme. Routine training attendance is outside the AMS pilot scope.
 
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
@@ -29,6 +31,15 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 | 11 | [Retention and deletion](BACKEND.md#retention-and-deletion) | Platform rules by category, bounded organization settings, review schedules and deletion requests. | Expiry, anonymization, deletion and permitted restoration are auditable. Restoring a backup preserves completed deletions and revoked access. |
 | 12 | [Localization and calendars](DESIGN.md#language-and-calendar-preferences) | Build into the initial app shell. English and Amharic with independent Ethiopian and Gregorian date preferences. | All four combinations preserve date values and scoring across entry, offline sync, reports and notifications. |
 | 13 | [Staff authentication](BACKEND.md#staff-authentication) | Implement with workspace access. Three sign-in choices, mandatory platform verification, optional guided 2FA for Organization Administrators and session management. | Switching sign-in methods preserves assigned access and never bypasses two-factor requirements. |
+
+## Cross-module acceptance checks
+
+| Module | Required behavior |
+| --- | --- |
+| Workspace and access | P80 requires one active assignment covering both action and target, including offline replay. |
+| Athlete registry and historical imports | P83 uses original assessment date for later verification under an active grant. Corrections and reversals propagate to dependent views. |
+| Events and recovery | P81 requires fresh eligibility checks, restriction handoff and deferral when uncertain. P82 keeps one agreed result per run and separate ordinals for distinct runs. |
+| Programme reports | P84 attributes participation to actual sites and paired progress to the baseline district. Freeze inputs and archive every release version. |
 
 ## Where development begins
 

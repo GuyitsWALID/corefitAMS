@@ -1,6 +1,8 @@
 # Core Fit AMS backend design
 
-Working draft for review · 12 December 2026
+Use the [decision log](CORE-FIT-DECISION-LOG.md) and [PRD acceptance checks](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) for approved behavior and the [build sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. This guide describes intended behavior. Check the current migrations and tested contracts before calling an API. Flag discrepancies before implementing the affected workflow.
+
+The foundation exposes get_workspace_context() for active organization assignments. The private can_act predicate checks the action and target against one assignment. Use persisted targets for write authorization. The proposed schema below includes later stages. Private procedures require a checked entry point before frontend use.
 
 ## Architecture
 

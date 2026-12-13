@@ -1,5 +1,7 @@
 # Core Fit AMS design
 
+Use the [decision log](CORE-FIT-DECISION-LOG.md) and [PRD acceptance checks](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) for approved behavior and the [build sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. This guide describes intended behavior. Check the current migrations and tested contracts before calling an API. Flag discrepancies before implementing the affected workflow.
+
 ## Relationship to Core Fit Gym Management
 
 Use the original Core Fit gym application as the visual reference. Its source uses Inter for interface text and Outfit for headings, a muted teal accent, a light dashboard canvas, white panels, and a collapsible navigation sidebar. On phones, the sidebar becomes a drawer with a sticky header. The original's `src/index.css`, `src/components/layout/DashboardLayout.tsx` and `src/components/layout/Sidebar.tsx` establish these conventions.
@@ -104,6 +106,10 @@ Move a closed enrolment to **Archived athletes** for authorized staff. Show the 
 
 Each active organization enrolment has exactly one primary branch and may have additional branches. Use the default branch automatically for a single-branch organization. Date assignment changes and preserve history. Count the athlete once under the primary branch for roster totals as of the reporting date. Record the actual branch and site for each assessment. Offer separate actions for adding an enrolment and transferring. Show the receiving organization, authorization status, outgoing response deadline, reminders, escalation and final outcome. Label escalation as awaiting System Administrator review. An outstanding request grants no preview of private results.
 
+### History after transfer
+
+Show the original assessment date, source and verification state. A January assessment verified in April after a March transfer appears under January when the receiving grant remains authorized. Refresh affected trends after corrections or reversals. Keep unrelated April tests at the former organization outside that grant (P83).
+
 ## Assessment events
 
 Download current restrictions with the roster. Show last refresh and stale warnings. Confirm availability before testing, record new concerns offline and have the lead relay changes across stations. Defer when eligibility is uncertain. Recheck on sync.
@@ -172,6 +178,8 @@ Show the effective government reporting minimum to the Programme Lead. Start at 
 Show the selected scope and dates in the preview. Lock mandatory sections. Explain withheld values. Keep private sections out of the preview and exports when access is missing. Use readable text labels alongside colors. PDF presents the report for reading. Excel presents the corresponding authorized values in labeled tables.
 
 ## Programme Lead dashboard
+
+For P84, distinguish participation by actual site from improvement attributed to the baseline district. Flag transfers in aggregate, show the comparison cycle and count one citywide pair per athlete and test. A new cycle uses its own baseline. Display the release version and identify replacement reports without overwriting the original. Preserve suppression in every view.
 
 1. **Assessment library.** Set the designated test per category, instructions, demonstrations, units, equipment, attempts, rest, eligibility, validation and scoring. Indicate government reporting status. Publish changes as new versions.
 2. **Assessment periods.** Publish baseline and retest windows. Coaches schedule individual events.
