@@ -12,6 +12,12 @@ Use the original Core Fit gym application as the visual reference. Its source us
 | Navigation | Collapsible sidebar on desktop, sticky header and slide-out drawer on phones. Put the active organization and, where relevant, branch and site in the header. Show links by assigned role and verify access on the server. |
 | Controls | Reuse the visual conventions of the original's Tailwind, shadcn and Lucide stack. Use labeled inputs, keyboard focus, and explicit feedback for saving, empty states and failures. |
 
+## Mobile delivery
+
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Keep the path from assigned event to station, athlete, attempt and next athlete short. Keep athlete, test, units and save status visible. Offer installation without blocking browser access.
+
+Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Show the athlete’s name, approved results, comparable trends, shared goals and next retest. Indicate when a guardian is viewing on behalf of the athlete. Keep private notes and restricted recovery details out.
+
 ## Workspace layout
 
 One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Show the current workspace and relevant branch or team in the header. A single assignment can open directly. Show the switcher when multiple workspaces are available.

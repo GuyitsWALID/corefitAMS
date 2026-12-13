@@ -8,6 +8,12 @@ This repository contains the product and research documents and the architecture
 
 Use the [decision log](CORE-FIT-DECISION-LOG.md) for confirmed product choices, the [PRD](CORE-FIT-PRD.md) for behavior and acceptance checks, and the [architecture](CORE-FIT-ARCHITECTURE.md) for the technical design. The [product review](CORE-FIT-PRODUCT-REVIEW.md) reconciles the Word proposal with these requirements. The [AMS benchmark](research/AMS-PRODUCT-BENCHMARK.md) and [assessment protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) are reference material. Published examples in the library are candidates for the Core Fit battery.
 
+## Delivery scope
+
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. For P78, rehearse one event in both modes on representative pilot phones. Test interruption, restart, insufficient storage, a dropped sync response, a shared device and a user switch. Verify visible save state and no duplicate submissions.
+
+**After Phase 1.** Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. For P79, test two siblings, revoked authority, transition to independent access and sign-out on a shared device. Confirm policy before enabling access. Native apps and advanced integrations are outside the first two phases.
+
 ## First implementation slice
 
 | Step | Deliverable | Demonstration |

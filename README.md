@@ -4,6 +4,8 @@ Core Fit AMS is a staff workspace for athlete assessments, test-event attendance
 
 ## Development documents
 
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
+
 Use the repository copies as the shared reference for both development teams.
 
 - [Product requirements and acceptance checks](CORE-FIT-PRD.md)

@@ -4,6 +4,8 @@
 
 ## Decision summary
 
+**Decision 31 update.** Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases. The review below records the reasoning at revision 3000bdb. The [decision log](CORE-FIT-DECISION-LOG.md) governs delivery scope.
+
 Keep the responsive React and TypeScript application, shared backend and isolated environments. Prioritize a phone-first coach workflow. Test installation as a progressive web app (PWA) on actual pilot phones. Start athlete access with a private, coach-reviewed progress summary. Test demand for a separate athlete and guardian experience before funding native apps.
 
 The design supports a synthetic prototype. Settle assignment rules and offline behavior before treating the data-entry contract as final. Live operation still requires the [release checks](CORE-FIT-BUILD-START.md#environment-and-release-checks). This is a design review. The repository contains no application, migrations or executable application tests. The proposals below do not amend the approved 77 requirements.
@@ -73,7 +75,7 @@ Run the same event in the browser and installed PWA on the actual Android and iP
 
 The [current pilot](CORE-FIT-PRD.md#people-and-permissions) uses staff-mediated summaries. The athlete benefit is knowing what improved, what to work on next and when to return. Start with a coach showing a reviewed summary privately. Use only comparable results, original units, an agreed objective and a retest date. Keep private observations and restricted recovery information out.
 
-**Next experiment.** Follow one assessment and retest cycle. Ask whether athletes or guardians return to check a goal, need reminders, share phones or depend on coaches to retrieve results. If recurring demand is present, pilot a read-only, mobile web portal. One assessment per quarter alone may provide little reason to install an app. Weekly coach-assigned actions would change that calculation.
+**Phase 2 validation.** Follow one assessment and retest cycle. Test whether athletes and authorized guardians can find a goal, understand a result and identify the next retest in the same interface. Use the findings to refine that experience and assess later demand for native apps.
 
 Before direct access, separate login identity from the universal athlete record. Verify athlete and guardian relationships, scope access per child, handle disputed or expired authority and transition to adult control. An AMS number, QR code or shared family phone cannot establish authority. Test two siblings, a revoked guardian, a transfer and a shared-device logout. Keep private details out of notification previews. Do not grant a staff role to a participant.
 

@@ -2,6 +2,8 @@
 
 ## Quick reference for the Addis Ababa pilot
 
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
+
 Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals. Automate migrations and pre-release tests. Control production releases, monitor errors, schedule backups and rehearse restoration and rollback.
 
 Use the [module plan](MODULES.md) for pilot scope and the [backend design](BACKEND.md) for open decisions. The assessment options below are candidates for local review.

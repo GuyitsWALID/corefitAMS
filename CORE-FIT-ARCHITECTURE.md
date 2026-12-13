@@ -8,6 +8,12 @@ Use one responsive **React and TypeScript web app** backed by **PostgreSQL and S
 
 ![Core Fit architecture overview](CORE-FIT-ARCHITECTURE.svg)
 
+## Delivery roadmap
+
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Use the same authorization checks, versioned event data and synchronization commands for both modes. Keep the offline scope limited to prepared events.
+
+Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Separate the signed-in person from the athlete record. Resolve access through a verified relationship to that athlete. Apply the approved age and authority rules for the applicable jurisdiction. The pilot participation age of 12 does not establish independent account eligibility. Native apps and advanced integrations are outside the first two phases.
+
 ## Environments and releases
 
 Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals.
