@@ -30,6 +30,8 @@ Authorized staff can request reversal of a whole historical import or selected r
 
 After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later. Football is the only selectable sport at launch. Show Basketball, Athletics, Volleyball, Swimming, General fitness and Other sports as disabled choices, each labeled “Coming soon”.
 
+First-admin and staff invitations expire after seven days. Send one automatic reminder after three days if still pending. Resending invalidates the old link and starts a fresh seven-day invitation. Revocation takes effect immediately. Expired invitations require a fresh link. Show delivery failures to the inviting administrator and audit all activity. Acceptance adds the assignment to an existing account when available.
+
 Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.
 
 Each active organization enrolment has exactly one primary branch and may have additional branches. Use the default branch automatically for a single-branch organization. Date assignment changes and preserve history. Count the athlete once under the primary branch for roster totals as of the reporting date. Record the actual branch and site for each assessment.
