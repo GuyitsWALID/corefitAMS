@@ -79,7 +79,9 @@ reset role;
 \ir ../migrations/20261213000500_session_assurance.sql
 insert into auth.sessions(id,user_id) select id,id from auth.users;
 \ir assurance.sql
+\ir ../migrations/20261213000600_invitation_boundary.sql
+\ir boundary.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
-rollback;
+commit;

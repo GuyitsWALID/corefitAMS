@@ -6,6 +6,10 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import sys
+
+sys.dont_write_bytecode = True
+from races import exercise
 
 def run(*args):
     subprocess.run(args, check=True, cwd=Path(__file__).resolve().parent)
@@ -29,8 +33,9 @@ with tempfile.TemporaryDirectory(prefix="ams-test-") as folder:
     run("pg_ctl", "-D", data, "-l", Path(folder)/"log", "-o",
         f"-h 127.0.0.1 -p {port} -c plpgsql.check_asserts=on", "-w", "start")
     try:
-        run("psql", "-h", "127.0.0.1", "-p", port, "-U", "ams_test", "-d", "postgres",
-            "-X", "-w", "-v", "ON_ERROR_STOP=1", "-v", "contract="+json.dumps(contract),
-            "-f", "workspace.sql")
+        psql = ["psql", "-h", "127.0.0.1", "-p", port, "-U", "ams_test", "-d", "postgres",
+                "-X", "-w", "-v", "ON_ERROR_STOP=1"]
+        run(*psql, "-v", "contract="+json.dumps(contract), "-f", "workspace.sql")
+        exercise(psql, contract)
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
