@@ -9,6 +9,7 @@ create function auth.uid() returns uuid language sql stable
 as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$;
 grant usage on schema auth to authenticated;
 \ir ../migrations/20261213000100_workspace_foundation.sql
+\ir ../migrations/20261213000200_staff_scope.sql
 
 set search_path = ams_private, public;
 insert into auth.users values (gen_random_uuid()) returning id as coach \gset
@@ -57,8 +58,10 @@ begin
 end $$;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
+\ir scope.sql
 update staff_assignments set revoked_at=now() where user_id=:'coach';
 set local role authenticated;
+select pg_temp.check_access(not can_act(:'org','finalize',:'bole'));
 do $$ begin
   assert public.get_workspace_context() = '{"assignments":[]}'::jsonb;
   assert not exists (select 1 from organizations);
