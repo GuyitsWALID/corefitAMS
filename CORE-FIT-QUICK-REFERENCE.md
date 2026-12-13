@@ -2,6 +2,8 @@
 
 ## Quick reference for the Addis Ababa pilot
 
+Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals. Automate migrations and pre-release tests. Control production releases, monitor errors, schedule backups and rehearse restoration and rollback.
+
 Use the [module plan](MODULES.md) for pilot scope and the [backend design](BACKEND.md) for open decisions. The assessment options below are candidates for local review.
 
 Every coach uses the same entry format and approved protocols for their assigned athletes. A trackable result can come from coach measurement at a district site or from equipment at a Core Fit gym. Each record retains its method. A gym-only metric can enrich the athlete's profile without adding a purchase requirement for every site.

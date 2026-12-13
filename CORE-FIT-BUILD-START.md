@@ -12,7 +12,7 @@ Use the [decision log](CORE-FIT-DECISION-LOG.md) for confirmed product choices, 
 
 | Step | Deliverable | Demonstration |
 | --- | --- | --- |
-| 1. Scaffold | One responsive React/TypeScript application and a PostgreSQL/Supabase Auth backend. Put setup instructions, safe environment placeholders and migrations under version control as the implementation is created. | A developer can start the app and apply its schema to an empty verification environment from documented commands. |
+| 1. Scaffold | One responsive React/TypeScript application and a PostgreSQL/Supabase Auth backend. Put setup instructions, safe environment placeholders and migrations under version control as the implementation is created. | A developer can start the app and apply its schema to an empty development database from documented commands. |
 | 2. Onboard and scope staff | System admin creates the organization, invites its first admin and records scoped staff assignments. An organization admin manages its own branches, sites, teams and roster. | An invite grants access only after acceptance. An organization admin can manage their own records and cannot enumerate or modify another organization's roster or results. |
 | 3. Run a test event | Enroll synthetic athletes, publish one sample shared protocol and select it at a roster-based test event. Save attendance and attempts, then review, finalize and correct results. | A coach can record a present athlete who defers a test. An absent athlete has no result. Repeating finalization returns the same receipt, and a correction preserves its earlier revision. |
 | 4. Retest and report | Create a second event, show the athlete's compatible history and return per-test coverage and paired change to the assigned Programme Lead. | Attendance, valid completions and valid pairs have separate counts. A timing-method change does not enter the default pair. The Programme Lead sees approved aggregates across both synthetic organizations. |
@@ -94,6 +94,13 @@ Prepare the same event on two phones. Disconnect one, record attempts and verify
 
 Use a synthetic site and a shared sprint protocol to exercise the workflow. Three eligible athletes are on the baseline roster. Two attend, one finishes in 4.50 s and the other defers. The third is absent. At retest, the first athlete runs 4.35 s using the same method. The others produce their first valid results. Expect baseline attendance of two, one valid baseline result, three valid retest results and one compatible pair with an observed change of −0.15 s. Add a different-method result to the history and verify that the default pair stays the same. Use a separate, sufficiently large synthetic cohort to verify release of approved cross-organization aggregates.
 
+## Environment and release checks
+
+- [ ] At scaffold, isolate databases, authentication settings, file storage, secrets and delivery destinations for development, staging and production. Commit safe example settings only.
+- [ ] For P76, verify cross-environment access fails using test accounts and harmless files. Route nonproduction messages to test recipients. Use synthetic development data and synthetic or approved anonymized staging data.
+- [ ] For P77, automate clean and upgrade migrations, run tests in staging and demonstrate that a failed check blocks promotion. Rehearse application rollback and database recovery with synthetic records.
+- [ ] Before admitting live data, approve hosting region and data handling, assign the release owner, verify monitoring and error alerts, schedule backups and test restoration against agreed recovery objectives. Check that deletions and access revocations survive recovery.
+
 ## Missing or unresolved
 
 | Item | When it matters | What is needed |
@@ -108,4 +115,4 @@ Use a synthetic site and a shared sprint protocol to exercise the workflow. Thre
 | Youth data and reporting approvals | Before live athlete records or stakeholder access | Confirm responsibility for data, consent and assent, access and transfer rules, hosting, retention and deletion, privacy and statistical review of the initial 10-athlete floor, and which aggregates can be released. Use synthetic records until these decisions are approved. |
 | Opening and PPP handover | Before the first gym opens | Confirm opening window, staff and test-day owner, baseline and retest calendar, production setup and backup recovery. Agree the AMS measures the operator needs for PPP reporting and where the facility measures come from. |
 
-Build the first-release workflows and empty states first, then populate a verification environment with synthetic data and run a repeatable test-day demonstration across two organizations. Production setup and the wider PPP launch share the opening deadline and have their own approvals and operating dependencies.
+Build the first-release workflows and empty states first, then populate staging with synthetic data and run a repeatable test-day demonstration across two organizations. Production readiness depends on AMS launch approvals. Track gym opening and PPP handover separately.

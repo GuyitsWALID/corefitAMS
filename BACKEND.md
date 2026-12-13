@@ -330,12 +330,18 @@ RLS is PostgreSQL's filter for which rows a caller can read or change. The user'
 
 Enable RLS on exposed tables, pair it with explicit table grants, and test `USING` and `WITH CHECK` where direct row updates are permitted. Use caller rights for functions by default. For a privileged function, pin the search path, explicitly qualify objects, check authorization in the function, and grant execute to the intended roles only. Keep privileged Supabase credentials on the server. Use the database rather than the UI as the authority for tenancy, lifecycle and finalization. [Supabase database functions](https://supabase.com/docs/guides/database/functions) · [Supabase Auth invitation](https://supabase.com/docs/reference/javascript/auth-admin-inviteuserbyemail)
 
+## Environment isolation and delivery
+
+Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals. Automate migrations and pre-release tests. Control production releases, monitor errors, schedule backups and rehearse restoration and rollback. Configure environment-specific authentication issuers, redirect URLs, storage endpoints and notification destinations. Keep nonproduction messages within test recipients. Validate the intended target before running migrations or seed jobs. Block test seeds in production. Keep credentials outside version control.
+
+Test both a clean install and an upgrade in automation. Promote the same tested revision and ordered migrations through staging. Define application rollback and a compatible database recovery path for each release. Check schema compatibility before reverting an application. After restore, reapply deletion and access decisions before reopening service. Keep production backups isolated from staging and development.
+
 ## Implementation order and open questions
 
 1. Implement organizations, branches, sites, teams, staff profiles and scoped assignments. Add the admin-led invite flow and its authorization checks. Prove that first-admin acceptance and retries are safe.
 2. Add organization applications on the same approval and provisioning workflow. Implement the roster and consent-state interfaces after settling athlete history scope.
 3. Add protocol versions, events, attendance, attempts, finalization and correction revisions. Add retest history and scoped aggregate reporting.
-4. Build the workflows and empty states before populating the verification environment. Then test at least two organizations and two sites, including assignment revocation, cross-scope denial, pending invitations, correction history and aggregate disclosure.
+4. Build the workflows and empty states before populating staging. Then test at least two organizations and two sites, including assignment revocation, cross-scope denial, pending invitations, correction history and aggregate disclosure.
 
 | Decision to confirm | Draft recommendation |
 | --- | --- |

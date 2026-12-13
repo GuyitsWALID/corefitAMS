@@ -10,6 +10,7 @@ Use the repository copies as the shared reference for both development teams.
 - [Architecture](CORE-FIT-ARCHITECTURE.md) and [diagram](CORE-FIT-ARCHITECTURE.svg)
 - [Decision log](CORE-FIT-DECISION-LOG.md)
 - [Build checklist and verification scenarios](CORE-FIT-BUILD-START.md)
+- [Development, staging and production](CORE-FIT-ARCHITECTURE.md#environments-and-releases)
 
 ## Athlete history
 

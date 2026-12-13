@@ -8,6 +8,18 @@ Use one responsive **React and TypeScript web app** backed by **PostgreSQL and S
 
 ![Core Fit architecture overview](CORE-FIT-ARCHITECTURE.svg)
 
+## Environments and releases
+
+Isolate development, staging and production from the first build. Give each its own database, authentication configuration, storage and credentials. Use synthetic data in development, synthetic or approved anonymized data in staging, and authorized live records in production only after hosting-region and data approvals.
+
+| Environment | Purpose | Verification |
+| --- | --- | --- |
+| Development | Build the application and migrations. | Start from an empty schema and test with synthetic inputs. |
+| Staging | Integrate frontend and backend, run demonstrations and acceptance tests. | Rehearse upgrades, scoped access, notification routing and rollback. |
+| Production | Serve approved live organizations. | Verify release authorization, monitoring, backup and recovery readiness. |
+
+Automate migrations and pre-release tests. Control production releases, monitor errors, schedule backups and rehearse restoration and rollback. Promote the tested application revision and versioned migrations through staging. Keep configuration and data local to each environment. Use environment-specific authentication redirects and notification destinations. Keep production secrets out of development, staging and client bundles. Scope monitoring by environment and exclude athlete details from errors. Restore production backups only within a protected production recovery boundary.
+
 ## Components
 
 One application provides a platform workspace and organization workspaces. Staff switch between authorized workspaces without signing out. The active workspace, permissions and assignment scope determine the dashboard, navigation and available actions. Recheck permissions and any required second factor on entry and switching. Clear the previous workspace's visible records, filters and selections. Keep offline drafts bound to their original user, organization and event. Reject out-of-scope links and requests on the server.
@@ -53,7 +65,7 @@ The two platform roles are System Administrator and Programme Lead. The System A
 
 Organization Administrator, optional Branch Manager, Head Coach and Performance Coach are the four organization roles. A Branch Manager oversees assigned branches only. Small organizations can use the Organization Administrator directly.
 
-Each enrolled organization is a tenant in the shared deployment from the first build. Staff can hold explicit assignments in multiple organizations. Organization, branch, site and team scope determine coaching access. Programme scope governs approved aggregate reporting across tenants.
+Within each environment, organizations share one deployment with tenant-level access controls. Staff can hold explicit assignments in multiple organizations. Organization, branch, site and team scope determine coaching access. Programme scope governs approved aggregate reporting across tenants.
 
 The primary onboarding command lets a Core Fit system administrator create an organization with a default branch and site, then invite its first administrator. Retries reuse the existing records. An organization application is a separate pending record. Approval uses the same organization provisioning and invitation workflow. The organization administrator assignment takes effect when the authorized recipient accepts the invitation.
 
