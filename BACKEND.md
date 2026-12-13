@@ -195,7 +195,7 @@ Allow only authorized staff to record decisions. Validate the method and eligibi
 
 The organization administrator can skip optional authenticator enrollment. Apply configured policy to other staff. Challenge enrolled users before protected access. Authenticator enrollment, a distinct platform context, server assurance checks, the trusted invitation interface and the delivery scheduler still require implementation and integration tests. Keep raw secrets out of logs and client-visible status responses. Validate simultaneous acceptance, acceptance versus revocation, delivery retries, stale sessions and loss of issuer authority.
 
-The exact endpoint names and error payloads for new commands must be agreed in a shared fixture before wiring. Existing private SQL function names are internal implementation details.
+Use the [technical handoff](TECHNICAL-HANDOFF.md) and [versioned examples](contracts/staff-access.json) for target endpoint names and error payloads. Verify implementation before live wiring. Existing private SQL function names are internal implementation details.
 
 Store optional setup reminder preferences per account, including next eligible prompt time and opt-out. Suppress repeat prompts across devices until eligible. Skip prompts after verification. Keep preferences independent of enforcement. Require the second factor for protected access once enabled. A user with a mandatory platform role cannot skip its verification by switching workspaces.
 

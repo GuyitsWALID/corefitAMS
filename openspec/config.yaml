@@ -6,3 +6,4 @@ context: |
   Keep assignments independent per P80. Use only synthetic data locally.
   Use gstack review at checkpoints. Validate OpenSpec, update tasks with evidence and commit only owned paths.
   Frontend owns web and its change. Backend owns supabase and its change. Integration owns checks and shared docs.
+  Read AGENTS.md and TECHNICAL-HANDOFF.md. Each agent owns its workspace and delivery track. Main thread owns stage acceptance.

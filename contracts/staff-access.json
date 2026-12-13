@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "get_workspace_context": {
+    "assignments": [
+      {
+        "organization_id": "00000000-0000-4000-8000-000000000001",
+        "branch_id": "00000000-0000-4000-8000-000000000002",
+        "site_id": null,
+        "team_id": null,
+        "role": "performance_coach",
+        "actions": [
+          "entry"
+        ],
+        "assignment_id": "00000000-0000-4000-8000-000000000003",
+        "organization_name": "Example Academy"
+      }
+    ]
+  },
+  "get_platform_context": {
+    "roles": [
+      {
+        "role": "programme_lead",
+        "programme_id": "00000000-0000-4000-8000-000000000004"
+      }
+    ]
+  },
+  "staff-invitations": [
+    {
+      "request": {
+        "operation": "issue",
+        "request_id": "00000000-0000-4000-8000-000000000101",
+        "organization_id": "00000000-0000-4000-8000-000000000001",
+        "branch_id": "00000000-0000-4000-8000-000000000002",
+        "site_id": null,
+        "team_id": null,
+        "role": "performance_coach",
+        "actions": [
+          "entry"
+        ],
+        "email": "coach@example.invalid"
+      },
+      "response": {
+        "organization_id": "00000000-0000-4000-8000-000000000001",
+        "branch_id": "00000000-0000-4000-8000-000000000002",
+        "site_id": null,
+        "team_id": null,
+        "role": "performance_coach",
+        "actions": [
+          "entry"
+        ],
+        "email": "coach@example.invalid",
+        "invitation_id": "00000000-0000-4000-8000-000000000005",
+        "state": "pending",
+        "delivery_status": "queued",
+        "expires_at": "2026-12-20T09:00:00Z"
+      }
+    },
+    {
+      "request": {
+        "operation": "list",
+        "request_id": "00000000-0000-4000-8000-000000000102",
+        "organization_id": "00000000-0000-4000-8000-000000000001"
+      },
+      "response": {
+        "invitations": [
+          {
+            "organization_id": "00000000-0000-4000-8000-000000000001",
+            "branch_id": "00000000-0000-4000-8000-000000000002",
+            "site_id": null,
+            "team_id": null,
+            "role": "performance_coach",
+            "actions": [
+              "entry"
+            ],
+            "email": "coach@example.invalid",
+            "invitation_id": "00000000-0000-4000-8000-000000000005",
+            "state": "pending",
+            "delivery_status": "queued",
+            "expires_at": "2026-12-20T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "operation": "resend",
+        "request_id": "00000000-0000-4000-8000-000000000103",
+        "invitation_id": "00000000-0000-4000-8000-000000000005"
+      },
+      "response": {
+        "organization_id": "00000000-0000-4000-8000-000000000001",
+        "branch_id": "00000000-0000-4000-8000-000000000002",
+        "site_id": null,
+        "team_id": null,
+        "role": "performance_coach",
+        "actions": [
+          "entry"
+        ],
+        "email": "coach@example.invalid",
+        "invitation_id": "00000000-0000-4000-8000-000000000006",
+        "state": "pending",
+        "delivery_status": "queued",
+        "expires_at": "2026-12-21T09:00:00Z"
+      }
+    },
+    {
+      "request": {
+        "operation": "revoke",
+        "request_id": "00000000-0000-4000-8000-000000000104",
+        "invitation_id": "00000000-0000-4000-8000-000000000006"
+      },
+      "response": {
+        "organization_id": "00000000-0000-4000-8000-000000000001",
+        "branch_id": "00000000-0000-4000-8000-000000000002",
+        "site_id": null,
+        "team_id": null,
+        "role": "performance_coach",
+        "actions": [
+          "entry"
+        ],
+        "email": "coach@example.invalid",
+        "invitation_id": "00000000-0000-4000-8000-000000000006",
+        "state": "revoked",
+        "delivery_status": "cancelled",
+        "expires_at": "2026-12-21T09:00:00Z"
+      }
+    },
+    {
+      "request": {
+        "operation": "accept",
+        "request_id": "00000000-0000-4000-8000-000000000105",
+        "secret": "00000000-0000-4000-8000-000000000009"
+      },
+      "response": {
+        "accepted": true
+      }
+    }
+  ],
+  "error": {
+    "error": {
+      "code": "invitation_unavailable",
+      "trace_id": "00000000-0000-4000-8000-000000001010",
+      "fields": []
+    }
+  }
+}

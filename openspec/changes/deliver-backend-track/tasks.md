@@ -1,0 +1,96 @@
+# Backend delivery
+
+See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2. Retain evidence from the original workspace checkpoints.
+
+## 1. Foundation and environment checks
+
+[Acceptance checks](../verify-01-foundation/tasks.md)
+
+- [ ] 1.1 Verify workspace payloads for zero, one and multiple assignments. (P07, P78)
+- [ ] 1.2 Keep calendar days stable in storage and return localized protocol content. (P50, P51)
+- [ ] 1.3 Isolate auth, databases, storage, secrets and test notification targets. (P76)
+
+## 2. Staff access integration
+
+[Acceptance checks](../verify-02-access/tasks.md)
+
+- [ ] 2.1 Require platform second factor and revoke expired sessions across devices. (P52, P53, P54)
+- [ ] 2.2 Verify active scope and second factor before granting a workspace. (P55, P80)
+- [ ] 2.3 Connect trusted sending, day-three reminders and atomic acceptance. (P67)
+- [ ] 2.4 Queue scoped notifications with retries, deduplication and cancellation. (P40, P41)
+- [ ] 2.5 Define platform assignment discovery and verify authenticator assurance server-side. (P52, P53)
+- [ ] 2.6 Bind invitation issuance and management to the server-verified issuer matrix. (P23, P67, P80)
+- [ ] 2.7 Wrap private acceptance behind a checked public boundary and provide request and response fixtures. (P67)
+- [ ] 2.8 Connect a trusted test sender and scheduler with one reminder per active link. (P40, P41, P67)
+
+## 3. Organizations and staff
+
+[Acceptance checks](../deliver-03-organizations/tasks.md)
+
+- [ ] 3.1 Provision one organization and first-admin invitation atomically. (P09, P10)
+- [ ] 3.2 Persist essential fields and progress independently of optional settings. (P11, P58, P59)
+- [ ] 3.3 Enforce one primary branch, team-site constraints and bounded overrides. (P14, P23, P45)
+- [ ] 3.4 Persist per-workspace preferences and recheck every widget query. (P56, P57)
+
+## 4. Athlete registry and transfer
+
+[Acceptance checks](../deliver-04-registry/tasks.md)
+
+- [ ] 4.1 Resolve authorized AMS numbers and QR references without exposing another roster. (P01, P15, P17)
+- [ ] 4.2 Handle concurrent registration, duplicate checks and independent merge reversal. (P12, P16, P18, P19)
+- [ ] 4.3 Version consent and assent, release evidence holds and purge verified IDs. (P42, P43, P71)
+- [ ] 4.4 Bind grants to enrolments and apply original assessment dates to delayed verification. (P13, P44, P46, P47, P69, P83)
+- [ ] 4.5 Validate identity, authorization and scope per row and persist retry receipts. (P60, P61, P62)
+- [ ] 4.6 Stage imports and bind independent reversals to immutable reviewed revisions. (P63, P64, P65, P66)
+
+## 5. Assessment library and scoring
+
+[Acceptance checks](../deliver-05-protocols/tasks.md)
+
+- [ ] 5.1 Seed sourced drafts idempotently and lock published versions. (P02, P24, P74)
+- [ ] 5.2 Compute versioned metrics with source attempt references. (P03, P25, P26)
+- [ ] 5.3 Separate validity, comparability and standardized reporting eligibility. (P73)
+- [ ] 5.4 Assign designated tests to windows and notify participating administrators. (P75, P20)
+
+## 6. Assessment events and offline capture
+
+[Acceptance checks](../deliver-06-events/tasks.md)
+
+- [ ] 6.1 Pin protocol versions and enforce roster and event integrity. (P08, P27)
+- [ ] 6.2 Revalidate assignment, consent and restrictions on sync with replay protection. (P28, P78, P81)
+- [ ] 6.3 Separate stable capture IDs from ordinals and preserve linked readings. (P82)
+- [ ] 6.4 Lock finalization, invalidate stale confirmations and audit independent corrections. (P04, P29)
+
+## 7. Development and recovery
+
+[Acceptance checks](../deliver-07-development/tasks.md)
+
+- [ ] 7.1 Link each objective to its baseline revision, metric, coach and period. (P05, P30, P35)
+- [ ] 7.2 Enforce episode-specific restrictions and separate clearance authority. (P31, P32, P34, P68)
+- [ ] 7.3 Select compatible pre-injury results and preserve reference revisions. (P33)
+- [ ] 7.4 Version standards and enforce cohort quality and comparison scope. (P36, P37)
+
+## 8. Programme reports and release
+
+[Acceptance checks](../deliver-08-reporting/tasks.md)
+
+- [ ] 8.1 Freeze baseline district, eligibility inputs and selected revisions and deduplicate city pairs. (P06, P20, P21, P22, P84)
+- [ ] 8.2 Produce PDF and Excel from authorized data and recheck download scope. (P38, P39)
+- [ ] 8.3 Apply the ten-athlete floor per statistic and suppress reconstructable totals. (P72)
+- [ ] 8.4 Record release approval, frozen inputs and replacement versions. (P84)
+
+## 9. Release readiness
+
+[Acceptance checks](../verify-09-verification/tasks.md)
+
+- [ ] 9.1 Schedule category-specific cleanup, temporary file removal and permanent purge. (P48, P49, P70)
+- [ ] 9.2 Measure concurrent station writes and import load using operational identifiers only. (P07, P50, P51, P78)
+- [ ] 9.3 Automate migrations, backup verification, monitoring and rollback checks. (P76, P77)
+
+## 10. Later athlete experience
+
+[Acceptance checks](../deliver-phase2-athlete/tasks.md)
+
+- [ ] 10.1 Bind the authorized person to each athlete and revoke obsolete grants. (P79)
+
+## Evidence

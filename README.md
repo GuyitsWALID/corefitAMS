@@ -4,6 +4,8 @@ Core Fit AMS is a staff workspace for athlete assessments, test-event attendance
 
 ## Development documents
 
+Read the [agent instructions](AGENTS.md) and [technical handoff](TECHNICAL-HANDOFF.md) before editing. The [shared examples](contracts/staff-access.json) distinguish workspace data from invitation commands.
+
 Follow the [OpenSpec roadmap](openspec/ROADMAP.md) for implementation checkpoints and outstanding integration work.
 
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.

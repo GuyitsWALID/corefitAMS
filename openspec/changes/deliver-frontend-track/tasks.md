@@ -1,0 +1,96 @@
+# Frontend delivery
+
+See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2. Retain evidence from the original workspace checkpoints.
+
+## 1. Foundation and environment checks
+
+[Acceptance checks](../verify-01-foundation/tasks.md)
+
+- [ ] 1.1 Check the responsive sidebar, phone drawer, keyboard focus and install assets. (P07, P78)
+- [ ] 1.2 Provide English and Amharic text and independent calendar preferences. (P50, P51)
+- [ ] 1.3 Separate public environment configuration and show safe setup errors. (P76)
+
+## 2. Staff access integration
+
+[Acceptance checks](../verify-02-access/tasks.md)
+
+- [ ] 2.1 Exercise all three sign-ins, authenticator enrollment, skip and reminder dismissal. (P52, P53, P54)
+- [ ] 2.2 Clear stale navigation, selections and results on workspace change. (P55, P80)
+- [ ] 2.3 Connect invitation status, resend, revoke and acceptance screens. (P67)
+- [ ] 2.4 Build notification preferences, summaries and browser push opt-in. (P40, P41)
+- [ ] 2.5 Show a distinct platform workspace only after an authorized response. (P52, P53)
+- [ ] 2.6 Capture recipient, role and permitted scope without exposing secret material. (P23, P67, P80)
+- [ ] 2.7 Refresh assignments after uncertain acceptance and show generic denial to wrong accounts. (P67)
+- [ ] 2.8 Show authorized delivery failures and distinguish them from expired invitations. (P40, P41, P67)
+
+## 3. Organizations and staff
+
+[Acceptance checks](../deliver-03-organizations/tasks.md)
+
+- [ ] 3.1 Build direct creation, public application and approval screens. (P09, P10)
+- [ ] 3.2 Offer resumable setup with Football selectable and other sports marked Coming soon. (P11, P58, P59)
+- [ ] 3.3 Edit branch, site and team assignments with scoped role defaults. (P14, P23, P45)
+- [ ] 3.4 Build widget picker, layout reset and preferred landing screen. (P56, P57)
+
+## 4. Athlete registry and transfer
+
+[Acceptance checks](../deliver-04-registry/tasks.md)
+
+- [ ] 4.1 Build three-part name, birth date, photo exception and private lookup forms. (P01, P15, P17)
+- [ ] 4.2 Display provisional status, local review and disputed identity escalation. (P12, P16, P18, P19)
+- [ ] 4.3 Record in-person or adult authorization by purpose and manage photo replacement. (P42, P43, P71)
+- [ ] 4.4 Show approval, reminders, disputed transfer and source-labelled history. (P13, P44, P46, P47, P69, P83)
+- [ ] 4.5 Map Excel and CSV columns, preview duplicates and retry corrected roster rows. (P60, P61, P62)
+- [ ] 4.6 Build historical result mapping, exception queues and full or partial reversal preview. (P63, P64, P65, P66)
+
+## 5. Assessment library and scoring
+
+[Acceptance checks](../deliver-05-protocols/tasks.md)
+
+- [ ] 5.1 Build research template filters, local duplication and publication preview. (P02, P24, P74)
+- [ ] 5.2 Render attempts, splits, bilateral fields and qualitative observations. (P03, P25, P26)
+- [ ] 5.3 Show validation reasons, outliers and permitted exception actions. (P73)
+- [ ] 5.4 Show optional and mandatory release notices with equipment and deadlines. (P75, P20)
+
+## 6. Assessment events and offline capture
+
+[Acceptance checks](../deliver-06-events/tasks.md)
+
+- [ ] 6.1 Create solo and team events, attendance and station assignment screens. (P08, P27)
+- [ ] 6.2 Prepare offline roster, display freshness and record concerns or deferrals. (P28, P78, P81)
+- [ ] 6.3 Offer same-run agreement or separate-run ordering only for ambiguous saves. (P82)
+- [ ] 6.4 Show confirmations, conflicts, late submissions and reasoned override. (P04, P29)
+
+## 7. Development and recovery
+
+[Acceptance checks](../deliver-07-development/tasks.md)
+
+- [ ] 7.1 Display source-labelled trends, feedback, objectives and retest dates. (P05, P30, P35)
+- [ ] 7.2 Show availability and permitted, conditional or restricted tests by assignment. (P31, P32, P34, P68)
+- [ ] 7.3 Offer latest, best and median pre-injury references with override reason. (P33)
+- [ ] 7.4 Display permitted peer filters and approved performance bands. (P36, P37)
+
+## 8. Programme reports and release
+
+[Acceptance checks](../deliver-08-reporting/tasks.md)
+
+- [ ] 8.1 Display district coverage, transfer flags and paired changes by window. (P06, P20, P21, P22, P84)
+- [ ] 8.2 Build six templates with preview, permitted sections and export actions. (P38, P39)
+- [ ] 8.3 Show insufficient sample and withheld totals consistently on every surface. (P72)
+- [ ] 8.4 Show Programme Lead review, release history and correction indicators. (P84)
+
+## 9. Release readiness
+
+[Acceptance checks](../verify-09-verification/tasks.md)
+
+- [ ] 9.1 Show deletion request status and permitted recovery actions. (P48, P49, P70)
+- [ ] 9.2 Test phone entry, assistive controls, both languages and interrupted sessions. (P07, P50, P51, P78)
+- [ ] 9.3 Check environment indicators, release smoke tests and error presentation. (P76, P77)
+
+## 10. Later athlete experience
+
+[Acceptance checks](../deliver-phase2-athlete/tasks.md)
+
+- [ ] 10.1 Build one read-only summary and a personal access request flow. (P79)
+
+## Evidence

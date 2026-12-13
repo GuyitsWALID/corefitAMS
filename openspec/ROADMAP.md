@@ -10,9 +10,15 @@ Run `openspec list` from the repository root for current task counts. Run `opens
 
 ## Stage ownership
 
-Each numbered group links to PRD requirements. Frontend owns UI, backend owns data and access, integration owns the acceptance checks. Agree fixtures and error outcomes first. Record evidence and run gstack review before a scoped local checkpoint commit. When agents share a change, the integration owner updates its checklist from verified commits to avoid concurrent edits. Keep participant access in Phase 2.
+| Owner | Editable tasks | Initial checkpoints | Total |
+| --- | --- | --- | --- |
+| Frontend | [Frontend delivery](changes/deliver-frontend-track/tasks.md) | [Workspace](changes/implement-frontend-workspace/tasks.md) | 44 |
+| Backend | [Backend delivery](changes/deliver-backend-track/tasks.md) | [Workspace](changes/implement-backend-workspace/tasks.md) | 44 |
+| Main thread | Stage acceptance links below | Independent integration | 41 |
 
-| Stage | Change | Tasks | PRD coverage |
+Each stage total includes both agent tracks and integration, excluding the six initial checkpoints. Match task 2.7 in each track to section 7 of stage 2. Section 10 is Phase 2 only. [Working rules](../AGENTS.md) and [technical handoff](../TECHNICAL-HANDOFF.md) apply.
+
+| Stage | Integration | All tasks | PRD coverage |
 | --- | --- | ---: | --- |
 | 01-foundation | [Foundation and environment checks](changes/verify-01-foundation/tasks.md) | 9 | P07, P50, P51, P76, P78 |
 | 02-access | [Staff access integration](changes/verify-02-access/tasks.md) | 24 | P23, P40, P41, P52, P53, P54, P55, P67, P80 |
