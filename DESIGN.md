@@ -140,6 +140,12 @@ Use one short staff form with two choices, **In-person confirmation** and **Adul
 
 ## Staff authentication
 
+### Stage 2 interface states
+
+Follow the [server authorization boundary](BACKEND.md#stage-2-integration-boundary). Distinguish missing configuration, signed out, verification required, session expired, no organization assignment and an empty assigned workspace. Clear stale data before switching. A missing assignment never implies platform access. Show platform navigation only after a separate authorized response.
+
+Present pending, accepted, revoked, expired and superseded invitations without revealing another account. Show a generic unavailable message to unauthorized recipients. After an interrupted acceptance, refresh assignments before retrying. Keep invitation creation, status management, reminders and first-time authenticator setup marked pending until their server integrations are verified. See [current web limitations](web/README.md).
+
 For Organization Administrators without 2FA, occasionally show a nonblocking account security reminder. Offer **Set up now**, **Remind me later** and **Do not remind me again**. Explain how to open an authenticator app, scan the setup QR code and enter the generated code to confirm. Keep setup available in account settings after dismissal. Stop reminders after activation.
 
 Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organization Administrators can choose whether to enable 2FA. Offer occasional, dismissible setup guidance. Organizations can set requirements for other staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Show each sign-in option as an alternative. Label email and authenticator codes distinctly. Guide first-time users through authenticator setup when required. Offer a workspace switcher, profile photo, preferences, password setup and recovery, sign-in history, active devices and sign-out everywhere.

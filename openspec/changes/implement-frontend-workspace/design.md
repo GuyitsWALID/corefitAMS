@@ -1,6 +1,6 @@
 ## Context
 
-Stages 1 and 2 of CORE-FIT-BUILD-START.md. Apply P52–55, P67 and P80. Preserve the other team's files.
+Stages 1 and 2 of CORE-FIT-BUILD-START.md. Apply P52â€“55, P67 and P80. Preserve the other team's files.
 
 ## Goals / Non-Goals
 

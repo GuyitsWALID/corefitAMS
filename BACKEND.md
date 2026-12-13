@@ -179,6 +179,24 @@ Allow only authorized staff to record decisions. Validate the method and eligibi
 
 ## Staff authentication
 
+### Stage 2 integration boundary
+
+**Implemented locally.** See [database fixtures](supabase/README.md) and [web checks](web/README.md). The authenticated public RPC get_workspace_context() returns organization assignments only. The current migration stores explicit actions on staff_assignments. An empty array denies all actions. Role defaults and assignment_permissions in the proposed model describe future provisioning. Do not add grants on the client. The proposed staff_invitations corresponds to ams_private.invitations in the migration.
+
+**Required before connecting the UI.** Only the workspace read has an agreed public RPC today. The following is a proposed integration contract to test with synthetic fixtures. Keep ams_private unexposed. Bind every request to the authenticated caller and resolve role, scope and assurance on the server.
+
+| Operation | Authorized caller | Outcome and failure behavior |
+| --- | --- | --- |
+| Load organization workspaces | Active staff member | Return separate assignments. Empty means no organization access. Never infer a platform role. Recheck each action against a single assignment. |
+| Enter platform workspace | System Administrator or Programme Lead with a verified second factor | Resolve platform permission separately. Reject missing assurance and preserve the Programme Lead aggregate-only boundary. |
+| Invite initial administrator | System Administrator after provisioning | Bind the intended organization and recipient. Retry the same request without creating another organization or granting access. |
+| Invite staff, resend, revoke or inspect status | Organization Administrator with current scope, or System Administrator for the initial invitation | Validate permitted role and actions against the target. Reject escalation. Invalidate superseded links atomically. Show delivery failures only to authorized issuers. |
+| Accept invitation | Signed-in intended recipient with matching verified email and account when already bound | Submit the secret through a checked server path. Grant exactly once. For a lost response refresh the workspace. On denial reveal no account or roster information. Require applicable assurance before protected access. |
+
+The organization administrator can skip optional authenticator enrollment. Apply configured policy to other staff. Challenge enrolled users before protected access. Authenticator enrollment, a distinct platform context, server assurance checks, the trusted invitation interface and the delivery scheduler still require implementation and integration tests. Keep raw secrets out of logs and client-visible status responses. Validate simultaneous acceptance, acceptance versus revocation, delivery retries, stale sessions and loss of issuer authority.
+
+The exact endpoint names and error payloads for new commands must be agreed in a shared fixture before wiring. Existing private SQL function names are internal implementation details.
+
 Store optional setup reminder preferences per account, including next eligible prompt time and opt-out. Suppress repeat prompts across devices until eligible. Skip prompts after verification. Keep preferences independent of enforcement. Require the second factor for protected access once enabled. A user with a mandatory platform role cannot skip its verification by switching workspaces.
 
 Staff choose email and password, Google or a one-time email code. One account can hold multiple assignments. Require an authenticator app as a second factor for System Administrators and Programme Leads. Organization Administrators can choose whether to enable 2FA. Offer occasional, dismissible setup guidance. Organizations can set requirements for other staff. Exclude SMS and phone sign-in. Use the verified invitation address. A different email cannot claim that invitation. Use the Supabase user ID for assignments. Never merge profiles by display name. Keep account provisioning separate from sign-in. Disable automatic signup on ordinary email code requests. Recheck active assignments and enforce the required assurance level on the server for the requested scope. An email login code is a first factor. Password recovery never removes a second factor. Require aal2 for protected operations. Support TOTP enrollment and verification, profile and photo updates, password setup and recovery, sign-in history, active sessions and global sign-out. See [identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking), [email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless) and [MFA](https://supabase.com/docs/guides/auth/auth-mfa).

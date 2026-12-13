@@ -12,7 +12,7 @@ Staff workspace authorization is needed before organizations can onboard staff a
 
 ### New Capabilities
 
-- `backend-workspace` — Staff workspace authorization
+- `backend-workspace` â€” Staff workspace authorization
 
 ## Impact
 

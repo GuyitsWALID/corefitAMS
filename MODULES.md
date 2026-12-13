@@ -43,6 +43,10 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 
 ## Where development begins
 
+### Current integration status
+
+The [OpenSpec roadmap](openspec/ROADMAP.md) separates delivered checkpoints from pending integration. Modules 1, 2 and 13 share the [staff access contract](BACKEND.md#stage-2-integration-boundary). Local database checks cover workspace isolation, the private scope predicate and invitation persistence. Web fixtures cover the shell and selected sign-in states. Stage 2 remains incomplete until server assurance, issuer authorization, trusted delivery, concurrency and client acceptance work together. Module references describe intended scope, not release status.
+
 Use the [approved development sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. Module numbers are reference identifiers. Agree contracts first, implement in parallel and verify the integrated stage before advancing.
 
 Start with **Workspace and access** plus the admin-created path in **Organization onboarding**. Implement the Core Fit app shell and empty states, authentication, organization/branch/site/team structure, scoped staff membership, and the first-admin invitation. The rest of the modules rely on the organization and staff assignment.

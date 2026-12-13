@@ -12,7 +12,7 @@ Staff workspace interface is needed before organizations can onboard staff and a
 
 ### New Capabilities
 
-- `frontend-workspace` — Staff workspace interface
+- `frontend-workspace` â€” Staff workspace interface
 
 ## Impact
 
