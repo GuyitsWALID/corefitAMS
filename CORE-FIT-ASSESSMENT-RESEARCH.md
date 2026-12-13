@@ -13,6 +13,25 @@ Research snapshot, 8 December 2026. This is the research foundation for the Core
 
 Sources: [Aspire programme](https://journal.aspetar.com/en/journals/volume-11-targeted-topic-sports-science-in-football/aspire-player-performance-development), [Qatar reference study](https://pubmed.ncbi.nlm.nih.gov/37604482/), [Premier League benchmark programme](https://www.premierleague.com/en/footballandcommunity/youth-development/EPPP/elite-performance), [Premier League Kitman announcement](https://www.premierleague.com/en/news/3750826), [English U18 academy study](https://doi.org/10.1177/17479541251333927), [DFB test manual](https://www.dfb-talentfoerderung.uni-tuebingen.de/design/Manual_Leistungsdiagnostik.pdf), [FIFA talent identification guide](https://www.fifatrainingcentre.com/en/environment/guide/high-performance/find/talent-identification-guide.php).
 
+## Draft template inventory
+
+Use these cards to prepare first-release drafts. Each draft needs a source, instructions, demonstration material, equipment, setup, eligibility, attempts, rest, typed measurements, validation and scoring rules. Preserve the source method and flag missing details for review. The Programme Lead confirms readiness before publication. No entry below carries automatic government reporting status.
+
+| Category | Research cards | Initial fields and scoring |
+| --- | --- | --- |
+| Speed and acceleration | 1. Linear sprint | Pair 10 m and 30 m times in seconds by attempt. Retain the source of each best split. |
+| Strength | 9. Isometric mid-thigh pull | Relative peak force in N/kg, body mass, device and method. |
+| Power and explosiveness | 2. Countermovement jump, 3. Standing broad jump, 10. Drop jump | Separate height, distance and reactive strength definitions. Keep contact time and device where applicable. |
+| Endurance | 6. Yo-Yo IR1, 7. 30–15 IFT, 8. One-kilometre shuttle | Separate templates for completed distance, final stage speed and elapsed time. |
+| Agility and change of direction | 4. Modified 505, 5. Reactive Y-sprint | Preserve side, timing, cue and validity fields appropriate to each test. |
+| Mobility and flexibility | Sit-and-reach, knee-to-wall | Separate reach distance from left and right ankle measurements. Record setup and units. |
+| Balance and coordination | 11. Movement observations, 16. Alternating-foot juggling | Keep observations and football coordination scores separate. A dedicated balance protocol still needs sourcing and review. |
+| Anthropometry | 11. Growth observations | Standing height in cm, date and method. Keep growth over time distinct from performance scoring. |
+| Football technical skills | 12–13. Slalom, 14. Rebound passing, 15. Loughborough passing, 16. Juggling, 17. Finishing | Preserve distinct timing, penalty, point and target-count rules. Keep slalom conditions separate. |
+| Football game observations | 18. Four-versus-four, 19. One-versus-one | Capture opportunities, actions and observation context under the relevant rubric. |
+
+Cross-list relevant templates without duplicating them. Use the detailed cards below for source references and review any proposed local variations separately.
+
 ## Physical test cards
 
 ### 1. Linear sprint with 10 m and 30 m splits

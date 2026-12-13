@@ -66,6 +66,10 @@ For P72, check that 9 distinct contributors with repeated attempts remain suppre
 
 Use synthetic records to preview all six templates. Compare PDF and Excel with the on-screen results. Test unauthorized sections, revoked access, a suppressed cohort and mandatory government sections. Verify the review step before release.
 
+### Preconfigured library rehearsal
+
+For P74 and P75, load the [draft inventory](CORE-FIT-ASSESSMENT-RESEARCH.md#draft-template-inventory) twice. Confirm no duplicates, visible drafts for reviewers only and no alerts before publication. Publish an optional template and a required standard. Check audience, wording, delivery preferences and version links. Retry delivery and verify one notice per recipient and channel. Publish a revision and confirm local edits and scheduled events keep their versions. Onboard another administrator and verify access to the current library without old alerts.
+
 ### Protocol validation rehearsal
 
 For P73, publish a shared test and a local copy. Check that the shared version reaches participating organizations and the local copy stays scoped. Prepare an event, publish a revision and verify the original instructions and rules still apply offline and on sync. Test compatible readings, a changed timing method, an unusual valid result, a wrong distance, equipment failure and missing attempts. Verify scoring, review permissions, audit history, separate baselines and standardized report exclusions. Without reliability evidence show only observed change.
