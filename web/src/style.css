@@ -1,0 +1,51 @@
+*{box-sizing:border-box}
+:root{font:14px 'Inter Variable',sans-serif;color:#172d2b;background:#f5f7f8;--line:#dce5e3;--teal:#116f66}
+body{margin:0}
+button,summary{font:inherit;font-weight:550;color:inherit;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px;border-radius:9px;min-height:44px}
+button:hover,summary:hover{background:#edf4f2}
+:focus-visible{outline:3px solid #008789;outline-offset:2px}
+svg.lucide{width:20px;height:20px}
+.shell{display:grid;grid-template-columns:244px minmax(0,1fr)}
+.compact{grid-template-columns:76px minmax(0,1fr)}
+.compact aside span{display:none}
+aside,dialog{background:white;padding:0 16px;color:inherit;border:0;border-right:1px solid var(--line);min-height:100dvh}
+.brand{display:flex;gap:10px;align-items:center;height:74px;font:650 22px 'Outfit Variable',sans-serif;letter-spacing:-.5px;padding-left:4px}
+.brand img{border-radius:10px}
+small{font-size:13px;color:var(--teal);letter-spacing:.05em}
+nav{display:grid;gap:6px;margin-top:30px}
+nav button{color:#4d625f}
+[aria-current]{color:var(--teal);background:#e2f3ef}
+header,.status{display:flex;align-items:center;gap:10px}
+header{position:sticky;top:0;background:white;height:74px;border-bottom:1px solid var(--line);padding:0 3%;font-weight:600}
+.status{margin-left:auto;font-size:13px;color:#536765;font-weight:450}
+.mobile{display:none}
+main{margin:auto;max-width:1220px;padding:48px 5%}
+h1,h2{font-family:'Outfit Variable',sans-serif;font-weight:600;margin:0;letter-spacing:-.025em}
+h1{font-size:32px}
+h2{font-size:24px;margin-top:20px}
+p{line-height:1.6;color:#526663;margin:8px 0}
+section{margin-top:30px;border:1px solid var(--line);border-radius:12px;background:white}
+.empty{display:flex;flex-direction:column;align-items:center;padding:clamp(44px,9vh,115px) 20px;text-align:center}
+.empty p{max-width:375px}
+.primary{background:var(--teal);color:white;margin-top:16px;padding-inline:18px}
+.primary:hover{background:#0a564f}
+details{padding:13px}
+details+details{border-top:1px solid var(--line)}
+summary{justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+details[open] svg{transform:rotate(180deg)}
+details p{margin:4px 12px 12px}
+dialog{margin:0;width:min(310px,94vw)}
+dialog::backdrop{background:#0c2b2a66}
+.close{position:absolute;top:15px;right:8px}
+@media(max-width:760px){
+  .shell{display:block}
+  aside,.desktop{display:none}
+  .mobile{display:flex}
+  header{height:64px;font-size:13px;gap:2px}
+  .status{font-size:12px;max-width:120px;gap:5px}
+  .status svg{flex:none}
+  main{padding:30px 5%}
+  h1{font-size:28px}
+  h2{font-size:21px}
+}
