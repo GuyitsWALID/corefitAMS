@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
 import { parsePlatform, type PlatformRole, parseWorkspace, type WorkspaceContext } from './workspace'
+
+const Apply = lazy(async()=>({default:(await import('./organizations')).Apply}))
 
 function configure() {
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.meta.env
@@ -157,6 +159,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
 }
 
 export function Access({ children }: { children: Render }) {
+  const [applying, setApplying] = useState(false)
   const [session, setSession] = useState<Session | null>()
   useEffect(() => {
     if (!client) return
@@ -169,9 +172,11 @@ export function Access({ children }: { children: Render }) {
     return () => clearTimeout(timer)
   }, [session])
   if (client && session) return <Verified key={session.access_token} session={session} api={client}>{children}</Verified>
+  if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply close={()=>setApplying(false)}/></Suspense>
   return <main className="access">
     <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
     {!client ? <p role="alert">Staff sign-in is not configured. Contact your administrator.</p>
       : session === undefined ? <p role="status">Checking session…</p> : <SignIn api={client}/>}
+    <button onClick={()=>setApplying(true)}>Apply for an organization</button>
   </main>
 }

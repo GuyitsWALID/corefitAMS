@@ -12,6 +12,7 @@ import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import { available, scopeLabel } from './workspace'
 
+const Organizations = lazy(() => import('./organizations'))
 const Notifications = lazy(() => import('./notifications'))
 
 const guide = [
@@ -33,9 +34,11 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
   const platform = org === 'platform'
   const items = history(notices ?? [], account, target)
   const unread = items.filter(item => !item.read_at && !read.has(item.id)).length
+  const systemAdmin = platform && roles.some(role=>role.role==='system_administrator')
   const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
     ? 'manage' : destination?.required_action ?? '')
   const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
+  if (systemAdmin) actions.push(['organizations','Organizations'])
   actions.push(['notifications','Notifications'])
   actions.push(['accept','Join workspace'])
   const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
@@ -96,7 +99,8 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
-        {!help && view==='notifications' ? <Suspense fallback={<p role="status">Loading notifications…</p>}>
+        {!help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>Loading organizations…</p>}><Organizations/></Suspense> :
+          !help && view==='notifications' ? <Suspense fallback={<p role="status">Loading notifications…</p>}>
           <Notifications account={account} items={items} read={read} connected={notices !== undefined}
             mark={mark} open={item=>refresh(item.assignment_id,item)}/>
         </Suspense> :
