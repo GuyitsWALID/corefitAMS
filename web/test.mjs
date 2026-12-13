@@ -173,6 +173,30 @@ try {
   await choose('Workspace',other.organization_id)
   await see('No assessment actions assigned in this scope.')
   assert.equal(await page.getByText('Record attempts').count(),0)
+  await page.evaluate(()=>{
+    Object.defineProperty(window,'Notification',{configurable:true,value:{
+      permission:'default',requestPermission:async()=> 'denied'
+    }})
+  })
+  await click('Notifications')
+  assert(await page.getByLabel('Security and administrative notices').isDisabled())
+  await page.getByLabel('Assessment reminders').check()
+  await page.getByLabel('Email summary').selectOption('Daily')
+  await click('Allow browser notifications')
+  await see('Push blocked. Change browser permissions to opt in.')
+  assert(await page.getByLabel('Assessment reminders').isChecked())
+  await page.getByLabel('Email summary').selectOption('Weekly')
+  await click('Assessments')
+  await page.evaluate(()=>{
+    window.Notification.requestPermission=async()=>{ window.Notification.permission='granted';return 'granted' }
+  })
+  await click('Notifications')
+  assert.equal(await page.getByLabel('Email summary').inputValue(),'Weekly')
+  await click('Allow browser notifications')
+  await click('Turn off push preference')
+  assert(await page.getByLabel('Security and administrative notices').isChecked())
+  await click('Assessments')
+  console.log('Notification choices, mandatory notices, denied and allowed browser permission passed')
   await click('Remind me later')
   await page.reload()
   await choose('Workspace',other.organization_id)
@@ -257,6 +281,8 @@ try {
   expired=true
   await signIn('synthetic')
   await see('Connect to your organization')
+  await click('Notifications')
+  assert.equal(await page.getByLabel('Email summary').inputValue(),'Off')
   await page.clock.fastForward(601000)
   await see('Staff sign-in')
   assert.equal(await page.locator('aside').count(),0)

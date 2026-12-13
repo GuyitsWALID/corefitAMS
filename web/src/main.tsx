@@ -1,3 +1,4 @@
+import { Notifications } from './notifications'
 import { Preferences, usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
@@ -29,7 +30,8 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
   const platform = org === 'platform'
   const [view, setView] = useState('')
   const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
-  if (!platform) actions.push(['accept','Join workspace'])
+  actions.push(['notifications','Notifications'])
+  actions.push(['accept','Join workspace'])
   const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
   if (manager) actions.push(['manage','Invitations'])
   const open = (id: string) => { setView(id); show(false) }
@@ -38,7 +40,7 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
   const [compact, setCompact] = useState(false)
   const [help, setHelp] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
-  const title = !help && platform ? 'Platform workspace' : help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
+  const title = !help && view ? actions.find(([id]) => id===view)?.[1] : !help && platform ? 'Platform workspace' : help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
   const show = (guideOpen: boolean) => {
     setHelp(guideOpen)
     drawer.current?.close()
@@ -88,7 +90,8 @@ function App({ account, context, controls, roles, api, finish, notice, selected,
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
-        {!help && view==='accept' ? <Accept api={api} finished={finish}/> :
+        {!help && view==='notifications' ? <Notifications account={account}/> :
+          !help && view==='accept' ? <Accept api={api} finished={finish}/> :
           !help && view==='manage' && manager && target ? <Invitations api={api} target={target}/> :
           help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
           {(prefs.am ? [
