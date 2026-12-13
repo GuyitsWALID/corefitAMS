@@ -130,6 +130,8 @@ The System Administrator sets retention policies by data category. Organizations
 
 Apply the [category rules](CORE-FIT-PRD.md#retention-policy) independently. Archive a departing enrolment without deleting the athlete identity or extending inherited access. Separate temporary uploads from imported records and provenance. Schedule automatic file cleanup when processing ends. Hide recoverable records from ordinary reads, permit audited restoration only within the approved window, then purge permanently. Apply earlier mandatory deletion deadlines and replay completed deletions before restoring backup access.
 
+Keep the current profile photo only while authorized and needed for identification. Athletes may request an update as they grow. Require authorized identity confirmation before replacement. Delete the previous photo after approval unless an active investigation requires it. Remove held copies when that need ends. Delete optional school and government ID files after verification and any necessary review. Retain verification status, date and method, with decision history under the audit policy. Store verification metadata independently of private files. Restrict held photos to authorized investigation access. Exclude evidence files from audit payloads and routine restoration after deletion.
+
 ## Notifications
 
 Launch with an in-app notification centre, email and optional browser push. Staff can configure optional alerts and daily or weekly summaries. Essential security and administrative notices remain mandatory without requiring push permission. Keep sensitive athlete details inside the authenticated AMS. Exclude SMS. Defer WhatsApp.

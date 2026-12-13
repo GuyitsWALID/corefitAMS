@@ -54,6 +54,8 @@ Use synthetic records and test-only expiry dates. Check independent category sch
 
 Exercise [category-based retention](CORE-FIT-PRD.md#retention-policy) under P48, P49 and P70. Archive a departing enrolment without losing authorized history. Check separate schedules for coaching notes, recovery, photos, identity documents and security logs. Process roster and assessment uploads and verify automatic cleanup without losing audit references. Test authorized recovery before expiry, permanent deletion at expiry and an earlier mandatory deletion deadline.
 
+For P71, use synthetic photos and optional school and government IDs. Exercise pending, rejected and approved replacements. Check that only the approved current photo appears on the profile. Verify investigation-only access to a held photo and cleanup on release. Complete a required review and confirm ID files are gone, retries are safe and verification status, date, method and audit events remain available without file contents.
+
 ### Notification rehearsal
 
 Use synthetic staff and a test delivery service. Verify push refusal, selective email preferences, mandatory notices, read history, rescheduling, escalation and duplicate retries. Revoke a staff assignment before delivery and test both the queued digest and an old link. Inspect email subjects and push previews for sensitive details.
