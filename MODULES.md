@@ -32,6 +32,8 @@ Organization Administrator, optional Branch Manager, Head Coach and Performance 
 
 ## Where development begins
 
+Use the [approved development sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. Module numbers are reference identifiers. Agree contracts first, implement in parallel and verify the integrated stage before advancing.
+
 Start with **Workspace and access** plus the admin-created path in **Organization onboarding**. Implement the Core Fit app shell and empty states, authentication, organization/branch/site/team structure, scoped staff membership, and the first-admin invitation. The rest of the modules rely on the organization and staff assignment.
 
 Before implementing the athlete and assessment modules, specify the operation-level permissions, which existing test-event states a coach can edit, and how to assign the independent correction reviewer and configure the platform-wide transfer response period (default 72 hours). Detailed workout programming, exercise libraries and daily training schedules are deferred. Publishing the live battery and setting consent, hosting and report release rules are pre-launch decisions.

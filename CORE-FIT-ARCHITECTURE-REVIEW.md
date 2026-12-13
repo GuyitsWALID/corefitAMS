@@ -42,11 +42,11 @@ One physical run produces one agreed result per metric. Coaches timing the same 
                                 ↘ Conflict or rejection → Visible resolution
                                 ↘ Already finalized → Late review → Independent correction
 
-**Acceptance test.** Two devices record different times for attempt two. One loses a response, retries, then confirms. Finalize with the other offline. Reconnect twice. Expect one official attempt, one late case, unchanged scoring and an auditable resolution.
+**Acceptance test.** Two coaches observing one run agree a single time before entry. As a fallback, simulate two accidental submissions for that same run. One loses a response, retries, then confirms. Finalize with the other offline. Reconnect twice. Expect one official attempt, one late case, unchanged scoring and an auditable resolution.
 
 ### 4. Define the boundary of inherited history
 
-[Decision 25](CORE-FIT-DECISION-LOG.md) preserves verified history. [Backend transfer rules](BACKEND.md#main-write-workflows) apply an approval cutoff and resolve current revisions. Specify how to handle a January test first verified in April after a March transfer.
+[Decision 25](CORE-FIT-DECISION-LOG.md) preserves verified history. [Backend transfer rules](BACKEND.md#main-write-workflows) use the original assessment date. A January test verified in April after a March transfer becomes visible under the active authorized grant.
 
 Use the original assessment date against the approved transfer cutoff. Include later verified pre-transfer results after checking active authorization. Reflect corrections and reversals. Exclude subsequent tests by the former organization from that grant.
 
@@ -60,8 +60,8 @@ Use actual test locations for participation and freeze the baseline district for
 
 ### 6. Align delivery documents and operating checks
 
-- [Pilot scope](CORE-FIT-PRD.md#pilot-scope-and-outcomes) ties readiness to a gym opening. The [build brief](CORE-FIT-BUILD-START.md) separates it. Use the first participating football academy as the rehearsal context. Keep the opening as a separate milestone.
-- The [architecture diagram](CORE-FIT-ARCHITECTURE.svg) shows reporting readers inside the app. The agreed government recipient gets approved aggregates without a login. Draw the release boundary explicitly in the next diagram revision.
+- [Pilot scope](CORE-FIT-PRD.md#pilot-scope-and-outcomes) and the [build brief](CORE-FIT-BUILD-START.md) now separate the gym opening from pilot readiness. Use the first participating football academy as the rehearsal context. Keep the opening as a separate milestone.
+- The [architecture diagram](CORE-FIT-ARCHITECTURE.svg) now shows approved aggregate delivery to government recipients without a login.
 - The [proposed schema](BACKEND.md#proposed-postgresql-schema) sketches core assessment records. Specify persistent ownership and transitions for queued notifications, station confirmations, late reviews, report releases and deletion jobs before those features ship. Include retries and recovery after interruption.
 - Exercise the agreed 3,000-row historical import while coaches save at two stations. Measure roster opening, local-save acknowledgement, sync delay, duplicate attempts and report generation. Record counts and timings without names, photos or measurements. Agree performance targets from representative devices and connections. Rehearse upgrade failure and backup restore in isolation before launch.
 

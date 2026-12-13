@@ -4,7 +4,7 @@ Workspace and planning review · 13 December 2026
 
 ## Where to start
 
-This repository contains the product and research documents and the architecture diagram. Start with the [README](README.md), [design guide](DESIGN.md) and [module plan](MODULES.md). Application code, migrations, environment templates and executable tests will be added here.
+This repository contains the product and research documents and the architecture diagram. Start with the [README](README.md), [design guide](DESIGN.md) and [module plan](MODULES.md). The [development sequence](#development-sequence) governs delivery. The first implementation slice below describes the end-to-end demonstration, not a separate build order.
 
 Use the [decision log](CORE-FIT-DECISION-LOG.md) for confirmed product choices, the [PRD](CORE-FIT-PRD.md) for behavior and acceptance checks, and the [architecture](CORE-FIT-ARCHITECTURE.md) for the technical design. The [product review](CORE-FIT-PRODUCT-REVIEW.md) reconciles the Word proposal with these requirements. The [AMS benchmark](research/AMS-PRODUCT-BENCHMARK.md) and [assessment protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) are reference material. Published examples in the library are candidates for the Core Fit battery.
 

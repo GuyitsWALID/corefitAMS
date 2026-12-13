@@ -353,7 +353,7 @@ Test both a clean install and an upgrade in automation. Promote the same tested 
 Agree contracts before each stage. Build frontend and backend in parallel and integrate and test each stage before advancing. Follow the [nine-stage sequence](CORE-FIT-BUILD-START.md#development-sequence). The checks below describe integration scenarios.
 
 1. Implement organizations, branches, sites, teams, staff profiles and scoped assignments. Add the admin-led invite flow and its authorization checks. Prove that first-admin acceptance and retries are safe.
-2. Add organization applications on the same approval and provisioning workflow. Implement the roster and consent-state interfaces after settling athlete history scope.
+2. Add organization applications on the same approval and provisioning workflow. Implement the roster and consent-state interfaces using the approved history scope in decisions 25 and 35.
 3. Add protocol versions, events, attendance, attempts, finalization and correction revisions. Add retest history and scoped aggregate reporting.
 4. Build the workflows and empty states before populating staging. Then test at least two organizations and two sites, including assignment revocation, cross-scope denial, pending invitations, correction history and aggregate disclosure.
 
