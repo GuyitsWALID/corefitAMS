@@ -61,6 +61,8 @@ The AMS provides six fixed role templates. Organization Administrators can enabl
 
 ### Historical assessment imports
 
+Check athlete matches, duplicate results, dates, units, valid ranges, protocol compatibility, missing methods and suspicious values before approval. An authorized Organization Administrator or designated Head Coach can approve validated historical results in bulk within their scope. Review flagged rows individually. Record the approver, timestamp, original source and verification status for each decision. Batch approval alone leaves unverified measurements unverified. At approval, recheck permissions, row scope and validation on the server. Accept only unchanged, ready rows from the reviewed selection. Return changed rows for review. Link each accepted row to its batch decision and make retries idempotent.
+
 Import historical assessments from Excel or CSV separately from roster registration in the first release. Match existing athletes, map tests and metrics, check dates and units, record known methods and equipment, and flag missing details. Require authorized review before acceptance. Preserve source history and label imported results.
 
 Stage the file by organization. Capture calendar, original test label, value, unit, assessment date, source row and optional method and equipment. Map only to athletes within the authorized roster. Leave ambiguous matches, invalid data and possible duplicates for resolution. Never infer a method or equivalence from the test name alone. Preserve unknowns explicitly. Recheck permissions at approval and record who reviewed each decision and when. Keep a separate verification status for the evidence supporting the result.

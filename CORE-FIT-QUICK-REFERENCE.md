@@ -24,6 +24,8 @@ Guided Excel (.xlsx) and CSV roster import is a first-release priority alongside
 
 Import historical assessments from Excel or CSV separately from roster registration in the first release. Match existing athletes, map tests and metrics, check dates and units, record known methods and equipment, and flag missing details. Require authorized review before acceptance. Preserve source history and label imported results. Accepted results appear in athlete history. Chart only compatible results. Require verification for personal bests and development plan references, plus compatibility for recovery baselines. Exclude imports from government reports and population benchmarks by default.
 
+An authorized Organization Administrator or designated Head Coach can approve validated historical results in bulk within their scope. Review flagged rows individually. Record the approver, timestamp, original source and verification status for each decision. Batch approval alone leaves unverified measurements unverified.
+
 After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later. Football is the only selectable sport at launch. Show Basketball, Athletics, Volleyball, Swimming, General fitness and Other sports as disabled choices, each labeled “Coming soon”.
 
 Keep one AMS identity. Show permitted personal and guardian details, then each authorized enrolment with organization, status, dates, primary and additional branches, teams, sports and assigned coaches. Show assignment history, assessments, performance, development plans and recovery according to the viewer's permissions.

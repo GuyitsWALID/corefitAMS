@@ -58,6 +58,8 @@ Platform navigation covers Dashboard, Organizations, Applications, Programme Man
 
 Offer **Import past results** separately from **Import roster**. Preview the athlete match, original test, mapped protocol and metric, date, value, unit, method and equipment. Show missing evidence and suspected duplicates by row. Let authorized reviewers accept, return or reject entries. Explain which uses are available separately from acceptance. Label imported points and show source details to authorized staff. Keep incompatible results in history outside the comparable trend.
 
+Show counts for ready rows and each issue alongside the total number of distinct rows. Let an authorized Organization Administrator or designated Head Coach choose **Approve ready rows** with the exact count in scope. Keep flagged rows out of the selection and open each with its source value and reason. After approval, show accepted and pending counts. Display evidence verification separately from acceptance.
+
 ## Guided athlete import
 
 Offer **Add athlete** and **Import roster** from Athletes and the onboarding checklist. Provide Excel and CSV templates, or let staff map an existing file. Show sample values, date interpretation and any unmapped required columns before validation.
