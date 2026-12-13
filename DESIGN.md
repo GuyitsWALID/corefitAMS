@@ -16,7 +16,7 @@ Use the original Core Fit gym application as the visual reference. Its source us
 
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Keep the path from assigned event to station, athlete, attempt and next athlete short. Keep athlete, test, units and save status visible. Offer installation without blocking browser access.
 
-Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Show the athlete’s name, approved results, comparable trends, shared goals and next retest. Indicate when a guardian is viewing on behalf of the athlete. Keep private notes and restricted recovery details out.
+Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Show the athlete’s name, approved results, comparable trends, shared goals and next retest. Indicate when a guardian is viewing on behalf of the athlete. Keep private notes and restricted recovery details out.
 
 ## Workspace layout
 
@@ -194,6 +194,8 @@ Show **Permitted**, **Restricted** or **Conditional** beside each test. Disable 
 For each metric, show the latest valid pre-injury result, personal best and median of the three most recent valid comparable pre-injury assessments. Recommend the median when all three are available. An authorized coach confirms the reference for that episode and records a reason for choosing an alternative. Preserve the confirmed value and sources. Show dates and units for the contributing results. Keep the personal best visible after confirmation. Hide the median when fewer than three results qualify. Without comparable pre-injury results, show progress from the first authorized recovery assessment and label the pre-injury gap unavailable.
 
 ## Staff permissions
+
+Show the active branch and only the actions authorized for the selected record. Recompute available actions on branch or event change within the same organization workspace.
 
 When inviting or editing staff, select a fixed role and scope. Show the default actions, let the Organization Administrator toggle allowed permissions and explain locked actions. Preview the affected branches and teams before saving. Offer a reset to role defaults. Changes affect only the selected assignment.
 

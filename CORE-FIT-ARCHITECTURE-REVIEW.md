@@ -4,7 +4,7 @@
 
 ## Decision summary
 
-**Decision 31 update.** Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases. The review below records the reasoning at revision 3000bdb. The [decision log](CORE-FIT-DECISION-LOG.md) governs delivery scope.
+**Decision 31 update.** Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases. The review below records the reasoning at revision 3000bdb. The [decision log](CORE-FIT-DECISION-LOG.md) governs delivery scope.
 
 Keep the responsive React and TypeScript application, shared backend and isolated environments. Prioritize a phone-first coach workflow. Test installation as a progressive web app (PWA) on actual pilot phones. Start athlete access with a private, coach-reviewed progress summary. Test demand for a separate athlete and guardian experience before funding native apps.
 
@@ -13,6 +13,8 @@ The design supports a synthetic prototype. Settle assignment rules and offline b
 ## Findings in implementation order
 
 ### 1. Keep permissions attached to their scope
+
+**Decision 32C accepted.** Use one workspace per organization. Authorize each action only when one active assignment covers both the action and its target. Never combine privileges from one branch with reach in another. Enforce this on the server for direct requests and offline sync. The checks below remain implementation work.
 
 [Backend workspace rules](BACKEND.md#roles-and-day-to-day-workflows) combine assignments in one organization. [P23 and the permission tables](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) establish configurable rights. The [build checklist](CORE-FIT-BUILD-START.md#missing-or-unresolved) explicitly leaves the operation matrix open.
 

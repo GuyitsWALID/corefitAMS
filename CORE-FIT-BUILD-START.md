@@ -12,9 +12,11 @@ Use the [decision log](CORE-FIT-DECISION-LOG.md) for confirmed product choices, 
 
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. For P78, rehearse one event in both modes on representative pilot phones. Test interruption, restart, insufficient storage, a dropped sync response, a shared device and a user switch. Verify visible save state and no duplicate submissions.
 
-**After Phase 1.** Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. For P79, test two siblings, revoked authority, transition to independent access and sign-out on a shared device. Confirm policy before enabling access. Native apps and advanced integrations are outside the first two phases.
+**After Phase 1.** Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. For P79, test two siblings, revoked authority, transition to independent access and sign-out on a shared device. Native apps and advanced integrations are outside the first two phases.
 
 ## First implementation slice
+
+For P80, combine Bole finalization and Yeka entry on one account. Test both branches through navigation, direct requests and sync after permission revocation. Verify no cross-branch privilege transfer.
 
 | Step | Deliverable | Demonstration |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 One shared application supports all participating organizations. The first release is the staff workflow for physical assessments and progress. Memberships, billing and facility operations belong to the wider gym programme. Routine training attendance is outside the AMS pilot scope.
 
-Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
+Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Native apps and advanced integrations are outside the first two phases.
 
 The two platform roles are System Administrator and Programme Lead. The System Administrator has full AMS access across organizations, manages Programme Lead assignments and can perform programme duties. Audit and independent approval rules still apply. The Programme Lead manages assigned standards, windows and aggregate reporting. Government partners receive approved reports without an AMS viewer account.
 

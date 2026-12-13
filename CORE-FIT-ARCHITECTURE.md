@@ -12,7 +12,7 @@ Use one responsive **React and TypeScript web app** backed by **PostgreSQL and S
 
 Phase 1 delivers the full staff web platform and an installable coach progressive web app (PWA) from one responsive codebase. Coaches can also use the browser without installing anything. Use the same authorization checks, versioned event data and synchronization commands for both modes. Keep the offline scope limited to prepared events.
 
-Phase 2 adds one read-only athlete experience. Where guardian access is required, a verified legal guardian uses it on the athlete’s behalf. Athletes who qualify for independent access use it themselves. There is no separate guardian portal. Separate the signed-in person from the athlete record. Resolve access through a verified relationship to that athlete. Apply the approved age and authority rules for the applicable jurisdiction. The pilot participation age of 12 does not establish independent account eligibility. Native apps and advanced integrations are outside the first two phases.
+Phase 2 adds one read-only athlete experience. A parent or guardian uses it for a child. When ready, the athlete requests personal access to the existing profile. Access changes after authorization, never automatically on a birthday. There is no separate guardian portal. Separate the signed-in person from the athlete record. Resolve access through a verified relationship to that athlete. Native apps and advanced integrations are outside the first two phases.
 
 ## Environments and releases
 
@@ -64,6 +64,8 @@ Import historical assessments from Excel or CSV separately from roster registrat
 After essential organization details, administrator verification and invitation acceptance, open the dashboard with a default branch and site. A tailored checklist lets the administrator resume optional setup later. Keep organization type independent from sport availability. Maintain a multi-sport catalogue with Football as the only enabled entry at launch. Enforce availability on the server for creation and updates. Derive checklist progress from saved workspace state.
 
 ## Core data relationships
+
+Use one workspace per organization. Authorize each action only when one active assignment covers both the action and its target. Never combine privileges from one branch with reach in another. Enforce this on the server for direct requests and offline sync.
 
 The AMS provides six fixed role templates. Organization Administrators can enable or disable permitted actions on individual staff assignments within their organization. They cannot create roles, change platform permissions, expand access beyond the assignment or bypass independent approval. Check each active assignment against both the action and the target. Never combine an action from one assignment with the scope of another.
 
