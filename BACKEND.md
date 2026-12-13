@@ -208,6 +208,10 @@ Choose an individual athlete, team performance, assessment event, recovery, orga
 
 Build the dashboard, PDF and Excel from the same authorized report data. Recheck the caller's current assignment, scope, period and section permissions on every generation and download. Reject unauthorized sections. Exclude restricted data before rendering, including hidden cells and chart sources. Suppress small groups consistently. Government outputs contain aggregates only, retain mandatory sections and require Programme Lead review before authorized release. Recovery history and coaching observations require their own permissions. A template choice never expands access.
 
+Government performance reports start with a platform minimum of 10 distinct contributing athletes per statistic after filtering. Apply it to citywide, district, organization, age and gender breakdowns. The Programme Lead may raise the minimum for a report within platform limits. Show Insufficient sample below the threshold and prevent disclosure through totals or overlapping filters across dashboards, PDF and Excel. Internal coaching access and population benchmarking retain separate rules.
+
+Use the higher of the platform floor and the report minimum. Reject attempts to lower the floor through a report setting. Count each athlete once per statistic after eligibility, compatibility and filter checks. For paired change, count distinct athletes with valid comparable pairs. Suppress values and revealing counts before returning data. Withhold additional cells or totals and restrict filter combinations when subtraction across permitted outputs could reconstruct a suppressed value. Apply the same checks to chart data and export sources.
+
 ## Government partnership reporting
 
 Organizations participating in the government partnership must administer one designated shared test per physical category to eligible athletes at agreed intervals. Coaches can add local tests. A different test in the same category cannot satisfy the reporting requirement.
@@ -216,7 +220,7 @@ Core Fit appoints a qualified sports science or performance specialist as Progra
 
 Show progress over time for each district and for Addis Ababa as a whole. Compare districts side by side using the same test, compatible method, eligibility rules and testing windows. Select qualifying results before pairing. A local test or different distance cannot substitute for a missing designated result. Preserve method and version checks. Show observed change in original units alongside participation and pair coverage. Calculate the city median from individual paired changes, counting each athlete once per test and window pair. Averaging district medians would distort the city result.
 
-Apply an agreed district attribution rule consistently to athletes who move or attend several sites. Freeze attribution for each comparison. Apply reporting permissions and minimum sample rules to each output. The exact tests, cadence, district attribution rule and release threshold remain open.
+Apply an agreed district attribution rule consistently to athletes who move or attend several sites. Freeze attribution for each comparison. Apply reporting permissions and minimum sample rules to each output. The exact tests, cadence and district attribution rule remain open. Review the initial minimum of 10 for privacy and statistical suitability before live release.
 
 ## Proposed PostgreSQL schema
 
@@ -331,7 +335,7 @@ Enable RLS on exposed tables, pair it with explicit table grants, and test `USIN
 | --- | --- |
 | Archive retention | Set retention periods by record type, including archived records. |
 | Identity evidence operations | Before live uploads, confirm access controls, review deadlines and investigation hold release procedures under P71. |
-| Which aggregate outputs can be released? | Approved aggregates with restricted filters. Agree the reporting grain and minimum sample rule before live reporting. |
+| Which aggregate outputs can be released? | Approved aggregates with restricted filters. Confirm reporting granularity and review the initial minimum of 10 before live reporting. |
 | Who approves and records live youth-data permissions? | Name the responsible operator, define who may record or withdraw authorization, and settle data handling before live enrolment. |
 
 Related documents are the [module plan](MODULES.md) and [design guide](DESIGN.md).

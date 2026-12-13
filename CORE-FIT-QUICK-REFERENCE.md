@@ -113,6 +113,8 @@ Launch with an in-app notification centre, email and optional browser push. Staf
 
 Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.
 
+Government performance reports start with a platform minimum of 10 distinct contributing athletes per statistic after filtering. Apply it to citywide, district, organization, age and gender breakdowns. The Programme Lead may raise the minimum for a report within platform limits. Show Insufficient sample below the threshold and prevent disclosure through totals or overlapping filters across dashboards, PDF and Excel. Internal coaching access and population benchmarking retain separate rules.
+
 ## Athlete evaluation
 
 Show personal progress first. Enable peer comparisons only for authorized, sufficiently large, compatible cohorts. Show reference bands only after the Programme Lead publishes a validated, versioned standard for the relevant population. Keep raw values visible and avoid an overall talent ranking. Compare like methods and consider age and maturation context. External benchmarks require local validation.

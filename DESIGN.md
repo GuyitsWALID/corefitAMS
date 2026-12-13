@@ -140,6 +140,8 @@ Show unread counts, history, task links and due dates in the staff workspace. Le
 
 Choose an individual athlete, team performance, assessment event, recovery, organization or government programme template. Select a period and permitted sections. Preview on screen or export to PDF or Excel. Use consistent Core Fit branding with an optional organization logo. Government reports retain mandatory sections and disclosure controls.
 
+Show the effective government reporting minimum to the Programme Lead. Start at 10 distinct contributors and allow stricter report settings within platform limits. Display **Insufficient sample** in place of a suppressed statistic, never zero or the underlying count. Mark additional protected totals as **Withheld**. Keep labels consistent in previews, tooltips, PDF and Excel. Disable filter combinations that would reveal protected values.
+
 | Template | Main content |
 | --- | --- |
 | Individual athlete | Results, personal bests, progress and development objectives. Offer eligible peer comparisons, observations and recovery history only when permitted. |
