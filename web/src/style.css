@@ -49,3 +49,10 @@ dialog::backdrop{background:#0c2b2a66}
   h1{font-size:28px}
   h2{font-size:21px}
 }
+.access{max-width:440px;margin:7vh auto;background:white;padding:28px;border-radius:16px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+label{display:grid;gap:6px;margin-top:18px;font-weight:550}
+input,select{width:100%;min-height:46px;border:1px solid #839793;border-radius:8px;padding:10px;font:inherit;background:white;color:inherit}
+.access button{width:100%;justify-content:center;margin-top:10px}
+[role=alert]{color:#923822}
+.compact aside nav button:last-child{overflow-wrap:anywhere;font-size:11px;padding:3px}

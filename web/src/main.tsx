@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { Access } from './access'
+import { type ReactNode, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight } from 'lucide-react'
 import '@fontsource-variable/inter/index.css'
@@ -12,7 +13,7 @@ const guide = [
   ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
 ]
 
-function App({ context }: { context: WorkspaceContext }) {
+function App({ context, controls }: { context: WorkspaceContext, controls: ReactNode }) {
   const [compact, setCompact] = useState(false)
   const [help, setHelp] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
@@ -26,7 +27,7 @@ function App({ context }: { context: WorkspaceContext }) {
     <nav aria-label="Staff">
       <button title="Assessments" aria-label="Assessments" aria-current={!help ? 'page' : undefined} onClick={() => show(false)}><ClipboardList/><span>Assessments</span></button>
       <button title="Getting started" aria-label="Getting started" aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>Getting started</span></button>
-    </nav>
+      {controls}</nav>
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
     <aside>{navigation}</aside>
@@ -73,4 +74,4 @@ function App({ context }: { context: WorkspaceContext }) {
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App context={{ assignments: [] }}/>)
+createRoot(document.getElementById('root')!).render(<Access>{(context, controls) => <App context={context} controls={controls}/>}</Access>)
