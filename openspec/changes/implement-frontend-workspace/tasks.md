@@ -10,3 +10,5 @@
 ## Verification evidence
 
 - 1.1 npm run build passed. Chrome with intercepted local assets verified the empty workspace, 360px drawer round trip without overflow, desktop sidebar and guide, and both manifest PNG dimensions. Scoped review and strict OpenSpec validation passed.
+
+- 1.1 Follow-up after concurrent contract verification. python checks/workspace.py passed. Removed the generated TypeScript probe from tracking and ignored future probes.
