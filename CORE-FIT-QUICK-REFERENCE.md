@@ -16,7 +16,11 @@ Every coach uses the same entry format and approved protocols for their assigned
 | [Qatar](research/Qatar.md) | Retest athletes over the season and connect results to a development review. Add specialist gym data to the athlete history. |
 | [Belgium](research/Belgium.md) | Give late developers time and multiple opportunities to demonstrate progress. |
 
-The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill instructions, measurements, scoring and sources for physical tests, ball skills and game observation.
+The [detailed protocol library](CORE-FIT-ASSESSMENT-RESEARCH.md) contains drill instructions, measurements, scoring and sources for physical tests, ball skills and game observation. These research examples are candidates for publication.
+
+A published protocol is a locked version of a test with instructions, demonstrations, eligibility, equipment, setup, attempts, rest, units, validation, scoring, comparability and reporting rules. The Programme Lead publishes government-approved shared standards in the platform Assessment Library. Participating organizations receive them under Assessments > Protocol library. Authorized organization staff can publish local tests there. A local copy has its own identity and cannot replace a designated reporting test. Coaches see the selected version at the station. Changes require a new version.
+
+Validate each result against the published protocol version selected for its event. Record actual equipment, method and conditions. Compare valid results only within compatible series. Preserve incompatible valid results with a separate baseline. Flag suspicious readings for authorized review and document any permitted exception. Keep material deviations out of standardized reports, invalid attempts out of calculations and incomplete results pending. Preserve earlier baselines. Distinguish observed change from meaningful improvement only when supported by reliability evidence.
 
 ## Organization and athlete records
 

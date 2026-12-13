@@ -66,6 +66,10 @@ For P72, check that 9 distinct contributors with repeated attempts remain suppre
 
 Use synthetic records to preview all six templates. Compare PDF and Excel with the on-screen results. Test unauthorized sections, revoked access, a suppressed cohort and mandatory government sections. Verify the review step before release.
 
+### Protocol validation rehearsal
+
+For P73, publish a shared test and a local copy. Check that the shared version reaches participating organizations and the local copy stays scoped. Prepare an event, publish a revision and verify the original instructions and rules still apply offline and on sync. Test compatible readings, a changed timing method, an unusual valid result, a wrong distance, equipment failure and missing attempts. Verify scoring, review permissions, audit history, separate baselines and standardized report exclusions. Without reliability evidence show only observed change.
+
 ### Evaluation rehearsal
 
 Verify personal progress without any published bands. Try a small cohort, a different timing method and an unauthorized district. Confirm suppression or exclusion, then test an approved group and two successive band versions. Keep the historical interpretation reproducible.
