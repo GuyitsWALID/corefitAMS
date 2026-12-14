@@ -8,3 +8,9 @@
 .actions [aria-pressed=true]{color:var(--teal);background:#e2f3ef}
 .org-public .panel{padding:clamp(18px,4vw,36px)}
 .org-public input,.org-public select{font-size:16px}
+.setup h2{margin-top:10px}
+.setup h3{display:flex;align-items:center;gap:10px;font-size:17px}
+.setup svg{color:var(--teal)}
+.setup progress{accent-color:var(--teal);width:min(70%,420px);margin-right:12px}
+.sport-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));color:#536765}
+.sport-list .check{font-weight:400}

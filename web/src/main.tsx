@@ -12,6 +12,7 @@ import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import { available, scopeLabel } from './workspace'
 
+const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
 const Notifications = lazy(() => import('./notifications'))
 
@@ -41,6 +42,8 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
   if (systemAdmin) actions.push(['organizations','Organizations'])
   actions.push(['notifications','Notifications'])
   actions.push(['accept','Join workspace'])
+  const administrator = target?.role === 'organization_administrator'
+  if (administrator) actions.push(['setup','Organization setup'])
   const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
   if (manager) actions.push(['manage','Invitations'])
   const open = (id: string) => { setView(id); show(false) }
@@ -99,7 +102,10 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
-        {!help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>Loading organizations…</p>}><Organizations/></Suspense> :
+        {!help && view==='setup' && administrator && target ? <Suspense fallback={<p>Loading setup…</p>}>
+          <Setup storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
+        </Suspense> :
+          !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>Loading organizations…</p>}><Organizations/></Suspense> :
           !help && view==='notifications' ? <Suspense fallback={<p role="status">Loading notifications…</p>}>
           <Notifications account={account} items={items} read={read} connected={notices !== undefined}
             mark={mark} open={item=>refresh(item.assignment_id,item)}/>
