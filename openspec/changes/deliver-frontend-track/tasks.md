@@ -29,7 +29,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 3.1 Build direct creation, public application and approval screens. (P09, P10)
 - [x] 3.2 Offer resumable setup with Football selectable and other sports marked Coming soon. (P11, P58, P59)
-- [ ] 3.3 Edit branch, site and team assignments with scoped role defaults. (P14, P23, P45)
+- [x] 3.3 Edit branch, site and team assignments with scoped role defaults. (P14, P23, P45)
 - [ ] 3.4 Build widget picker, layout reset and preferred landing screen. (P56, P57)
 
 ## 4. Athlete registry and transfer
@@ -108,3 +108,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 3.1 Reviewed 6289bd4 against P09 and P10. npm run build and npm test passed. Chrome tested the public form, pending confirmation, Programme Lead denial, System Administrator approval, direct creation and duplicate prevention. Synthetic tab-local records only. No provisioning endpoint, outgoing invitations or live grants.
 
 - 3.2 npm run build and npm test passed. Chrome confirmed branch and site rename, finish later, reload, resume, Football selection and six disabled sports. Reviewed DESIGN.md Guided setup and enrolment against P11, P58 and P59. Account and organization scoped in this tab. Server persistence, cross-device resume and direct API denial require the Stage 3 contract.
+
+- 3.3 npm run build and npm test passed. Chrome tested locked scope, four non-platform templates, two coaches at Bole and Yeka, team selection, individual registration permission, reset and revocation. Reviewed DESIGN.md Staff permissions and P23. Preview uses the current invitation manager grant and explicit delegable actions. The Stage 3 management matrix, profile history, branch movement and server writes remain integration work. Build flagged a 500.26 kB entry chunk.
