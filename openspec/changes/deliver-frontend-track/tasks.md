@@ -27,7 +27,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-03-organizations/tasks.md)
 
-- [ ] 3.1 Build direct creation, public application and approval screens. (P09, P10)
+- [x] 3.1 Build direct creation, public application and approval screens. (P09, P10)
 - [ ] 3.2 Offer resumable setup with Football selectable and other sports marked Coming soon. (P11, P58, P59)
 - [ ] 3.3 Edit branch, site and team assignments with scoped role defaults. (P14, P23, P45)
 - [ ] 3.4 Build widget picker, layout reset and preferred landing screen. (P56, P57)
@@ -104,3 +104,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 2.4 partial. npm run build and npm test passed. Chrome simulated granted and declined browser permission, locked essential notices, optional categories, daily and weekly choices and account isolation. Reviewed DESIGN.md Notification centre and BACKEND.md Notifications. Only account-specific tab preferences and explicit permission UI are implemented. Private notice tables supply no public preferences, history or subscription API. Summary delivery and actual push subscriptions are unverified. Leave unchecked until integrated.
 
 - 2.4 continued. npm run build and npm test passed. Chrome verified typed notice fixtures, recipient, branch, assignment, action, channel and cancellation filtering, due dates, read status across access refresh, revoked links and daily/weekly previews. Scoped review checked stale access and fixture isolation. Production assets contain no synthetic notices. Read state is in memory and links open authorized workspace sections only. No public history, preference, subscription or delivery contract yet.
+
+- 3.1 Reviewed 6289bd4 against P09 and P10. npm run build and npm test passed. Chrome tested the public form, pending confirmation, Programme Lead denial, System Administrator approval, direct creation and duplicate prevention. Synthetic tab-local records only. No provisioning endpoint, outgoing invitations or live grants.
