@@ -104,6 +104,8 @@ select pg_temp.check_access((select count(*) from ams_private.invitation_jobs wh
 rollback to worker_rpc;
 \ir ../migrations/20261213001000_org_provisioning.sql
 \ir organizations.sql
+\ir ../migrations/20261213001100_org_setup_progress.sql
+\ir setup_progress.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
