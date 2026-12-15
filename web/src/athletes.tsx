@@ -8,6 +8,7 @@ import { loadCases, saveCases, type IdentityState, type ProvisionalAttempt } fro
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const ConsentPanel = lazy(() => import('./consent'))
+const TransfersPanel = lazy(() => import('./transfers'))
 
 export interface AthleteRecord {
   id: string
@@ -69,7 +70,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
   const [status, setStatus] = useState('')
   const [escalatingId, setEscalatingId] = useState<string | null>(null)
   const [escalationReason, setEscalationReason] = useState('')
-  const [section, setSection] = useState<'roster' | 'consent'>('roster')
+  const [section, setSection] = useState<'roster' | 'consent' | 'transfers'>('roster')
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -230,9 +231,10 @@ export default function Athletes({ account, target, am, ethiopic }: {
     persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
   }
 
-  const tabs: Array<['roster' | 'consent', string]> = [
+  const tabs: Array<['roster' | 'consent' | 'transfers', string]> = [
     ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
     ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
+    ['transfers', t('Transfers', 'ዝውውሮች')],
   ]
 
   return <>
@@ -247,6 +249,10 @@ export default function Athletes({ account, target, am, ethiopic }: {
   {section === 'consent' ? (
     <Suspense fallback={<p>{t('Loading consent…', 'ፈቃድ በመጫን ላይ…')}</p>}>
       <ConsentPanel account={account} orgId={target.organization_id} roster={roster} isAdmin={isAdmin} am={am} />
+    </Suspense>
+  ) : section === 'transfers' ? (
+    <Suspense fallback={<p>{t('Loading transfers…', 'ዝውውሮች በመጫን ላይ…')}</p>}>
+      <TransfersPanel account={account} orgId={target.organization_id} orgName={target.organization_name} roster={roster} am={am} />
     </Suspense>
   ) : <div className="split-layout">
     <section className="panel">
