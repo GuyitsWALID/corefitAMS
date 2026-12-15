@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { motion } from 'motion/react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
 import { Camera, CheckCircle2, GitMerge, Search, ShieldAlert, UserCheck, UserRound, UserRoundPlus } from 'lucide-react'
 import { tr } from './i18n'
 import { loadCases, saveCases, type IdentityState, type ProvisionalAttempt } from './identity-cases'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
+
+const ConsentPanel = lazy(() => import('./consent'))
 
 export interface AthleteRecord {
   id: string
@@ -66,6 +69,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
   const [status, setStatus] = useState('')
   const [escalatingId, setEscalatingId] = useState<string | null>(null)
   const [escalationReason, setEscalationReason] = useState('')
+  const [section, setSection] = useState<'roster' | 'consent'>('roster')
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -226,7 +230,25 @@ export default function Athletes({ account, target, am, ethiopic }: {
     persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
   }
 
-  return <div className="split-layout">
+  const tabs: Array<['roster' | 'consent', string]> = [
+    ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
+    ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
+  ]
+
+  return <>
+  <div className="segmented" role="group" aria-label={t('Athlete module sections', 'የአትሌት ክፍሎች')} style={{ marginBottom: '1rem' }}>
+    {tabs.map(([id, label]) => (
+      <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+        {section === id && <motion.span layoutId="athlete-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {label}
+      </button>
+    ))}
+  </div>
+  {section === 'consent' ? (
+    <Suspense fallback={<p>{t('Loading consent…', 'ፈቃድ በመጫን ላይ…')}</p>}>
+      <ConsentPanel account={account} orgId={target.organization_id} roster={roster} isAdmin={isAdmin} am={am} />
+    </Suspense>
+  ) : <div className="split-layout">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Register athlete', 'አትሌት መዝግብ')}</h2>
@@ -388,5 +410,6 @@ export default function Athletes({ account, target, am, ethiopic }: {
         )}
       </article>)}
     </section>
-  </div>
+  </div>}
+  </>
 }

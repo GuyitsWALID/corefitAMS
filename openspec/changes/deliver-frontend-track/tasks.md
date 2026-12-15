@@ -38,7 +38,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 4.1 Build three-part name, birth date, photo exception and private lookup forms. (P01, P15, P17)
 - [x] 4.2 Display provisional status, local review and disputed identity escalation. (P12, P16, P18, P19)
-- [ ] 4.3 Record in-person or adult authorization by purpose and manage photo replacement. (P42, P43, P71)
+- [x] 4.3 Record in-person or adult authorization by purpose and manage photo replacement. (P42, P43, P71)
 - [ ] 4.4 Show approval, reminders, disputed transfer and source-labelled history. (P13, P44, P46, P47, P69, P83)
 - [ ] 4.5 Map Excel and CSV columns, preview duplicates and retry corrected roster rows. (P60, P61, P62)
 - [ ] 4.6 Build historical result mapping, exception queues and full or partial reversal preview. (P63, P64, P65, P66)
@@ -116,3 +116,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 4.1 npm run build and npm test passed (all 11 Playwright suites). Chrome verified permission-gated Athletes screen, private AMS/QR code lookup (wrong-code generic denial and confirmed match without exposing external rosters), three-part name (given, father's, grandfather's), Gregorian/Ethiopian date of birth entry, possible-duplicate provisional continuation, and photo decline hiding upload controls with neutral avatar and documented alternative identity check. Reviewed DESIGN.md Guided setup and enrolment against P01, P15 and P17. Local tab-scoped preview; server identity resolution, document storage and cross-org lookup endpoints remain integration work.
 
 - 4.2 npm run build and npm test passed (all 11 Playwright suites). Chrome verified provisional status display (Unverified, Pending review, Verified, Disputed separate from consent), pending provisional attempt recording and explanation that official results are unavailable until verified, local Organization Administrator merge preserving provisional attempts and promoting them to Official, disputed identity escalation with reason, and System Administrator resolution in Platform Identity Resolution. Reviewed DESIGN.md Guided setup and enrolment against P12, P16, P18 and P19. Local tab-scoped preview; server identity merge idempotency and cross-organization escalation APIs remain integration work.
+
+- 4.3 npm run build and npm test passed (all 11 Playwright suites). Chrome verified under-18 restriction hiding adult self-consent, in-person confirmation by purpose with wording version and timestamp, independent withdrawal of Optional media use while remaining purposes stay active, photo replacement request keeping current photo active until reviewer confirmation, and withdrawing Identification photo hiding upload controls with neutral avatar. Reviewed DESIGN.md Consent and assent and Photo updates against P42, P43 and P71. Local tab-scoped preview; server consent ledger, evidence cleanup and photo storage remain integration work.
