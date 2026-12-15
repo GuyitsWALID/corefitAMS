@@ -1,0 +1,24 @@
+{
+  "development": {
+    "target": "local",
+    "data": "synthetic",
+    "seed": true,
+    "mail": "local inbox (supabase start)"
+  },
+  "staging": {
+    "target": "remote",
+    "project_ref": "dmqzffoqxztgvtjeaygl",
+    "region": "eu-west-1",
+    "data": "synthetic or approved anonymized",
+    "seed": false,
+    "mail": "test recipients only"
+  },
+  "production": {
+    "target": "remote",
+    "project_ref": null,
+    "region": null,
+    "data": "authorized live records after hosting-region and data approvals",
+    "seed": false,
+    "mail": "approved sender"
+  }
+}
