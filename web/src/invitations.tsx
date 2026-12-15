@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { actionLabel, roleLabel, tr } from './i18n'
 import { isId, scopeLabel, type WorkspaceAssignment } from './workspace'
 
 type Grant = Pick<WorkspaceAssignment,'organization_id'|'branch_id'|'site_id'|'team_id'|'role'|'actions'>
@@ -31,13 +32,14 @@ function useLifetime() {
   return controller.signal
 }
 
-export function Accept({ api, finished }: {api:SupabaseClient, finished:(message:string)=>void}) {
+export function Accept({ api, finished, am = false }: {api:SupabaseClient, finished:(message:string)=>void, am?:boolean}) {
+  const t = tr(am)
   const signal = useLifetime()
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState(false)
   return <section className="panel">
-    <h2>Accept an invitation</h2>
-    <p>Sign in with the invited email. Enter the private code from your invitation.</p>
+    <h2>{t('Accept an invitation', 'ግብዣ ይቀበሉ')}</h2>
+    <p>{t('Sign in with the invited email. Enter the private code from your invitation.', 'በተጋበዙበት ኢሜይል ይግቡ። ከግብዣዎ ያገኙትን የግል ኮድ ያስገቡ።')}</p>
     <form onSubmit={async event=>{
       event.preventDefault()
       const secret = String(new FormData(event.currentTarget).get('secret')).trim()
@@ -48,21 +50,22 @@ export function Accept({ api, finished }: {api:SupabaseClient, finished:(message
         if (!isId(secret)) throw Error('unavailable')
         const result = await send(api,{operation:'accept',secret},signal)
         if (result?.accepted !== true) throw Error('uncertain')
-        if (!signal.aborted) finished('Invitation accepted. Check your workspaces.')
+        if (!signal.aborted) finished(t('Invitation accepted. Check your workspaces.', 'ግብዣው ተቀባይነት አግኝቷል። የሥራ ቦታዎችዎን ያረጋግጡ።'))
       } catch (e) {
         if (signal.aborted) return
-        if (e instanceof Error && e.message==='uncertain') finished('Acceptance was not confirmed. Check your refreshed workspaces before retrying.')
+        if (e instanceof Error && e.message==='uncertain') finished(t('Acceptance was not confirmed. Check your refreshed workspaces before retrying.', 'መቀበሉ አልተረጋገጠም። እንደገና ከመሞከርዎ በፊት የሥራ ቦታዎችዎን ያድሱ።'))
         else { setError(true); setBusy(false) }
       }
     }}>
-      <label>Invitation code<input type="password" autoComplete="off" required name="secret"/></label>
-      {error && <p role="alert">Invitation unavailable. Check the account or request a fresh invitation.</p>}
-      <button className="primary" disabled={busy}>Accept invitation</button>
+      <label>{t('Invitation code', 'የግብዣ ኮድ')}<input type="password" autoComplete="off" required name="secret"/></label>
+      {error && <p role="alert">{t('Invitation unavailable. Check the account or request a fresh invitation.', 'ግብዣው አይገኝም። መለያዎን ያረጋግጡ ወይም አዲስ ግብዣ ይጠይቁ።')}</p>}
+      <button className="primary" disabled={busy}>{t('Accept invitation', 'ግብዣውን ተቀበል')}</button>
     </form>
   </section>
 }
 
-export function Invitations({api, target}: {api:SupabaseClient, target:WorkspaceAssignment}) {
+export function Invitations({api, target, am = false}: {api:SupabaseClient, target:WorkspaceAssignment, am?:boolean}) {
+  const t = tr(am)
   const { organization_id,branch_id,site_id,team_id } = target
   const [rows,setRows] = useState<Invitation[]>([])
   const [busy,setBusy] = useState(true)
@@ -93,10 +96,11 @@ export function Invitations({api, target}: {api:SupabaseClient, target:Workspace
   useEffect(()=>{ void run() },[target])
   const options = ['performance_coach','head_coach','organization_administrator']
   if (branch_id) options.push('branch_manager')
-  return <section className="panel">
-    <h2>Staff invitations</h2>
+  return <div className="split-layout">
+  <section className="panel">
+    <h2>{t('Staff invitations', 'የሠራተኞች ግብዣዎች')}</h2>
     <p>{target.organization_name} · {scopeLabel(target)}</p>
-    <p>Pending invitations receive one reminder after three days and expire after seven. Resending replaces the previous code.</p>
+    <div className="callout">{t('Pending invitations receive one reminder after three days and expire after seven. Resending replaces the previous code.', 'በመጠባበቅ ላይ ያሉ ግብዣዎች ከሦስት ቀን በኋላ አንድ ማስታወሻ ይደርሳቸዋል፤ ከሰባት ቀን በኋላም ያበቃሉ። እንደገና መላክ የቀድሞውን ኮድ ይተካል።')}</div>
     <form onSubmit={event=>{
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -105,33 +109,43 @@ export function Invitations({api, target}: {api:SupabaseClient, target:Workspace
         email:String(data.get('email')).trim(), actions:data.getAll('action').map(String)})
     }}>
       <fieldset disabled={busy || error}>
-        <label>Recipient email<input type="email" name="email" required maxLength={254}/></label>
-        <label>Staff role<select aria-label="Staff role" value={role} onChange={e=>setRole(e.target.value)}>
-          {options.map(name=><option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}
+        <label>{t('Recipient email', 'የተቀባይ ኢሜይል')}<input type="email" name="email" required maxLength={254}/></label>
+        <label>{t('Staff role', 'የሠራተኛ ሚና')}<select aria-label={t('Staff role', 'የሠራተኛ ሚና')} value={role} onChange={e=>setRole(e.target.value)}>
+          {options.map(name=><option key={name} value={name}>{roleLabel(name, am)}</option>)}
         </select></label>
+        <div className="permissions-grid">
         {['entry','finalize','manage_invitations'].filter(a=>target.actions.includes(a)
           && (a!=='manage_invitations'||role==='organization_administrator')).map(a=>
-          <label className="check" key={a}><input type="checkbox" name="action" value={a}/>{a.replaceAll('_',' ')}</label>)}
-        <button className="primary">Issue invitation</button>
+          <label className="check" key={a}><input type="checkbox" name="action" value={a}/>{actionLabel(a, am)}</label>)}
+        </div>
+        <button className="primary">{t('Issue invitation', 'ግብዣ ላክ')}</button>
       </fieldset>
     </form>
-    {busy && <p role="status">Checking invitations…</p>}
-    {error && <p role="alert">Unable to confirm the change. Refresh invitation status before retrying.</p>}
-    <button disabled={busy} onClick={()=>run()}>Refresh invitations</button>
-    <label>Show<select value={filter} onChange={e=>setFilter(e.target.value)}>
-      {['all','pending','accepted','expired','revoked','superseded','failed delivery'].map(s=><option key={s}>{s}</option>)}
-    </select></label>
-    {!busy && !error && !rows.length && <p>No invitations in this scope.</p>}
-    {rows.filter(row=>filter==='all'||filter===row.state||(filter==='failed delivery'&&row.delivery_status==='failed'))
-      .map(row=><article key={row.invitation_id}>
-        <strong>{row.email}</strong>
-        <p>{row.role.replaceAll('_',' ')} · {row.actions.join(', ')}</p>
-        <p>Status: {row.state} · Delivery: {row.delivery_status}</p>
-        <p>Expiry (UTC) {row.expires_at}</p>
-        {row.state==='pending' && <div className="actions">
-          {(['resend','revoke'] as const).map(operation=><button key={operation} disabled={busy}
-            onClick={()=>run({operation,invitation_id:row.invitation_id})}>{operation==='resend'?'Resend':'Revoke'}</button>)}
-        </div>}
-      </article>)}
   </section>
+  <section className="panel">
+    <div className="row-card-head">
+      <h2>{t('Invitation list', 'የግብዣዎች ዝርዝር')}</h2>
+      <button className="secondary" disabled={busy} onClick={()=>run()}>{t('Refresh invitations', 'ግብዣዎችን አድስ')}</button>
+    </div>
+    {busy && <p role="status">{t('Checking invitations…', 'ግብዣዎች በመፈተሽ ላይ…')}</p>}
+    {error && <p role="alert">{t('Unable to confirm the change. Refresh invitation status before retrying.', 'ለውጡን ማረጋገጥ አልተቻለም። እንደገና ከመሞከርዎ በፊት የግብዣ ሁኔታን ያድሱ።')}</p>}
+    <label>{t('Show', 'አሳይ')}<select value={filter} onChange={e=>setFilter(e.target.value)}>
+      {(['all','pending','accepted','expired','revoked','superseded','failed delivery'] as const).map(s=><option key={s} value={s}>{am ? ({all:'ሁሉም',pending:'በመጠባበቅ ላይ',accepted:'ተቀባይነት ያገኘ',expired:'ጊዜው ያለፈበት',revoked:'የተሰረዘ',superseded:'የተተካ','failed delivery':'ያልተላከ'}[s]) : s}</option>)}
+    </select></label>
+    {!busy && !error && !rows.length && <p>{t('No invitations in this scope.', 'በዚህ ወሰን ውስጥ ግብዣዎች የሉም።')}</p>}
+    {rows.filter(row=>filter==='all'||filter===row.state||(filter==='failed delivery'&&row.delivery_status==='failed'))
+      .map(row=><div className="row-card" key={row.invitation_id}>
+        <div className="row-card-head">
+          <strong>{row.email}</strong>
+          <span className="pill">{row.state} · {row.delivery_status}</span>
+        </div>
+        <p>{roleLabel(row.role, am)} · {row.actions.map(a => actionLabel(a, am)).join(', ')}</p>
+        <p>{t('Status', 'ሁኔታ')}: {row.state} · {t('Delivery', 'ማድረስ')}: {row.delivery_status}</p>
+        <p>{t('Expiry (UTC)', 'የማብቂያ ጊዜ (UTC)')} {row.expires_at}</p>
+        {row.state==='pending' && <div className="actions">
+          {(['resend','revoke'] as const).map(operation=><button className="secondary" key={operation} disabled={busy}
+            onClick={()=>run({operation,invitation_id:row.invitation_id})}>{operation==='resend'?t('Resend', 'እንደገና ላክ'):t('Revoke', 'ሰርዝ')}</button>)}
+        </div>}
+      </div>)}
+  </section></div>
 }

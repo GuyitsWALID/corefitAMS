@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { Building2, Plus, CheckCircle2 } from 'lucide-react'
+import { tr } from './i18n'
 import './organizations.css'
 
 interface Profile {
@@ -37,7 +39,8 @@ function save(input:Application, decision:Application['decision']) {
   return rows
 }
 
-function ProfileForm({ direct, done, cancel }: {direct:boolean, done:()=>void, cancel:()=>void}) {
+function ProfileForm({ direct, done, cancel, am = false }: {direct:boolean, done:()=>void, cancel:()=>void, am?:boolean}) {
+  const t = tr(am)
   const [id] = useState(()=>crypto.randomUUID())
   const [error,setError] = useState('')
   return <form className="org-form" onSubmit={event=>{
@@ -46,31 +49,31 @@ function ProfileForm({ direct, done, cancel }: {direct:boolean, done:()=>void, c
     const field = (key:string) => String(data.get(key) ?? '').trim()
     const profile = {name:field('name'),type:field('type'),location:field('location'),email:field('email'),
       administrator:field('administrator'),adminEmail:field('adminEmail')}
-    if (!Object.values(profile).every(Boolean)) return setError('Complete each required field.')
+    if (!Object.values(profile).every(Boolean)) return setError(t('Complete each required field.', 'እያንዳንዱን አስፈላጊ መስክ ይሙሉ።'))
     if (records().some(item=>item.id!==id && item.decision!=='declined' &&
       item.name.toLowerCase()===profile.name.toLowerCase() && item.location.toLowerCase()===profile.location.toLowerCase()))
-      return setError('Unable to add this request. Check the organization details.')
+      return setError(t('Unable to add this request. Check the organization details.', 'ይህን ጥያቄ ማከል አልተቻለም። የድርጅቱን ዝርዝር ያረጋግጡ።'))
     try {
       save({...profile,id,source:direct?'direct':'application',decision:'pending'},direct?'approved':'pending')
       done()
-    } catch { setError('Local storage is unavailable. Your request was not saved.') }
+    } catch { setError(t('Local storage is unavailable. Your request was not saved.', 'አካባቢያዊ ማከማቻ አይገኝም። ጥያቄዎ አልተቀመጠም።')) }
   }}>
-    <h2>{direct?'Create organization':'Apply for a workspace'}</h2>
-    <p>Local preview · Use synthetic details only. Nothing is submitted or emailed.</p>
+    <h2>{direct ? t('Create organization', 'ድርጅት ፍጠር') : t('Apply for a workspace', 'ለሥራ ቦታ ያመልክቱ')}</h2>
+    <p>{t('Local preview · Use synthetic details only. Nothing is submitted or emailed.', 'አካባቢያዊ ቅድመ-እይታ · የሙከራ መረጃ ብቻ ይጠቀሙ። ምንም ነገር አይላክም።')}</p>
     <div className="org-grid">
-      <label>Organization name<input required name="name" maxLength={100}/></label>
-      <label>Organization type<select name="type" required defaultValue="">
-        <option value="" disabled>Select type</option>
+      <label>{t('Organization name', 'የድርጅት ስም')}<input required name="name" maxLength={100}/></label>
+      <label>{t('Organization type', 'የድርጅት ዓይነት')}<select name="type" required defaultValue="">
+        <option value="" disabled>{t('Select type', 'ዓይነት ይምረጡ')}</option>
         {['Academy','Gym','Multi-sport provider','Other'].map(type=><option key={type}>{type}</option>)}
       </select></label>
-      <label>Location<input required name="location" maxLength={120}/></label>
-      <label>Contact email<input required type="email" name="email"/></label>
-      <label>Primary administrator<input required name="administrator" maxLength={100}/></label>
-      <label>Administrator email<input required name="adminEmail" type="email"/></label>
+      <label>{t('Location', 'ቦታ')}<input required name="location" maxLength={120}/></label>
+      <label>{t('Contact email', 'የመገናኛ ኢሜይል')}<input required type="email" name="email"/></label>
+      <label>{t('Primary administrator', 'ዋና አስተዳዳሪ')}<input required name="administrator" maxLength={100}/></label>
+      <label>{t('Administrator email', 'የአስተዳዳሪ ኢሜይል')}<input required name="adminEmail" type="email"/></label>
     </div>
     {error && <p role="alert">{error}</p>}
-    <div className="actions"><button className="primary">{direct?'Create and prepare invitation':'Submit application'}</button>
-      <button type="button" onClick={cancel}>Cancel</button></div>
+    <div className="actions"><button className="primary">{direct ? t('Create and prepare invitation', 'ፍጠርና ግብዣ አዘጋጅ') : t('Submit application', 'ማመልከቻ ላክ')}</button>
+      <button type="button" onClick={cancel}>{t('Cancel', 'ሰርዝ')}</button></div>
   </form>
 }
 
@@ -86,7 +89,8 @@ export function Apply({close}:{close:()=>void}) {
   </main>
 }
 
-export default function Organizations() {
+export default function Organizations({ am = false }: { am?: boolean }) {
+  const t = tr(am)
   const [rows,setRows] = useState(records)
   const [adding,setAdding] = useState(false)
   const [tab,setTab] = useState<'approved'|'pending'|'declined'>('pending')
@@ -96,27 +100,35 @@ export default function Organizations() {
     try { setRows(save(row,next)); setTab(next); setError(false) }
     catch { setError(true) }
   }
-  if (adding) return <section className="panel"><ProfileForm direct cancel={()=>setAdding(false)}
+  if (adding) return <section className="panel"><ProfileForm direct am={am} cancel={()=>setAdding(false)}
     done={()=>{setAdding(false);setRows(records());setTab('approved')}}/></section>
+  const tabLabels = am
+    ? { pending: 'ማመልከቻዎች', approved: 'ድርጅቶች', declined: 'ውድቅ የተደረጉ' }
+    : { pending: 'Applications', approved: 'Organizations', declined: 'Declined' }
   return <>
-    <div className="org-toolbar"><p>Local preview · No access grants or outgoing mail.</p>
-      <button onClick={()=>setAdding(true)} className="primary"><Plus/>New organization</button></div>
+    <div className="org-toolbar"><p>{t('Local preview · No access grants or outgoing mail.', 'አካባቢያዊ ቅድመ-እይታ · የመዳረሻ ፈቃድ ወይም ኢሜይል አይላክም።')}</p>
+      <button onClick={()=>setAdding(true)} className="primary"><Plus/>{t('New organization', 'አዲስ ድርጅት')}</button></div>
     <section className="panel">
-      <div className="actions">{(['pending','approved','declined'] as const).map(state=>
+      <div className="segmented" role="group" aria-label={t('Organization status filter', 'የድርጅት ሁኔታ ማጣሪያ')}>{(['pending','approved','declined'] as const).map(state=>
         <button key={state} aria-pressed={tab===state} onClick={()=>setTab(state)}>
-          {{pending:'Applications',approved:'Organizations',declined:'Declined'}[state]} ({rows.filter(row=>row.decision===state).length})
+          {tab===state && <motion.span layoutId="org-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+          {tabLabels[state]} ({rows.filter(row=>row.decision===state).length})
         </button>)}</div>
-      {error && <p role="alert">Could not save this decision. Try again.</p>}
-      {!visible.length && <p>No {tab} records in this tab.</p>}
-      {visible.map(row=><article key={row.id}>
-        <div className="org-toolbar"><h2><Building2/> {row.name}</h2><small>{row.type} · {row.location}</small></div>
-        <p>Contact · {row.email}</p><p>Primary administrator · {row.administrator} ({row.adminEmail})</p>
-        {row.provision && <p>Main branch · Main site · Administrator invitation prepared</p>}
+      {error && <p role="alert">{t('Could not save this decision. Try again.', 'ይህን ውሳኔ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።')}</p>}
+      {!visible.length && <p>{am ? 'በዚህ ትር ውስጥ ምንም መዝገብ የለም።' : `No ${tab} records in this tab.`}</p>}
+      {visible.map(row=><div className="row-card" key={row.id}>
+        <div className="row-card-head">
+          <h2><Building2/> {row.name}</h2>
+          <span className="pill">{row.type} · {row.location}</span>
+        </div>
+        <p>{t('Contact', 'መገናኛ')} · {row.email}</p>
+        <p>{t('Primary administrator', 'ዋና አስተዳዳሪ')} · {row.administrator} ({row.adminEmail})</p>
+        {row.provision && <div className="callout">{t('Main branch · Main site · Administrator invitation prepared', 'ዋና ቅርንጫፍ · ዋና ጣቢያ · የአስተዳዳሪ ግብዣ ተዘጋጅቷል')}</div>}
         {row.decision==='pending' && <div className="actions">
-          <button className="primary" onClick={()=>decide(row,'approved')}>Approve application</button>
-          <button onClick={()=>decide(row,'declined')}>Decline</button>
+          <button className="primary" onClick={()=>decide(row,'approved')}>{t('Approve application', 'ማመልከቻውን አጽድቅ')}</button>
+          <button className="secondary" onClick={()=>decide(row,'declined')}>{t('Decline', 'ውድቅ አድርግ')}</button>
         </div>}
-      </article>)}
+      </div>)}
     </section>
   </>
 }
