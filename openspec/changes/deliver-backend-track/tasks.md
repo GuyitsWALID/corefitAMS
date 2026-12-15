@@ -14,7 +14,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../verify-02-access/tasks.md)
 
-- [ ] 2.1 Require platform second factor and revoke expired sessions across devices. (P52, P53, P54)
+- [x] 2.1 Require platform second factor and revoke expired sessions across devices. (P52, P53, P54)
 - [x] 2.2 Verify active scope and second factor before granting a workspace. (P55, P80)
 - [ ] 2.3 Connect trusted sending, day-three reminders and atomic acceptance. (P67)
 - [x] 2.4 Queue scoped notifications with retries, deduplication and cancellation. (P40, P41)
@@ -104,3 +104,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 2.3 and 2.8. Passed `python supabase/tests/run.py` and `python checks/workspace.py`. Local scheduler plus restricted example.invalid sink exercised queued initial mail, failure, delayed retry, successful delivery, early and duplicate reminder rejection, 72-hour eligibility, cancellation, expiry cleanup and acceptance races. Reviewed worker grants, locking and secret lifetime. 2.8 covers the test sender only. 2.3 remains open for an approved real sender and scheduled runtime.
 
 - 2.4. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `deno test --no-config --cached-only supabase/tests/endpoint_test.ts`. Reviewed BACKEND.md Notifications and P40–41. Tested internal organization queue deduplication by occurrence, recipient and channel, mandatory vs optional preferences, push opt-in, retry delay, cancellation, read state, isolation and revocation before delivery and history access. Opaque target links still require independent authorization by their destination. No public preference contract, digest renderer, browser push or mail provider was assumed.
+
+- 1.3, 2.1, 2.3 live verification (`dmqzffoqxztgvtjeaygl`). Deployed `staff-invitations` Edge Function (`supabase functions deploy staff-invitations --use-api`) and passed `python supabase/tests/live_access_check.py` (25/25 checks, all temporary synthetic rows/users cleaned up). Verified live Auth settings (`email=true`, `phone=false`, `anonymous_users=false`, `mailer_autoconfirm=false`), foreign API key rejection, anonymous RPC denial, forged JWT denial, and private schema isolation. Closed 2.1 with real multi-device Auth sessions, real TOTP enrollment/challenge/verify to AAL2 (`mfa_required` at AAL1, `system_administrator` at AAL2), and real global sign-out immediately revoking both devices (401/401). Verified deployed `staff-invitations` issue, list, resend, wrong-account and superseded-link rejection, atomic accept, duplicate-accept rejection, revoke, and live `invitation_jobs` (`initial` + `reminder`) queueing and cancellation. 1.3 stays open for post-build staging + cross-environment isolation; 2.3 stays open for an approved external email sender and live scheduler.
