@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
+import { GregorianDatePicker } from '@/components/ui/gregorian-date-picker'
 import 'ethiopian-date-picker-react/styles.css'
 
 export function usePreferences(account: string) {
@@ -36,6 +37,6 @@ export function Preferences({ prefs }: { prefs: ReturnType<typeof usePreferences
     </select></label>
     {ethiopic && fallback && <p role="status">{t('Ethiopian calendar unavailable for this browser or date (1900–2099). Showing Gregorian.','የኢትዮጵያ አቆጣጠር ለዚህ ቀን ወይም አሳሽ አይገኝም። ጎርጎርዮሳዊ ቀን ይታያል።')}</p>}
     {ethiopic && !fallback ? <Picker label={t('Preview date · Ethiopian','የቀን ምሳሌ · ኢትዮጵያዊ')} value={day} onChange={setDay}/>
-      : <label>{t('Preview date · Gregorian','የቀን ምሳሌ · ጎርጎርዮሳዊ')}<input type="date" value={day} onChange={e=>setDay(e.target.value)}/></label>}
+      : <GregorianDatePicker label={t('Preview date · Gregorian','የቀን ምሳሌ · ጎርጎርዮሳዊ')} value={day} onChange={setDay} am={am}/>}
   </section>
 }

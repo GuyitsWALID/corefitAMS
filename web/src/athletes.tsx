@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { motion } from 'motion/react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
+import { GregorianDatePicker } from '@/components/ui/gregorian-date-picker'
 import { Camera, CheckCircle2, GitMerge, Search, ShieldAlert, UserCheck, UserRound, UserRoundPlus } from 'lucide-react'
 import { tr } from './i18n'
 import { loadCases, saveCases, type IdentityState, type ProvisionalAttempt } from './identity-cases'
@@ -314,7 +315,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
 
         {useEthiopian
           ? <Picker label={t('Date of birth · Ethiopian', 'የትውልድ ቀን · ኢትዮጵያዊ')} value={dob} onChange={setDob}/>
-          : <label>{t('Date of birth · Gregorian', 'የትውልድ ቀን · ጎርጎርዮሳዊ')}<input required type="date" value={dob} onChange={e => setDob(e.target.value)}/></label>}
+          : <GregorianDatePicker label={t('Date of birth · Gregorian', 'የትውልድ ቀን · ጎርጎርዮሳዊ')} value={dob} onChange={setDob} am={am} required/>}
 
         <div className="setup-step">
           <h3><Camera aria-hidden="true"/> {t('Profile photo and identity check', 'የመገለጫ ፎቶ እና የማንነት ማረጋገጫ')}</h3>
