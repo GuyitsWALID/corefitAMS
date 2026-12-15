@@ -432,7 +432,18 @@ try {
   await click('Start transfer request')
   await click('Escalate 72h')
   await page.getByText(/Escalated · Awaiting System Administrator review/).waitFor()
-  console.log('Stage 4.1-4.4 registration, review, consent, photo replacement, transfers and P83 history passed')
+  await click('Import roster')
+  await click('Import 1 ready row(s)')
+  await page.getByText(/Imported 1 ready row/).waitFor()
+  await page.getByLabel("Fix Row 4 grandfather's name").fill('Tesfaye')
+  await page.getByLabel('Fix Row 5 birth date').fill('2012-08-19')
+  await click('Import 2 ready row(s)')
+  await page.getByText(/Imported 2 ready row/).waitFor()
+  await click('Registration & Roster')
+  await see('Samuel Tadesse Girma')
+  await see('Meron Kebede Tesfaye')
+  await see('Yonas Alemu Desta')
+  console.log('Stage 4.1-4.5 registration, review, consent, transfers, P83 history and guided roster import passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

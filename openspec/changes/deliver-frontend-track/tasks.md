@@ -40,7 +40,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 4.2 Display provisional status, local review and disputed identity escalation. (P12, P16, P18, P19)
 - [x] 4.3 Record in-person or adult authorization by purpose and manage photo replacement. (P42, P43, P71)
 - [x] 4.4 Show approval, reminders, disputed transfer and source-labelled history. (P13, P44, P46, P47, P69, P83)
-- [ ] 4.5 Map Excel and CSV columns, preview duplicates and retry corrected roster rows. (P60, P61, P62)
+- [x] 4.5 Map Excel and CSV columns, preview duplicates and retry corrected roster rows. (P60, P61, P62)
 - [ ] 4.6 Build historical result mapping, exception queues and full or partial reversal preview. (P63, P64, P65, P66)
 
 ## 5. Assessment library and scoring
@@ -120,3 +120,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 4.3 npm run build and npm test passed (all 11 Playwright suites). Chrome verified under-18 restriction hiding adult self-consent, in-person confirmation by purpose with wording version and timestamp, independent withdrawal of Optional media use while remaining purposes stay active, photo replacement request keeping current photo active until reviewer confirmation, and withdrawing Identification photo hiding upload controls with neutral avatar. Reviewed DESIGN.md Consent and assent and Photo updates against P42, P43 and P71. Local tab-scoped preview; server consent ledger, evidence cleanup and photo storage remain integration work.
 
 - 4.4 npm run build and npm test passed (all 11 Playwright suites). Chrome verified Transfer vs Add enrolment workflows, pending transfer hiding private results, supplementary sharing checkboxes defaulting unchecked, 24h and 48h reminders, 72h escalation to System Administrator review, Approved transfer showing January assessment verified in April under January with source label while excluding post-transfer April tests (P83) and separating incompatible methods, and Archived athletes listing. Reviewed DESIGN.md Guided setup and enrolment and History after transfer against P13, P44, P46, P47, P69 and P83. Local tab-scoped preview; server transfer state machine and history grant APIs remain integration work.
+
+- 4.5 npm run build and npm test passed (all 11 Playwright suites). Chrome verified CSV/Excel column mapping, bulk branch/team defaults, mutually exclusive Ready / Possible match / Incomplete / Invalid grouping, importing ready rows without duplicating on retry, inline fixing of Incomplete and Invalid rows followed by re-import into the roster, and hiding unassigned duplicate candidates. Reviewed DESIGN.md Guided athlete import against P60, P61 and P62. Local tab-scoped preview; server file parsing, idempotent batch import and activation queue APIs remain integration work.

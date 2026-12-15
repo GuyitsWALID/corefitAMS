@@ -9,6 +9,7 @@ import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const ConsentPanel = lazy(() => import('./consent'))
 const TransfersPanel = lazy(() => import('./transfers'))
+const RosterImport = lazy(() => import('./roster-import'))
 
 export interface AthleteRecord {
   id: string
@@ -70,7 +71,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
   const [status, setStatus] = useState('')
   const [escalatingId, setEscalatingId] = useState<string | null>(null)
   const [escalationReason, setEscalationReason] = useState('')
-  const [section, setSection] = useState<'roster' | 'consent' | 'transfers'>('roster')
+  const [section, setSection] = useState<'roster' | 'consent' | 'transfers' | 'import_roster'>('roster')
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -231,10 +232,11 @@ export default function Athletes({ account, target, am, ethiopic }: {
     persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
   }
 
-  const tabs: Array<['roster' | 'consent' | 'transfers', string]> = [
+  const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster', string]> = [
     ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
     ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
     ['transfers', t('Transfers', 'ዝውውሮች')],
+    ['import_roster', t('Import roster', 'ዝርዝር አስገባ')],
   ]
 
   return <>
@@ -253,6 +255,15 @@ export default function Athletes({ account, target, am, ethiopic }: {
   ) : section === 'transfers' ? (
     <Suspense fallback={<p>{t('Loading transfers…', 'ዝውውሮች በመጫን ላይ…')}</p>}>
       <TransfersPanel account={account} orgId={target.organization_id} orgName={target.organization_name} roster={roster} am={am} />
+    </Suspense>
+  ) : section === 'import_roster' ? (
+    <Suspense fallback={<p>{t('Loading roster import…', 'የዝርዝር ማስገቢያ በመጫን ላይ…')}</p>}>
+      <RosterImport
+        roster={roster}
+        defaultBranch={scopeLabel(target)}
+        am={am}
+        onCommit={added => persist([...added, ...roster], t('Roster rows imported.', 'የዝርዝር ረድፎች ገብተዋል።'))}
+      />
     </Suspense>
   ) : <div className="split-layout">
     <section className="panel">
@@ -310,9 +321,18 @@ export default function Athletes({ account, target, am, ethiopic }: {
             </button>
           </div>
           {photoMode === 'granted' ? (
-            <label>{t('Profile photo filename', 'የመገለጫ ፎቶ ፋይል ስም')}
-              <input placeholder="athlete-photo.jpg" value={photoFile} onChange={e => setPhotoFile(e.target.value)}/>
-            </label>
+            <div className="photo-dropzone">
+              <div className="photo-dropzone-head">
+                <span className="icon-tile"><Camera aria-hidden="true"/></span>
+                <div>
+                  <strong>{t('Athlete identification photo', 'የአትሌት መታወቂያ ፎቶ')}</strong>
+                  <p>{t('Collected only with explicit permission. JPG or PNG.', 'በግልጽ ፈቃድ ብቻ ይሰበሰባል። JPG ወይም PNG።')}</p>
+                </div>
+              </div>
+              <label>{t('Profile photo filename', 'የመገለጫ ፎቶ ፋይል ስም')}
+                <input placeholder="athlete-photo.jpg" value={photoFile} onChange={e => setPhotoFile(e.target.value)}/>
+              </label>
+            </div>
           ) : (
             <div style={{ marginTop: '0.75rem' }}>
               <div className="row-card-head">
