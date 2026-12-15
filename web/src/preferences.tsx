@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
 import 'ethiopian-date-picker-react/styles.css'
-import '@fontsource/noto-sans-ethiopic/ethiopic-400.css'
 
 export function usePreferences(account: string) {
   const prefix = 'ams:' + location.origin + ':' + account + ':'

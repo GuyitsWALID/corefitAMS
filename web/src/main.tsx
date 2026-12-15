@@ -14,6 +14,7 @@ import {
   LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
+import { LanguageSwitcher } from '@/components/ui/language-switcher'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import './style.css'
 import { available, scopeLabel } from './workspace'
@@ -153,6 +154,7 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         </div>
         <div className="header-right">
           <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? 'Select workspace' : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+          <LanguageSwitcher am={prefs.am} onChange={prefs.language} />
           <ThemeSwitcher />
         </div>
       </header>

@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: 'Amhara';
+  src: url('./assets/fonts/Amhara.otf') format('opentype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --frame-bg: #f2f2f5;
   --bg: #ffffff;
@@ -585,15 +593,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   .workspace-frame { margin: 0; border-radius: 0; border: 0; min-height: 100dvh; }
   header { height: 3.5rem; padding: 0 0.75rem; gap: 0.375rem; }
   .breadcrumbs { display: none; }
-  .header-right { gap: 0.5rem; }
+  .header-right { gap: 0.375rem; }
   .status {
-    font-size: 0.72rem;
-    padding: 0.25rem 0.5rem;
-    max-width: 112px;
-    display: block;
-    max-height: 44px;
-    overflow: hidden;
-    border-radius: 10px;
+    display: none;
   }
   .status svg { display: none; }
   .status small { display: block; max-width: 100%; }
@@ -627,7 +629,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
 [role="alert"] { color: var(--danger); font-weight: 500; font-size: 0.85rem; }
 
 .compact aside .nav-signout { justify-content: center; padding: 0.5625rem; }
-:lang(am) { font-family: 'Noto Sans Ethiopic', var(--font-sans); }
+:lang(am) {
+  --font-sans: 'Amhara', 'Geist Variable', -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
 
 .preferences { padding: 1.5rem; }
 .preferences h2 { margin: 0 0 0.25rem; }
