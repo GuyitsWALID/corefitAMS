@@ -85,6 +85,23 @@ insert into auth.sessions(id,user_id) select id,id from auth.users;
 \ir delivery.sql
 \ir ../migrations/20261213000800_staff_notices.sql
 \ir notices.sql
+\ir ../migrations/20261213000900_delivery_worker_rpc.sql
+savepoint worker_rpc;
+select pg_temp.check_access(not has_function_privilege('anon','public.worker_claim_invitation_notice(integer)','execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated','public.worker_claim_invitation_notice(integer)','execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated','public.worker_finish_invitation_notice(uuid,text,boolean)','execute'));
+select pg_temp.check_access(has_function_privilege('service_role','public.worker_claim_invitation_notice(integer)','execute'));
+select pg_temp.check_access(has_function_privilege('service_role','public.worker_finish_invitation_notice(uuid,text,boolean)','execute'));
+select set_config('request.jwt.claim.sub',:'other',true);
+select public.staff_invitation_command(:'issue'::jsonb||jsonb_build_object('request_id',gen_random_uuid()))->>'invitation_id' as wjob \gset
+set local role service_role;
+select pg_temp.check_access((select count(*) from public.worker_claim_invitation_notice(60) where invitation_id=:'wjob' and kind='initial')=1);
+select pg_temp.check_access((select count(*) from public.worker_claim_invitation_notice(60))=0);
+select public.worker_finish_invitation_notice(:'wjob','initial',true);
+reset role;
+select pg_temp.check_access((select count(*) from ams_private.invitation_jobs where invitation_id=:'wjob' and kind='initial')=0);
+select pg_temp.check_access((select count(*) from ams_private.invitation_jobs where invitation_id=:'wjob' and kind='reminder')=1);
+rollback to worker_rpc;
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;

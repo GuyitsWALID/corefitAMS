@@ -87,6 +87,9 @@ deno_version = 2
 [functions.staff-invitations]
 verify_jwt = true
 
+[functions.invitation-delivery]
+verify_jwt = false
+
 [analytics]
 enabled = false
 
