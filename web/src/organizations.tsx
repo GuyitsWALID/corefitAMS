@@ -116,7 +116,7 @@ export default function Organizations({ am = false }: { am?: boolean }) {
         </button>)}</div>
       {error && <p role="alert">{t('Could not save this decision. Try again.', 'ይህን ውሳኔ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።')}</p>}
       {!visible.length && <p>{am ? 'በዚህ ትር ውስጥ ምንም መዝገብ የለም።' : `No ${tab} records in this tab.`}</p>}
-      {visible.map(row=><div className="row-card" key={row.id}>
+      {visible.map(row=><article className="row-card" key={row.id}>
         <div className="row-card-head">
           <h2><Building2/> {row.name}</h2>
           <span className="pill">{row.type} · {row.location}</span>
@@ -128,7 +128,7 @@ export default function Organizations({ am = false }: { am?: boolean }) {
           <button className="primary" onClick={()=>decide(row,'approved')}>{t('Approve application', 'ማመልከቻውን አጽድቅ')}</button>
           <button className="secondary" onClick={()=>decide(row,'declined')}>{t('Decline', 'ውድቅ አድርግ')}</button>
         </div>}
-      </div>)}
+      </article>)}
     </section>
   </>
 }

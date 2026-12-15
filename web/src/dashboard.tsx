@@ -75,7 +75,7 @@ export default function Dashboard({storageKey,scopes,target,open,am=false}:{
       </div>
       <button className="primary" aria-expanded={editing} onClick={()=>edit(!editing)}>
         <SlidersHorizontal aria-hidden="true" />
-        {editing ? t('Done', 'ተጠናቋል') : t('Customize dashboard', 'ዳሽቦርድ አስተካክል')}
+        {t('Customize dashboard', 'ዳሽቦርድ አስተካክል')}
       </button>
     </div>
 

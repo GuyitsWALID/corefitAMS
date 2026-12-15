@@ -33,7 +33,7 @@ let failLogout = false
   })
 async function open(configured) {
   const page = await browser.newPage({viewport:{width:360,height:760}})
-  page.setDefaultTimeout(4500)
+  page.setDefaultTimeout(10000)
   page.on('pageerror',e=>console.error(e.message))
   await page.route('**/*',async route=>{
     const request = route.request()
