@@ -11,7 +11,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -22,6 +22,7 @@ import { available, scopeLabel } from './workspace'
 
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
+  athletes: UserRoundPlus,
   entry: Timer,
   finalize: ClipboardCheck,
   organizations: Building2,
@@ -33,6 +34,7 @@ const actionIcons: Record<string, ComponentType> = {
 }
 const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   dashboard: 'ዊጀቶችን፣ መለኪያዎችን ይመልከቱ እና የሥራ ቦታዎን ያስተካክሉ።',
+  athletes: 'በግል ማንነት ፍለጋ፣ በሦስት ክፍል ስም እና በፎቶ ልዩ ፈቃድ አትሌቶችን ይመዝግቡ።',
   entry: 'የተመደቡ ጣቢያዎችን ይክፈቱ እና የአትሌቶችን ሙከራ ይመዝግቡ።',
   finalize: 'የተጠናቀቁ ጣቢያዎችን ይገምግሙ እና ውጤቶችን ያጠናቅቁ።',
   setup: 'ዋና ቦታዎችን፣ ስፖርቶችን እና የድርጅት ዝግጁነትን ያዘጋጁ።',
@@ -41,6 +43,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   notifications: 'ያልተነበቡ ማሳወቂያዎችን ይመልከቱ እና ምርጫዎችን ያስተካክሉ።',
 } : {
   dashboard: 'View widgets, metrics, and customize your workspace layout.',
+  athletes: 'Run private AMS lookup, register three-part names, and manage photo exceptions.',
   entry: 'Open assigned stations and record athlete attempts.',
   finalize: 'Review completed stations and finalize event results.',
   setup: 'Configure default locations, sports, and organization readiness.',
@@ -50,6 +53,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
 }
 
 const Dashboard = lazy(() => import('./dashboard'))
+const Athletes = lazy(() => import('./athletes'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
@@ -89,6 +93,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     ['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')],
     ['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')]
   ].filter(([action]) => can(action)) as Array<[string, string]>
+  if (can('register_athletes')) actions.unshift(['athletes', t('Athletes', 'አትሌቶች')])
   if (scopes.length) actions.unshift(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
   if (systemAdmin) actions.push(['organizations', t('Organizations', 'ድርጅቶች')])
   actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
@@ -111,7 +116,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const navGroups = [
     {
       label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'entry', 'finalize', 'organizations'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'athletes', 'entry', 'finalize', 'organizations'].includes(id))
     },
     {
       label: t('Management', 'አስተዳደር'),
@@ -201,6 +206,9 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         <motion.div key={String(help) + ':' + view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
         {!help && view==='dashboard' && scopes.length>0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <Dashboard storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
+        </Suspense> :
+          !help && view==='athletes' && can('register_athletes') && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
+          <Athletes account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
           !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
           <StaffEditor account={account} target={target} am={am}/>
