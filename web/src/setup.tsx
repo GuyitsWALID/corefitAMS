@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { CheckCircle2, Circle, MapPin } from 'lucide-react'
+import { tr } from './i18n'
 import './organizations.css'
 
 const sports = ['Basketball','Athletics','Volleyball','Swimming','General fitness','Other sports']
@@ -24,6 +25,7 @@ export function loadSetup(key:string):Setup {
 export default function SetupPanel({ storageKey, name, am, exit }: {
   storageKey:string, name:string, am:boolean, exit:()=>void
 }) {
+  const t = tr(am)
   const [info, setInfo] = useState(()=>loadSetup(storageKey))
   const [status, setStatus] = useState('')
   const steps = [info.confirmed,info.football]
@@ -33,17 +35,17 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
     setInfo(next)
     try {
       sessionStorage.setItem(storageKey,JSON.stringify(next))
-      setStatus('Progress saved in this tab.')
-    } catch { setStatus('Could not save your progress.') }
+      setStatus(t('Progress saved in this tab.', 'ሂደቱ በዚህ ትር ውስጥ ተቀምጧል።'))
+    } catch { setStatus(t('Could not save your progress.', 'ሂደትዎን ማስቀመጥ አልተቻለም።')) }
   }
   return <section className="panel setup">
     <div className="setup-head">
       <div>
-        <small>{name} · Local preview</small>
-        <h2>Finish setting up your workspace</h2>
-        <p>Continue where you left off. You can add staff and teams later.</p>
+        <small>{name} · {t('Local preview', 'አካባቢያዊ ቅድመ-እይታ')}</small>
+        <h2>{t('Finish setting up your workspace', 'የሥራ ቦታዎን ማዋቀር ያጠናቅቁ')}</h2>
+        <p>{t('Continue where you left off. You can add staff and teams later.', 'ካቆሙበት ይቀጥሉ። ሠራተኞችን እና ቡድኖችን በኋላ ማከል ይችላሉ።')}</p>
       </div>
-      <span className="pill pill-accent">{count} of 2 complete</span>
+      <span className="pill pill-accent">{am ? `${count} ከ 2 ተጠናቋል` : `${count} of 2 complete`}</span>
     </div>
     <div className="progress-track" aria-hidden="true">
       <motion.div
@@ -53,21 +55,21 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
         transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
       />
     </div>
-    <progress className="sr-only" aria-label="Setup progress" max={2} value={count}/>
+    <progress className="sr-only" aria-label={t('Setup progress', 'የማዋቀር ሂደት')} max={2} value={count}/>
     <div className="setup-step">
-      <h3>{info.confirmed ? <CheckCircle2/> : <MapPin/>} Your first location</h3>
+      <h3>{info.confirmed ? <CheckCircle2/> : <MapPin/>} {t('Your first location', 'የመጀመሪያ ቦታዎ')}</h3>
       <form className="org-form" onSubmit={e=>{
         e.preventDefault()
-        if (!info.branch.trim() || !info.site.trim()) return setStatus('Name both locations before confirming.')
+        if (!info.branch.trim() || !info.site.trim()) return setStatus(t('Name both locations before confirming.', 'ከማረጋገጥዎ በፊት ሁለቱንም ቦታዎች ይሰይሙ።'))
         update({confirmed:true,branch:info.branch.trim(),site:info.site.trim()})
       }}>
         <div className="org-grid">
-          <label>Default branch<input required maxLength={80} value={info.branch}
+          <label>{t('Default branch', 'ዋና ቅርንጫፍ')}<input required maxLength={80} value={info.branch}
             onChange={e=>update({branch:e.target.value,confirmed:false})}/></label>
-          <label>Default site<input required maxLength={80} value={info.site}
+          <label>{t('Default site', 'ዋና ጣቢያ')}<input required maxLength={80} value={info.site}
             onChange={e=>update({site:e.target.value,confirmed:false})}/></label>
         </div>
-        <button className="primary">Confirm location</button>
+        <button className="primary">{t('Confirm location', 'ቦታውን አረጋግጥ')}</button>
       </form>
     </div>
     <div className="setup-step">
@@ -79,12 +81,12 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
       </label>)}</div>
     </div>
     <div className="setup-step">
-      <h3>Optional setup</h3>
+      <h3>{t('Optional setup', 'አማራጭ ማዋቀር')}</h3>
       <label className="check"><input type="checkbox" checked={info.individual}
-        onChange={e=>update({individual:e.target.checked})}/>Work with individual athletes</label>
-      <p>{info.individual?'Teams are optional for individual athletes.':'You can set up teams and staff assignments later.'}</p>
+        onChange={e=>update({individual:e.target.checked})}/>{t('Work with individual athletes', 'ከግለሰብ አትሌቶች ጋር ሥራ')}</label>
+      <p>{info.individual ? t('Teams are optional for individual athletes.', 'ለግለሰብ አትሌቶች ቡድኖች አማራጭ ናቸው።') : t('You can set up teams and staff assignments later.', 'ቡድኖችን እና የሠራተኞች ምደባን በኋላ ማዋቀር ይችላሉ።')}</p>
     </div>
     <p role="status">{status}</p>
-    <button className="primary" onClick={exit}>{count===2?'Return to workspace':'Finish later'}</button>
+    <button className="primary" onClick={exit}>{count===2 ? t('Return to workspace', 'ወደ ሥራ ቦታ ተመለስ') : t('Finish later', 'በኋላ አጠናቅቅ')}</button>
   </section>
 }

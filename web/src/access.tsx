@@ -63,6 +63,8 @@ export interface Staff {
   context: WorkspaceContext
   roles: PlatformRole[]
   controls: ReactNode
+  signOut: () => void
+  leaving: boolean
   api: SupabaseClient
   notice?: string
   finish: (message:string) => void
@@ -145,7 +147,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   }
   const controls = <button className="nav-signout" title="Sign out everywhere" aria-label="Sign out everywhere" disabled={screen === 'leaving'} onClick={signOut}><LogOut aria-hidden="true"/><span>Sign out everywhere</span></button>
   if (typeof screen === 'object' && 'context' in screen) return children({
-    account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh, destination,
+    account: session.user.id, context: screen.context, roles: screen.roles, controls, signOut, leaving, api, selected, refresh, destination,
     read, mark: id => setRead(current => new Set(current).add(id)),
     notice, finish: message => { refresh(); notify(message) },
     enroll: screen.verified ? undefined : () => setScreen({ optional: true })

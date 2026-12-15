@@ -2,11 +2,20 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp, ArrowDown, CalendarDays, ClipboardCheck, ChartColumn, Users, History, Zap, SlidersHorizontal, X } from 'lucide-react'
 import { defaults, library, loadLayout, scopeKey, widgets, type Layout, type Widget } from './layout'
+import { roleLabel, tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 import './dashboard.css'
 
 const icons = {calendar:CalendarDays,pending:ClipboardCheck,coverage:ChartColumn,overview:Users,activity:History,shortcuts:Zap}
-const empty = {
+const widgetTitlesAm: Record<Widget, string> = {
+  calendar: 'የምዘና ቀን መቁጠሪያ',
+  pending: 'በመጠባበቅ ላይ ያሉ ተግባራት',
+  coverage: 'የምዘና ሽፋን',
+  overview: 'የአትሌቶች አጠቃላይ እይታ',
+  activity: 'የቅርብ ጊዜ እንቅስቃሴ',
+  shortcuts: 'ፈጣን ተግባራት'
+}
+const emptyEn: Record<Widget, string> = {
   calendar:'No upcoming events scheduled in this reporting window.',
   pending:'All pending tasks and approvals are up to date.',
   coverage:'No completed assessments recorded for this period yet.',
@@ -14,11 +23,21 @@ const empty = {
   activity:'No recent activity in this assignment scope.',
   shortcuts:'Choose an available task to get started.'
 }
+const emptyAm: Record<Widget, string> = {
+  calendar:'በዚህ የሪፖርት ጊዜ ውስጥ የታቀዱ ክስተቶች የሉም።',
+  pending:'ሁሉም በመጠባበቅ ላይ ያሉ ተግባራት እና ፈቃዶች ተጠናቀዋል።',
+  coverage:'ለዚህ ጊዜ የተጠናቀቁ ምዘናዎች ገና አልተመዘገቡም።',
+  overview:'ለተመረጠው ወሰን የአትሌቶች መረጃ አልተጫነም።',
+  activity:'በዚህ የምደባ ወሰን ውስጥ የቅርብ ጊዜ እንቅስቃሴ የለም።',
+  shortcuts:'ለመጀመር የሚገኝ ተግባር ይምረጡ።'
+}
+const periodLabel = (p: string, am: boolean) => !am ? p : p === '7 days' ? '7 ቀናት' : p === '30 days' ? '30 ቀናት' : '90 ቀናት'
 const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
 
-export default function Dashboard({storageKey,scopes,target,open}:{
-  storageKey:string, scopes:WorkspaceAssignment[], target?:WorkspaceAssignment, open:(id:string)=>void
+export default function Dashboard({storageKey,scopes,target,open,am=false}:{
+  storageKey:string, scopes:WorkspaceAssignment[], target?:WorkspaceAssignment, open:(id:string)=>void, am?:boolean
 }) {
+  const t = tr(am)
   const [layout,setLayout] = useState(()=>loadLayout(storageKey))
   const [editing,edit] = useState(false)
   const [feedback,report] = useState('')
@@ -26,14 +45,18 @@ export default function Dashboard({storageKey,scopes,target,open}:{
   const permitted = library(row)
   const order = [...new Set([...layout.order,...permitted])].filter(id=>permitted.includes(id))
   const shown = order.filter(id=>!layout.hidden.includes(id))
-  const links = [['entry','Record attempts'],['finalize','Finalize results']].filter(([id])=>row?.actions.includes(id))
-  if (row?.role==='organization_administrator' && row.actions.includes('manage_invitations')) links.push(['manage','Invitations'])
+  const links = [
+    ['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')],
+    ['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')]
+  ].filter(([id])=>row?.actions.includes(id))
+  if (row?.role==='organization_administrator' && row.actions.includes('manage_invitations')) links.push(['manage', t('Invitations', 'ግብዣዎች')])
+  const wTitle = (id: Widget) => am ? widgetTitlesAm[id] : widgets[id]
   function save(next:Layout) {
     setLayout(next)
     try {
       localStorage.setItem(storageKey,JSON.stringify(next))
-      report('Saved on this device.')
-    } catch { report('Changes apply until you leave this page.') }
+      report(t('Saved on this device.', 'በዚህ መሣሪያ ላይ ተቀምጧል።'))
+    } catch { report(t('Changes apply until you leave this page.', 'ለውጦች ከዚህ ገጽ እስኪወጡ ድረስ ይሠራሉ።')) }
   }
   function move(index:number,offset:number) {
     const next = [...order]
@@ -48,34 +71,34 @@ export default function Dashboard({storageKey,scopes,target,open}:{
     <div className="dash-head">
       <div>
         <h2>{scopes[0].organization_name}</h2>
-        <p>{row ? scopeLabel(row) : 'Choose an available scope'} · {layout.period}</p>
+        <p>{row ? scopeLabel(row) : t('Choose an available scope', 'የሚገኝ ወሰን ይምረጡ')} · {periodLabel(layout.period, am)}</p>
       </div>
       <button className="primary" aria-expanded={editing} onClick={()=>edit(!editing)}>
         <SlidersHorizontal aria-hidden="true" />
-        {editing ? 'Done' : 'Customize dashboard'}
+        {editing ? t('Done', 'ተጠናቋል') : t('Customize dashboard', 'ዳሽቦርድ አስተካክል')}
       </button>
     </div>
 
     <div className="kpi-strip">
       <div className="kpi-tile">
-        <span>Active scope</span>
-        <strong>{row ? scopeLabel(row) : 'Unavailable'}</strong>
+        <span>{t('Active scope', 'ንቁ ወሰን')}</span>
+        <strong>{row ? scopeLabel(row) : t('Unavailable', 'አይገኝም')}</strong>
       </div>
       <div className="kpi-tile">
-        <span>Reporting period</span>
-        <strong>{layout.period}</strong>
+        <span>{t('Reporting period', 'የሪፖርት ጊዜ')}</span>
+        <strong>{periodLabel(layout.period, am)}</strong>
       </div>
       <div className="kpi-tile">
-        <span>Visible widgets</span>
+        <span>{t('Visible widgets', 'የሚታዩ ዊጀቶች')}</span>
         <strong>{shown.length} / {order.length}</strong>
       </div>
       <div className="kpi-tile">
-        <span>Role</span>
-        <strong>{row ? row.role.replaceAll('_', ' ') : '—'}</strong>
+        <span>{t('Role', 'ሚና')}</span>
+        <strong>{row ? roleLabel(row.role, am) : '—'}</strong>
       </div>
     </div>
 
-    {layout.scope && !row && <div className="callout" role="alert">Your saved scope is unavailable. Choose another scope to show widgets.</div>}
+    {layout.scope && !row && <div className="callout" role="alert">{t('Your saved scope is unavailable. Choose another scope to show widgets.', 'የተቀመጠው ወሰን አይገኝም። ዊጀቶችን ለማየት ሌላ ወሰን ይምረጡ።')}</div>}
 
     <AnimatePresence>
       {editing && <>
@@ -89,7 +112,7 @@ export default function Dashboard({storageKey,scopes,target,open}:{
         />
         <motion.section
           className="sheet-panel"
-          aria-label="Dashboard preferences"
+          aria-label={t('Dashboard preferences', 'የዳሽቦርድ ምርጫዎች')}
           initial={{ x: '100%' }}
           animate={{ x: 0 }}
           exit={{ x: '100%' }}
@@ -97,38 +120,40 @@ export default function Dashboard({storageKey,scopes,target,open}:{
         >
           <div className="sheet-header">
             <div>
-              <h2>Dashboard preferences</h2>
-              <p>Reorder, resize, or hide widgets for this workspace.</p>
+              <h2>{t('Dashboard preferences', 'የዳሽቦርድ ምርጫዎች')}</h2>
+              <p>{t('Reorder, resize, or hide widgets for this workspace.', 'ለዚህ የሥራ ቦታ ዊጀቶችን ይደርድሩ፣ መጠን ይቀይሩ ወይም ይደብቁ።')}</p>
             </div>
-            <button className="secondary" onClick={() => edit(false)} aria-label="Done"><X aria-hidden="true"/>Done</button>
+            <button className="secondary" onClick={() => edit(false)} aria-label={t('Done', 'ተጠናቋል')}><X aria-hidden="true"/>{t('Done', 'ተጠናቋል')}</button>
           </div>
           <div className="sheet-controls">
-            <label>Preferred scope<select aria-label="Preferred scope" value={layout.scope}
+            <label>{t('Preferred scope', 'ተመራጭ ወሰን')}<select aria-label={t('Preferred scope', 'ተመራጭ ወሰን')} value={layout.scope}
               onChange={e=>save({...layout,scope:e.target.value})}>
-              <option value="">Use active assignment</option>
-              {layout.scope && !row && <option disabled value={layout.scope}>Unavailable</option>}
-              {scopes.map(item=><option key={item.assignment_id} value={scopeKey(item)}>{scopeLabel(item)} · {item.role.replaceAll('_',' ')}</option>)}
+              <option value="">{t('Use active assignment', 'ንቁ ምደባን ተጠቀም')}</option>
+              {layout.scope && !row && <option disabled value={layout.scope}>{t('Unavailable', 'አይገኝም')}</option>}
+              {scopes.map(item=><option key={item.assignment_id} value={scopeKey(item)}>{scopeLabel(item)} · {roleLabel(item.role, am)}</option>)}
             </select></label>
-            <label>Reporting period<select aria-label="Reporting period" value={layout.period} onChange={e=>save({...layout,period:e.target.value})}>
-              {['7 days','30 days','90 days'].map(p=><option key={p}>{p}</option>)}
+            <label>{t('Reporting period', 'የሪፖርት ጊዜ')}<select aria-label={t('Reporting period', 'የሪፖርት ጊዜ')} value={layout.period} onChange={e=>save({...layout,period:e.target.value})}>
+              {['7 days','30 days','90 days'].map(p=><option key={p} value={p}>{periodLabel(p, am)}</option>)}
             </select></label>
-            <label>Landing page<select aria-label="Landing page" value={layout.landing} onChange={e=>save({...layout,landing:e.target.value})}>
-              <option value="">Assessments</option><option value="dashboard">Dashboard</option><option value="notifications">Notifications</option>
+            <label>{t('Landing page', 'መነሻ ገጽ')}<select aria-label={t('Landing page', 'መነሻ ገጽ')} value={layout.landing} onChange={e=>save({...layout,landing:e.target.value})}>
+              <option value="">{t('Assessments', 'ምዘናዎች')}</option>
+              <option value="dashboard">{t('Dashboard', 'ዳሽቦርድ')}</option>
+              <option value="notifications">{t('Notifications', 'ማሳወቂያዎች')}</option>
             </select></label>
           </div>
-          <h3 className="sheet-section-title">Widget library</h3>
+          <h3 className="sheet-section-title">{t('Widget library', 'የዊጀት ቤተ-መጻሕፍት')}</h3>
           <div className="widget-list">
             {order.map((id,index)=><div className="widget-row" key={id}>
-              <label className="check"><input type="checkbox" checked={!layout.hidden.includes(id)} onChange={()=>toggle('hidden',id)}/>{widgets[id]}</label>
+              <label className="check"><input type="checkbox" checked={!layout.hidden.includes(id)} onChange={()=>toggle('hidden',id)}/>{wTitle(id)}</label>
               <div className="actions">
-                <button className="secondary" aria-pressed={layout.wide.includes(id)} aria-label={'Full width '+widgets[id]} onClick={()=>toggle('wide',id)}>Full width</button>
+                <button className="secondary" aria-pressed={layout.wide.includes(id)} aria-label={'Full width '+widgets[id]} onClick={()=>toggle('wide',id)}>{t('Full width', 'ሙሉ ስፋት')}</button>
                 <button className="secondary" aria-label={'Move up '+widgets[id]} disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp/></button>
                 <button className="secondary" aria-label={'Move down '+widgets[id]} disabled={index===order.length-1} onClick={()=>move(index,1)}><ArrowDown/></button>
               </div>
             </div>)}
           </div>
           <div className="sheet-footer">
-            <button className="secondary" onClick={()=>save(defaults())}>Reset to role defaults</button>
+            <button className="secondary" onClick={()=>save(defaults())}>{t('Reset to role defaults', 'ወደ ነባሪ ሚና መልስ')}</button>
             <p role="status">{feedback}</p>
           </div>
         </motion.section>
@@ -142,8 +167,8 @@ export default function Dashboard({storageKey,scopes,target,open}:{
           <div className="widget-card-head">
             <span className="icon-tile"><Icon/></span>
             <div>
-              <h3>{widgets[id]}</h3>
-              <small>{row ? scopeLabel(row) : 'Scope'} · {layout.period}</small>
+              <h3>{wTitle(id)}</h3>
+              <small>{row ? scopeLabel(row) : t('Scope', 'ወሰን')} · {periodLabel(layout.period, am)}</small>
             </div>
           </div>
           <div className="widget-body">
@@ -151,11 +176,11 @@ export default function Dashboard({storageKey,scopes,target,open}:{
               {links.map(([action,label])=>
                 <button className="secondary" key={action} onClick={()=>open(action)}>{label}</button>)}
             </div>
-              : <p>{id==='shortcuts' && row!==target?'Select this assignment in the header to use shortcuts.':empty[id]}</p>}
+              : <p>{id==='shortcuts' && row!==target ? t('Select this assignment in the header to use shortcuts.', 'ፈጣን ተግባራትን ለመጠቀም ይህን ምደባ ከላይ ይምረጡ።') : (am ? emptyAm[id] : emptyEn[id])}</p>}
           </div>
         </motion.section>
       })}
     </div>
-    {row && !shown.length && <div className="callout">{order.length?'All widgets are hidden.':'No widgets available for this assignment.'}</div>}
+    {row && !shown.length && <div className="callout">{order.length ? t('All widgets are hidden.', 'ሁሉም ዊጀቶች ተደብቀዋል።') : t('No widgets available for this assignment.', 'ለዚህ ምደባ የሚገኙ ዊጀቶች የሉም።')}</div>}
   </div>
 }
