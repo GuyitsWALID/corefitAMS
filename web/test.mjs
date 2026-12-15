@@ -443,7 +443,18 @@ try {
   await see('Samuel Tadesse Girma')
   await see('Meron Kebede Tesfaye')
   await see('Yonas Alemu Desta')
-  console.log('Stage 4.1-4.5 registration, review, consent, transfers, P83 history and guided roster import passed')
+  await click('Import past results')
+  await click('Approve 2 ready rows')
+  await page.getByText(/Approved 2 ready rows/).waitFor()
+  await page.getByRole('checkbox',{name:/Samuel Tadesse Girma/}).check()
+  await click('Reverse selected rows')
+  await page.getByText(/Affected rows: 1 · Unaffected rows: 1/).waitFor()
+  await page.getByLabel('Reversal reason').fill('Unit conversion check')
+  await click('Send reversal for review')
+  await page.getByText(/Pending second-reviewer approval/).waitFor()
+  await click('Approve reversal (second reviewer)')
+  await see('Import corrected results')
+  console.log('Stage 4.1-4.6 full athlete registry, consent, transfers, roster import and historical result reversal passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

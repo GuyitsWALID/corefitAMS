@@ -10,6 +10,7 @@ import { scopeLabel, type WorkspaceAssignment } from './workspace'
 const ConsentPanel = lazy(() => import('./consent'))
 const TransfersPanel = lazy(() => import('./transfers'))
 const RosterImport = lazy(() => import('./roster-import'))
+const HistoricalImport = lazy(() => import('./historical-import'))
 
 export interface AthleteRecord {
   id: string
@@ -71,7 +72,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
   const [status, setStatus] = useState('')
   const [escalatingId, setEscalatingId] = useState<string | null>(null)
   const [escalationReason, setEscalationReason] = useState('')
-  const [section, setSection] = useState<'roster' | 'consent' | 'transfers' | 'import_roster'>('roster')
+  const [section, setSection] = useState<'roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history'>('roster')
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -232,11 +233,12 @@ export default function Athletes({ account, target, am, ethiopic }: {
     persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
   }
 
-  const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster', string]> = [
+  const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history', string]> = [
     ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
     ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
     ['transfers', t('Transfers', 'ዝውውሮች')],
     ['import_roster', t('Import roster', 'ዝርዝር አስገባ')],
+    ['import_history', t('Import past results', 'ያለፉ ውጤቶችን አስገባ')],
   ]
 
   return <>
@@ -264,6 +266,10 @@ export default function Athletes({ account, target, am, ethiopic }: {
         am={am}
         onCommit={added => persist([...added, ...roster], t('Roster rows imported.', 'የዝርዝር ረድፎች ገብተዋል።'))}
       />
+    </Suspense>
+  ) : section === 'import_history' ? (
+    <Suspense fallback={<p>{t('Loading historical import…', 'የታሪክ ማስገቢያ በመጫን ላይ…')}</p>}>
+      <HistoricalImport am={am} />
     </Suspense>
   ) : <div className="split-layout">
     <section className="panel">

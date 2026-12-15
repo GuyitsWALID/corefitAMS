@@ -41,7 +41,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 4.3 Record in-person or adult authorization by purpose and manage photo replacement. (P42, P43, P71)
 - [x] 4.4 Show approval, reminders, disputed transfer and source-labelled history. (P13, P44, P46, P47, P69, P83)
 - [x] 4.5 Map Excel and CSV columns, preview duplicates and retry corrected roster rows. (P60, P61, P62)
-- [ ] 4.6 Build historical result mapping, exception queues and full or partial reversal preview. (P63, P64, P65, P66)
+- [x] 4.6 Build historical result mapping, exception queues and full or partial reversal preview. (P63, P64, P65, P66)
 
 ## 5. Assessment library and scoring
 
@@ -122,3 +122,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 4.4 npm run build and npm test passed (all 11 Playwright suites). Chrome verified Transfer vs Add enrolment workflows, pending transfer hiding private results, supplementary sharing checkboxes defaulting unchecked, 24h and 48h reminders, 72h escalation to System Administrator review, Approved transfer showing January assessment verified in April under January with source label while excluding post-transfer April tests (P83) and separating incompatible methods, and Archived athletes listing. Reviewed DESIGN.md Guided setup and enrolment and History after transfer against P13, P44, P46, P47, P69 and P83. Local tab-scoped preview; server transfer state machine and history grant APIs remain integration work.
 
 - 4.5 npm run build and npm test passed (all 11 Playwright suites). Chrome verified CSV/Excel column mapping, bulk branch/team defaults, mutually exclusive Ready / Possible match / Incomplete / Invalid grouping, importing ready rows without duplicating on retry, inline fixing of Incomplete and Invalid rows followed by re-import into the roster, and hiding unassigned duplicate candidates. Reviewed DESIGN.md Guided athlete import against P60, P61 and P62. Local tab-scoped preview; server file parsing, idempotent batch import and activation queue APIs remain integration work.
+
+- 4.6 npm run build and npm test passed (all 11 Playwright suites). Chrome verified historical result mapping (athlete, original test, protocol, date, value, unit, method, equipment), Ready / Missing evidence / Suspected duplicate / Incompatible counts alongside distinct row total, Approve 2 ready rows keeping flagged rows out, separate evidence verification labels, partial reversal impact preview (affected vs unaffected counts), required reason routing to second reviewer while results stay active, second-reviewer approval and Import corrected results. Reviewed DESIGN.md Historical assessment import against P63, P64, P65 and P66. Local tab-scoped preview; server historical import ledger and 3000-row batch reversal endpoints remain integration work.

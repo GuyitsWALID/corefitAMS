@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import { CheckCircle2, FileClock, RotateCcw, ShieldAlert } from 'lucide-react'
+import { tr } from './i18n'
+
+type Flag = 'ready' | 'missing_evidence' | 'duplicate' | 'incompatible'
+type Decision = 'pending' | 'accepted' | 'returned' | 'rejected' | 'reversed'
+
+interface HistoricalRow {
+  id: string
+  athlete: string
+  original_test: string
+  protocol: string
+  date: string
+  value: string
+  unit: string
+  method: string
+  equipment: string
+  flag: Flag
+  evidence_verified: boolean
+  decision: Decision
+}
+
+const initialRows: HistoricalRow[] = [
+  { id: 'r1', athlete: 'Samuel Tadesse Girma', original_test: '20m Dash', protocol: '20m Sprint v1', date: '2025-10-12', value: '3.41', unit: 's', method: 'Electronic gate', equipment: 'Timing gates', flag: 'ready', evidence_verified: true, decision: 'pending' },
+  { id: 'r2', athlete: 'Abebe Tilahun Kebede', original_test: '20m Dash', protocol: '20m Sprint v1', date: '2025-10-12', value: '3.52', unit: 's', method: 'Electronic gate', equipment: 'Timing gates', flag: 'ready', evidence_verified: true, decision: 'pending' },
+  { id: 'r3', athlete: 'Meron Kebede Tesfaye', original_test: 'Broad Jump', protocol: 'Standing Broad Jump v1', date: '2025-10-14', value: '1.94', unit: 'm', method: 'Laser mat', equipment: 'Jump mat', flag: 'missing_evidence', evidence_verified: false, decision: 'pending' },
+  { id: 'r4', athlete: 'Samuel Tadesse Girma', original_test: '20m Dash', protocol: '20m Sprint v1', date: '2025-10-12', value: '3.41', unit: 's', method: 'Electronic gate', equipment: 'Timing gates', flag: 'duplicate', evidence_verified: true, decision: 'pending' },
+  { id: 'r5', athlete: 'Yonas Alemu Desta', original_test: '20m Manual', protocol: '20m Sprint v1', date: '2025-09-20', value: '3.30', unit: 's', method: 'Handheld stopwatch', equipment: 'Stopwatch', flag: 'incompatible', evidence_verified: true, decision: 'pending' },
+]
+
+export default function HistoricalImport({ am }: { am: boolean }) {
+  const t = tr(am)
+  const [rows, setRows] = useState<HistoricalRow[]>(initialRows)
+  const [selected, setSelected] = useState<string[]>([])
+  const [reversalMode, setReversalMode] = useState<'none' | 'partial' | 'full'>('none')
+  const [reason, setReason] = useState('')
+  const [reversalState, setReversalState] = useState<'idle' | 'pending_reviewer' | 'approved'>('idle')
+  const [status, setStatus] = useState('')
+
+  const pendingReady = rows.filter(r => r.flag === 'ready' && r.decision === 'pending')
+  const acceptedRows = rows.filter(r => r.decision === 'accepted')
+  const reversedRows = rows.filter(r => r.decision === 'reversed')
+  const counts = {
+    total: rows.length,
+    ready: rows.filter(r => r.flag === 'ready').length,
+    missing: rows.filter(r => r.flag === 'missing_evidence').length,
+    duplicate: rows.filter(r => r.flag === 'duplicate').length,
+    incompatible: rows.filter(r => r.flag === 'incompatible').length,
+  }
+
+  function approveReady() {
+    if (!pendingReady.length) return
+    const ids = new Set(pendingReady.map(r => r.id))
+    setRows(current => current.map(r => ids.has(r.id) ? { ...r, decision: 'accepted' } : r))
+    setStatus(am
+      ? `${ids.size} ዝግጁ ረድፎች ጸድቀዋል። የተጠቆሙ ረድፎች ከምርጫው ውጭ ቀርተዋል።`
+      : `Approved ${ids.size} ready rows. Flagged rows stayed out of selection.`)
+  }
+
+  function decideRow(id: string, decision: Decision) {
+    setRows(current => current.map(r => r.id === id ? { ...r, decision } : r))
+    setStatus(t('Row decision updated in this tab.', 'የረድፍ ውሳኔ በዚህ ትር ውስጥ ተዘምኗል።'))
+  }
+
+  const targetIds = reversalMode === 'full' ? acceptedRows.map(r => r.id) : selected.filter(id => acceptedRows.some(r => r.id === id))
+  const unaffectedCount = acceptedRows.length - targetIds.length
+
+  function requestReversal() {
+    if (!targetIds.length) return setStatus(t('Select at least one accepted row to reverse.', 'ለመቀልበስ ቢያንስ አንድ የጸደቀ ረድፍ ይምረጡ።'))
+    if (!reason.trim()) return setStatus(t('Provide a reason before sending the reversal request.', 'የመቀልበስ ጥያቄ ከመላክዎ በፊት ምክንያት ያስገቡ።'))
+    setReversalState('pending_reviewer')
+    setStatus(t('Reversal request sent to a different authorized reviewer. Results stay active while pending.', 'የመቀልበስ ጥያቄ ለሌላ የተፈቀደ ገምጋሚ ተልኳል። በመጠባበቅ ላይ ሳለ ውጤቶች ንቁ ሆነው ይቆያሉ።'))
+  }
+
+  function confirmSecondReviewer() {
+    const idSet = new Set(targetIds)
+    setRows(current => current.map(r => idSet.has(r.id) ? { ...r, decision: 'reversed' } : r))
+    setSelected([])
+    setReversalState('approved')
+    setReversalMode('none')
+    setReason('')
+    setStatus(t('Reversal approved by second reviewer. Affected rows are reversed; you can now import corrected results.', 'መቀልበሱ በሁለተኛ ገምጋሚ ጸድቋል። የተጎዱ ረድፎች ተቀልብሰዋል፤ አሁን የተስተካከሉ ውጤቶችን ማስገባት ይችላሉ።'))
+  }
+
+  return <div className="split-layout">
+    <section className="panel">
+      <div className="row-card-head">
+        <h2>{t('Import past results', 'ያለፉ ውጤቶችን አስገባ')}</h2>
+        <span className="pill"><FileClock aria-hidden="true"/> {counts.total} {t('distinct rows', 'የተለዩ ረድፎች')}</span>
+      </div>
+      <p>{t('Preview mapped protocol, units, method and evidence separately from acceptance. Incompatible methods stay outside comparable trends.', 'የተዛመደ ፕሮቶኮልን፣ መለኪያዎችን፣ ዘዴን እና ማስረጃን ከመቀበል ተለይተው ይመልከቱ። የማይጣጣሙ ዘዴዎች ከተነጻጻሪ አዝማሚያ ውጭ ይቆያሉ።')}</p>
+
+      <div className="kpi-strip">
+        <div className="kpi-tile"><span>{t('Ready', 'ዝግጁ')}</span><strong>{counts.ready}</strong></div>
+        <div className="kpi-tile"><span>{t('Missing evidence', 'ማስረጃ የጎደለው')}</span><strong>{counts.missing}</strong></div>
+        <div className="kpi-tile"><span>{t('Suspected duplicate', 'የተጠረጠረ ድግግሞሽ')}</span><strong>{counts.duplicate}</strong></div>
+        <div className="kpi-tile"><span>{t('Incompatible', 'የማይጣጣም')}</span><strong>{counts.incompatible}</strong></div>
+      </div>
+
+      <div className="actions">
+        <button type="button" className="primary" disabled={!pendingReady.length} onClick={approveReady}>
+          <CheckCircle2 aria-hidden="true"/>{am ? `${pendingReady.length} ዝግጁ ረድፎችን አጽድቅ` : `Approve ${pendingReady.length} ready rows`}
+        </button>
+        <span className="pill">{t('Accepted', 'የጸደቁ')}: {acceptedRows.length} · {t('Pending', 'በመጠባበቅ ላይ')}: {rows.filter(r => r.decision === 'pending').length}</span>
+      </div>
+      <p role="status">{status}</p>
+
+      {rows.map(row => <article className="row-card" key={row.id}>
+        <div className="row-card-head">
+          <strong>{row.athlete} · {row.original_test} → {row.protocol}</strong>
+          <span className={row.decision === 'accepted' ? 'pill pill-accent' : 'pill'}>
+            {row.decision === 'pending' ? row.flag.replaceAll('_', ' ') : row.decision}
+          </span>
+        </div>
+        <p>{row.date} · {row.value} {row.unit} · {row.method} ({row.equipment})</p>
+        <p>{t('Evidence verification', 'የማስረጃ ማረጋገጫ')}: <strong>{row.evidence_verified ? t('Verified', 'ተረጋግጧል') : t('Unverified · Excluded from bests', 'ያልተረጋገጠ · ከምርጥ ውጤት ውጭ')}</strong></p>
+        {row.flag === 'incompatible' && <p>{t('Kept in history outside comparable trend.', 'ከተነጻጻሪ አዝማሚያ ውጭ በታሪክ ውስጥ ይቀመጣል።')}</p>}
+        {row.decision === 'pending' && row.flag !== 'ready' && (
+          <div className="actions">
+            <button type="button" className="secondary" onClick={() => decideRow(row.id, 'accepted')}>{t('Accept', 'ተቀበል')}</button>
+            <button type="button" className="secondary" onClick={() => decideRow(row.id, 'returned')}>{t('Return', 'መልስ')}</button>
+            <button type="button" className="secondary" onClick={() => decideRow(row.id, 'rejected')}>{t('Reject', 'ውድቅ አድርግ')}</button>
+          </div>
+        )}
+      </article>)}
+    </section>
+
+    <section className="panel">
+      <h2>{t('Import history and reversal preview', 'የማስገቢያ ታሪክ እና የመቀልበስ ቅድመ-እይታ')}</h2>
+      <p>{t('Reverse an entire import or only selected rows. Reversal requires a reason and approval from a different authorized reviewer.', 'ሙሉ ማስገባትን ወይም የተመረጡ ረድፎችን ብቻ ይቀልብሱ። መቀልበስ ምክንያት እና ከሌላ የተፈቀደ ገምጋሚ ፈቃድ ይጠይቃል።')}</p>
+
+      {acceptedRows.length > 0 && <>
+        <div className="setup-step">
+          <h3>{t('Accepted imported rows', 'የጸደቁ የገቡ ረድፎች')}</h3>
+          {acceptedRows.map(row => (
+            <label className="check" key={row.id}>
+              <input
+                type="checkbox"
+                checked={selected.includes(row.id)}
+                onChange={e => setSelected(e.target.checked ? [...selected, row.id] : selected.filter(x => x !== row.id))}
+              />
+              {row.athlete} · {row.protocol} ({row.value} {row.unit})
+            </label>
+          ))}
+          <div className="actions" style={{ marginTop: '0.75rem' }}>
+            <button type="button" className="secondary" onClick={() => setReversalMode('partial')}>
+              <RotateCcw aria-hidden="true"/>{t('Reverse selected rows', 'የተመረጡ ረድፎችን ቀልብስ')}
+            </button>
+            <button type="button" className="secondary" onClick={() => setReversalMode('full')}>
+              <ShieldAlert aria-hidden="true"/>{t('Reverse entire import', 'ሙሉ ማስገባትን ቀልብስ')}
+            </button>
+          </div>
+        </div>
+      </>}
+
+      {reversalMode !== 'none' && (
+        <div className="setup-step">
+          <h3>{t('Reversal impact preview', 'የመቀልበስ ተጽዕኖ ቅድመ-እይታ')}</h3>
+          <div className="callout">
+            {am
+              ? `የሚነኩ ረድፎች፡ ${targetIds.length} · የማይነኩ ረድፎች፡ ${unaffectedCount}። የአትሌት ታሪክ፣ ምርጥ ውጤቶች፣ የማገገሚያ ንጽጽሮች፣ ሪፖርቶች እና የእድገት ዕቅዶች እንደገና ይሰላሉ።`
+              : `Affected rows: ${targetIds.length} · Unaffected rows: ${unaffectedCount}. Athlete histories, personal bests, recovery comparisons, reports and development plans will recalculate.`}
+          </div>
+          <label>{t('Reversal reason', 'የመቀልበስ ምክንያት')}
+            <input value={reason} onChange={e => setReason(e.target.value)} placeholder={t('Incorrect unit mapping on source sheet', 'በምንጭ ሠንጠረዥ ላይ የተሳሳተ መለኪያ ማዛመድ')}/>
+          </label>
+          <div className="actions" style={{ marginTop: '0.625rem' }}>
+            <button type="button" className="primary" onClick={requestReversal}>
+              {t('Send reversal for review', 'መቀልበስን ለግምገማ ላክ')}
+            </button>
+            <button type="button" className="secondary" onClick={() => setReversalMode('none')}>
+              {t('Cancel', 'ሰርዝ')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {reversalState === 'pending_reviewer' && (
+        <div className="callout">
+          <strong>{t('Pending second-reviewer approval', 'የሁለተኛ ገምጋሚ ፈቃድ ይጠብቃል')}</strong>
+          <p>{t('Results stay active until a different authorized reviewer approves the reversal.', 'ሌላ የተፈቀደ ገምጋሚ መቀልበሱን እስኪያጸድቅ ድረስ ውጤቶች ንቁ ሆነው ይቆያሉ።')}</p>
+          <button type="button" className="primary" onClick={confirmSecondReviewer}>
+            {t('Approve reversal (second reviewer)', 'መቀልበሱን አጽድቅ (ሁለተኛ ገምጋሚ)')}
+          </button>
+        </div>
+      )}
+
+      {reversedRows.length > 0 && (
+        <div className="setup-step">
+          <h3>{t('Reversed rows', 'የተቀለበሱ ረድፎች')} ({reversedRows.length})</h3>
+          {reversedRows.map(r => <p key={r.id}>{r.athlete} · {r.protocol} · {r.value} {r.unit}</p>)}
+          <button type="button" className="primary" onClick={() => { setRows(initialRows); setReversalState('idle'); setStatus(t('Ready to import corrected results.', 'የተስተካከሉ ውጤቶችን ለማስገባት ዝግጁ ነው።')) }}>
+            {t('Import corrected results', 'የተስተካከሉ ውጤቶችን አስገባ')}
+          </button>
+        </div>
+      )}
+    </section>
+  </div>
+}
