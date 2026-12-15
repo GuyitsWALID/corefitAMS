@@ -1,23 +1,24 @@
 {
   "development": {
     "target": "local",
+    "runtime": "disposable PostgreSQL (python supabase/tests/run.py); Docker stack skipped by owner decision",
     "data": "synthetic",
     "seed": true,
-    "mail": "local inbox (supabase start)"
+    "mail": "local test sink (example.invalid)"
   },
   "staging": {
     "target": "remote",
-    "project_ref": "dmqzffoqxztgvtjeaygl",
-    "region": "eu-west-1",
-    "data": "synthetic or approved anonymized",
+    "project_ref": null,
+    "region": null,
+    "data": "synthetic or approved anonymized (deferred until backend build is complete)",
     "seed": false,
     "mail": "test recipients only"
   },
   "production": {
     "target": "remote",
-    "project_ref": null,
-    "region": null,
-    "data": "authorized live records after hosting-region and data approvals",
+    "project_ref": "dmqzffoqxztgvtjeaygl",
+    "region": "eu-west-1",
+    "data": "corefitAMS primary database (sole active cloud project during backend build; isolation testing deferred)",
     "seed": false,
     "mail": "approved sender"
   }

@@ -1,6 +1,10 @@
 # Local workspace database
 
-From the repository root, put PostgreSQL 18 tools on PATH and run `python supabase/tests/run.py`. It creates a disposable localhost cluster, stubs Auth, applies the migrations in order, commits synthetic fixtures for independent racing clients and discards the entire cluster. No environment file is needed. With web dependencies installed, `python checks/workspace.py` also type-checks AMS_CONTRACT. Run `deno test --no-config --cached-only supabase/tests/endpoint_test.ts` for the HTTP adapter with an intercepted transport.
+From the repository root, put PostgreSQL 18 tools on PATH and run `python supabase/tests/run.py`. It creates a disposable localhost cluster, stubs Auth, applies the migrations in order, commits synthetic fixtures for independent racing clients and discards the entire cluster. No environment file or Docker container is needed. With web dependencies installed, `python checks/workspace.py` also type-checks AMS_CONTRACT. Run `deno test --no-config --cached-only supabase/tests/endpoint_test.ts` for the HTTP adapter with an intercepted transport.
+
+## Connected database and deferred staging (P76)
+
+By owner decision, Docker-based local Supabase is skipped during the backend build. The linked `corefitAMS` Supabase project (`dmqzffoqxztgvtjeaygl`, `eu-west-1`) is recorded as the `production` target in `supabase/environments.json` and is the sole active cloud database while backend tasks are built and applied (`python supabase/scripts/target.py production --apply`, never seeded). Staging provisioning and cross-environment isolation verification (`supabase/tests/isolation.py`) are deferred until backend construction finishes, so Task 1.3 remains open until those checks run.
 
 ## Stage 2 boundaries
 

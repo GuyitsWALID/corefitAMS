@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "supabase" / "scripts"))
 from target import GuardError, plan  # noqa: E402
 
 ENVIRONMENTS = json.loads((ROOT / "supabase" / "environments.json").read_text())
-STAGING = ENVIRONMENTS["staging"]["project_ref"]
+PRODUCTION = ENVIRONMENTS["production"]["project_ref"]
 
 
 class TargetGuard(unittest.TestCase):
@@ -21,26 +21,26 @@ class TargetGuard(unittest.TestCase):
         self.assertEqual([k for k, e in ENVIRONMENTS.items() if e["seed"]], ["development"])
 
     def test_development_is_local_and_seeded(self):
-        self.assertEqual(plan("development", ENVIRONMENTS, STAGING, True, apply=True, include_seed=True),
+        self.assertEqual(plan("development", ENVIRONMENTS, PRODUCTION, True, apply=True, include_seed=True),
                          [["supabase", "db", "reset", "--local"]])
 
-    def test_staging_defaults_to_dry_run(self):
-        self.assertEqual(plan("staging", ENVIRONMENTS, STAGING, True),
+    def test_production_defaults_to_dry_run(self):
+        self.assertEqual(plan("production", ENVIRONMENTS, PRODUCTION, True),
                          [["supabase", "db", "push", "--linked", "--dry-run"]])
 
-    def test_staging_apply_dry_runs_first(self):
-        commands = plan("staging", ENVIRONMENTS, STAGING, True, apply=True)
+    def test_production_apply_dry_runs_first(self):
+        commands = plan("production", ENVIRONMENTS, PRODUCTION, True, apply=True)
         self.assertIn("--dry-run", commands[0])
         self.assertNotIn("--include-seed", sum(commands, []))
 
     def test_refusals(self):
         cases = [
-            ("staging", "nwfgrjpyzhoahezqeloz", True, False),  # wrong linked project
-            ("staging", None, True, False),                    # not linked
-            ("staging", STAGING, True, True),                  # seed outside development
-            ("staging", STAGING, False, False),                # uncommitted migrations
-            ("production", STAGING, True, False),              # unapproved production
-            ("preview", STAGING, True, False),                 # unknown environment
+            ("production", "nwfgrjpyzhoahezqeloz", True, False),  # wrong linked project
+            ("production", None, True, False),                    # not linked
+            ("production", PRODUCTION, True, True),               # seed blocked in production
+            ("production", PRODUCTION, False, False),             # uncommitted migrations
+            ("staging", PRODUCTION, True, False),                 # deferred staging
+            ("preview", PRODUCTION, True, False),                 # unknown environment
         ]
         for name, linked, clean, seed in cases:
             with self.subTest(name=name, linked=linked, clean=clean, seed=seed):
@@ -49,9 +49,9 @@ class TargetGuard(unittest.TestCase):
 
     def test_shared_project_refused(self):
         shared = json.loads(json.dumps(ENVIRONMENTS))
-        shared["production"]["project_ref"] = STAGING
+        shared["staging"]["project_ref"] = PRODUCTION
         with self.assertRaises(GuardError):
-            plan("production", shared, STAGING, True)
+            plan("staging", shared, PRODUCTION, True)
 
 
 if __name__ == "__main__":

@@ -90,9 +90,9 @@ verify_jwt = true
 [analytics]
 enabled = false
 
-# Staging project. Never seeded from this repository.
-[remotes.staging]
+# Production project (sole active cloud database during backend build; never seeded).
+[remotes.production]
 project_id = "dmqzffoqxztgvtjeaygl"
 
-[remotes.staging.db.seed]
+[remotes.production.db.seed]
 enabled = false

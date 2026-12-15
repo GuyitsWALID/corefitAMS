@@ -1,11 +1,10 @@
 """Run migrations only against the intended environment (P76).
 
-    python supabase/scripts/target.py development [--apply]
+    python supabase/scripts/target.py production [--apply]
     python supabase/scripts/target.py staging [--apply]
 
-Without --apply the remote targets get a dry run. Seeds are restricted to the
-local development stack and production stays blocked until its project is
-approved and recorded in supabase/environments.json.
+Without --apply remote targets get a dry run. Seeds are blocked on remote
+environments, and staging stays blocked until provisioned after backend build.
 """
 import argparse
 import json
