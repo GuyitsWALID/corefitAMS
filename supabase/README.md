@@ -17,7 +17,7 @@ Keep ams_private outside exposed schemas. The shared examples in contracts/staff
 
 ## Invitation delivery
 
-The private queue schedules initial and 72-hour jobs on issuance. The owner worker calls take_notice and finish_notice in one bounded transaction, using the invitation ID and kind as the provider idempotency key. Failures back off for up to five attempts. Polling removes expired material. Accept, revoke and replacement remove material and cancel queued jobs atomically. The local test scheduler in tests/delivery.sql accepts only example.invalid and never makes a network call. A real scheduler and provider adapter are still required.
+The private queue schedules initial and 72-hour jobs on issuance. `supabase/functions/invitation-delivery` claims due notices via the service-role-only `worker_claim_invitation_notice` RPC (60-second row lease), sends via Resend using `Idempotency-Key: <invitation_id>:<kind>`, and finalizes via `worker_finish_invitation_notice`. Failures back off for up to five attempts. Polling removes expired material. Accept, revoke and replacement remove material and cancel queued jobs atomically. On `corefitAMS` (`dmqzffoqxztgvtjeaygl`), `pg_cron` (`corefit_invitation_delivery`, every 2 minutes) invokes the worker via `pg_net` using `delivery_worker_secret` from Supabase Vault. Update `INVITATION_FROM_EMAIL` and `APP_BASE_URL` secrets once a custom domain and production web URL are ready.
 
 ## Scoped staff notifications
 
