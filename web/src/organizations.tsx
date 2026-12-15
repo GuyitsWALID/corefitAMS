@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { Building2, Plus, CheckCircle2 } from 'lucide-react'
 import './organizations.css'
 
@@ -104,6 +105,7 @@ export default function Organizations() {
     <section className="panel">
       <div className="segmented" role="group" aria-label="Organization status filter">{(['pending','approved','declined'] as const).map(state=>
         <button key={state} aria-pressed={tab===state} onClick={()=>setTab(state)}>
+          {tab===state && <motion.span layoutId="org-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
           {{pending:'Applications',approved:'Organizations',declined:'Declined'}[state]} ({rows.filter(row=>row.decision===state).length})
         </button>)}</div>
       {error && <p role="alert">Could not save this decision. Try again.</p>}

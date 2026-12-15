@@ -10,9 +10,10 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
-  ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight,
+  ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
   LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck
 } from 'lucide-react'
+import '@fontsource-variable/geist/index.css'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import './style.css'
 import { available, scopeLabel } from './workspace'
@@ -27,6 +28,15 @@ const actionIcons: Record<string, ComponentType> = {
   setup: SlidersHorizontal,
   manage: MailPlus,
   staff: Users,
+}
+const actionDescriptions: Record<string, string> = {
+  dashboard: 'View widgets, metrics, and customize your workspace layout.',
+  entry: 'Open assigned stations and record athlete attempts.',
+  finalize: 'Review completed stations and finalize event results.',
+  setup: 'Configure default locations, sports, and organization readiness.',
+  manage: 'Issue, resend, and track staff workspace invitations.',
+  staff: 'Manage branch, site, team scopes, and role permissions.',
+  notifications: 'Review unread alerts and manage notification preferences.',
 }
 
 const Dashboard = lazy(() => import('./dashboard'))
@@ -84,9 +94,25 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
     drawer.current?.close()
   }
   const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
+  const navGroups = [
+    {
+      label: 'Workspace',
+      items: actions.filter(([id]) => ['dashboard', 'entry', 'finalize', 'organizations'].includes(id))
+    },
+    {
+      label: 'Management',
+      items: actions.filter(([id]) => ['setup', 'manage', 'staff'].includes(id))
+    },
+    {
+      label: 'Account',
+      items: actions.filter(([id]) => ['notifications', 'accept'].includes(id))
+    }
+  ].filter(g => g.items.length > 0)
+
   const renderNav = (animated: boolean) => <>
-    <div className="brand"><img alt="" width="34" height="34" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
+    <div className="brand"><img alt="" width="30" height="30" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
+      <div className="nav-group-label">Overview</div>
       <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>
         {animated && !help && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
         {platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span>
@@ -95,16 +121,18 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         {animated && help && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
         <BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span>
       </button>
-      <div className="nav-divider" aria-hidden="true" />
-      {actions.map(([action,label]) => {
-        const Icon = actionIcons[action] ?? ClipboardList
-        const active = !help && action===view
-        return <button key={action} aria-label={label} title={label}
-          aria-current={active ? 'page' : undefined} onClick={() => open(action)}>
-          {animated && active && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
-          <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
-        </button>
-      })}
+      {navGroups.map(group => <div key={group.label}>
+        <div className="nav-group-label">{group.label}</div>
+        {group.items.map(([action,label]) => {
+          const Icon = actionIcons[action] ?? ClipboardList
+          const active = !help && action===view
+          return <button key={action} aria-label={label} title={label}
+            aria-current={active ? 'page' : undefined} onClick={() => open(action)}>
+            {animated && active && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+            <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
+          </button>
+        })}
+      </div>)}
       {controls}
     </nav>
   </>
@@ -114,11 +142,15 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
       <button className="close" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X/></button>
       {renderNav(false)}
     </dialog>
-    <div>
+    <div className="workspace-frame">
       <header>
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
-        <span className="header-title">{t('Staff workspace','የሠራተኞች የሥራ ቦታ')}</span>
+        <div className="breadcrumbs">
+          <span>{organizations.get(org) ?? t('Staff workspace','የሠራተኞች የሥራ ቦታ')}</span>
+          <ChevronRight aria-hidden="true" />
+          <strong>{title}</strong>
+        </div>
         <div className="header-right">
           <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? 'Select workspace' : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
           <ThemeSwitcher />
@@ -179,7 +211,7 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
           {roles.map((role,i) => <div className="row-card" key={i}>
             <strong>{role.role === 'programme_lead' ? 'Programme Lead' : 'System Administrator'} {role.programme_id}</strong>
           </div>)}
-        </section> : organizations.size ? <section className="panel">
+        </section> : organizations.size ? <section className="hero-card">
           {target ? <>
             <div className="workspace-summary">
               <div>
@@ -189,7 +221,22 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
               <span className="pill pill-accent">{target.actions.length} permitted {target.actions.length === 1 ? 'action' : 'actions'}</span>
             </div>
             {view ? <div className="callout">{actions.find(([id]) => id === view)?.[1]} · No assigned events.</div>
-              : <p>{can('entry') || can('finalize') ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>}
+              : <>
+                <p>{can('entry') || can('finalize') ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>
+                <div className="quick-cards">
+                  {actions.filter(([id]) => id in actionDescriptions).map(([id, label]) => {
+                    const Icon = actionIcons[id] ?? ClipboardList
+                    return <button key={id} className="quick-card" onClick={() => open(id)}>
+                      <div className="quick-card-top">
+                        <span className="icon-tile"><Icon/></span>
+                        <ChevronRight aria-hidden="true" />
+                      </div>
+                      <strong>{label}</strong>
+                      <span>{actionDescriptions[id]}</span>
+                    </button>
+                  })}
+                </div>
+              </>}
           </> : <p>Choose a workspace and assignment scope to continue.</p>}
         </section> : <>
           <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>

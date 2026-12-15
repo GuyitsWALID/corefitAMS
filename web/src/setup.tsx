@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { CheckCircle2, Circle, MapPin } from 'lucide-react'
 import './organizations.css'
 
@@ -44,7 +45,15 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
       </div>
       <span className="pill pill-accent">{count} of 2 complete</span>
     </div>
-    <progress aria-label="Setup progress" max={2} value={count}/>
+    <div className="progress-track" aria-hidden="true">
+      <motion.div
+        className="progress-fill"
+        initial={false}
+        animate={{ width: `${(count / 2) * 100}%` }}
+        transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+      />
+    </div>
+    <progress className="sr-only" aria-label="Setup progress" max={2} value={count}/>
     <div className="setup-step">
       <h3>{info.confirmed ? <CheckCircle2/> : <MapPin/>} Your first location</h3>
       <form className="org-form" onSubmit={e=>{

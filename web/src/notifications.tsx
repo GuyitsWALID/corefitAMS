@@ -65,7 +65,7 @@ export default function Notifications({ account, items, connected, read, mark, o
     {connected && !items.length && <p>No notifications in this workspace.</p>}
     {items.map(item=><div className="row-card" key={item.id}>
       <div className="row-card-head">
-        <strong>{labels[item.required_action]}</strong>
+        <strong>{!(item.read_at || read.has(item.id)) && <span className="unread-dot" aria-hidden="true"/>}{labels[item.required_action]}</strong>
         {item.read_at || read.has(item.id) ? <span className="pill">Read</span> : <span className="pill pill-accent">Unread</span>}
       </div>
       <p>{item.category} · Due <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
