@@ -108,6 +108,8 @@ rollback to worker_rpc;
 \ir setup_progress.sql
 \ir ../migrations/20261213001200_branches_and_overrides.sql
 \ir branches_overrides.sql
+\ir ../migrations/20261213001300_workspace_preferences.sql
+\ir workspace_preferences.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
