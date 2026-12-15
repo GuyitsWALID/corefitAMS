@@ -102,6 +102,8 @@ reset role;
 select pg_temp.check_access((select count(*) from ams_private.invitation_jobs where invitation_id=:'wjob' and kind='initial')=0);
 select pg_temp.check_access((select count(*) from ams_private.invitation_jobs where invitation_id=:'wjob' and kind='reminder')=1);
 rollback to worker_rpc;
+\ir ../migrations/20261213001000_org_provisioning.sql
+\ir organizations.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
