@@ -1,17 +1,36 @@
+import { keyFor, loadLayout } from './layout'
 import { notices } from './notice-source'
 import { history } from './notices'
 import { Preferences, usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight } from 'lucide-react'
+import { ThemeProvider } from 'next-themes'
+import {
+  ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight,
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck
+} from 'lucide-react'
+import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import '@fontsource-variable/inter/index.css'
 import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import { available, scopeLabel } from './workspace'
 
+const actionIcons: Record<string, ComponentType> = {
+  dashboard: LayoutDashboard,
+  entry: Timer,
+  finalize: ClipboardCheck,
+  organizations: Building2,
+  notifications: Bell,
+  accept: KeyRound,
+  setup: SlidersHorizontal,
+  manage: MailPlus,
+  staff: Users,
+}
+
+const Dashboard = lazy(() => import('./dashboard'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
@@ -37,9 +56,16 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
   const items = history(notices ?? [], account, target)
   const unread = items.filter(item => !item.read_at && !read.has(item.id)).length
   const systemAdmin = platform && roles.some(role=>role.role==='system_administrator')
+  const layoutKey = keyFor(account,org)
   const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
-    ? 'manage' : destination?.required_action ?? '')
+    ? 'manage' : destination?.required_action ?? initialPage())
+  function initialPage() {
+    if (!scopes.length) return ''
+    const landing = loadLayout(layoutKey).landing
+    return ['dashboard','notifications'].includes(landing) ? landing : ''
+  }
   const actions = [['entry','Record attempts'],['finalize','Finalize results']].filter(([action]) => can(action))
+  if (scopes.length) actions.unshift(['dashboard','Dashboard'])
   if (systemAdmin) actions.push(['organizations','Organizations'])
   actions.push(['notifications','Notifications'])
   actions.push(['accept','Join workspace'])
@@ -61,11 +87,15 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
   const navigation = <>
     <div className="brand"><img alt="" width="36" height="36" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}><ClipboardList/><span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span></button>
+      <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>{platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span></button>
       <button title="Getting started" aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
-      {actions.map(([action,label]) => <button key={action} aria-label={label} title={label}
-        aria-current={!help && action===view ? 'page' : undefined} onClick={() => open(action)}>
-        <ClipboardList/><span>{label}{action==='notifications' && unread>0 ? ' ('+unread+')' : ''}</span></button>)}
+      <div className="nav-divider" aria-hidden="true" />
+      {actions.map(([action,label]) => {
+        const Icon = actionIcons[action] ?? ClipboardList
+        return <button key={action} aria-label={label} title={label}
+          aria-current={!help && action===view ? 'page' : undefined} onClick={() => open(action)}>
+          <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}</button>
+      })}
       {controls}
     </nav>
   </>
@@ -79,8 +109,11 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
       <header>
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
-        {t('Staff workspace','የሠራተኞች የሥራ ቦታ')}
-        <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? 'Select workspace' : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+        <span className="header-title">{t('Staff workspace','የሠራተኞች የሥራ ቦታ')}</span>
+        <div className="header-right">
+          <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? 'Select workspace' : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+          <ThemeSwitcher />
+        </div>
       </header>
       <main>
         <h1>{title}</h1>
@@ -103,7 +136,10 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
-        {!help && view==='staff' && manager && target ? <Suspense fallback={<p>Loading staff…</p>}>
+        {!help && view==='dashboard' && scopes.length>0 ? <Suspense fallback={<p>Loading dashboard…</p>}>
+          <Dashboard storageKey={layoutKey} scopes={scopes} target={target} open={open}/>
+        </Suspense> :
+          !help && view==='staff' && manager && target ? <Suspense fallback={<p>Loading staff…</p>}>
           <StaffEditor account={account} target={target}/>
         </Suspense> :
           !help && view==='setup' && administrator && target ? <Suspense fallback={<p>Loading setup…</p>}>
@@ -137,14 +173,14 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
           <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
           <section className="empty">
             <svg aria-hidden="true" viewBox="0 0 200 150" width="180">
-              <ellipse cx="100" cy="87" rx="95" ry="48" fill="#deefeb"/>
-              <g transform="rotate(-8 98 72)" stroke="#116f66" strokeWidth="3">
-                <rect x="57" y="19" width="83" height="109" rx="9" fill="#a6dbcf"/>
-                <rect x="64" y="26" width="69" height="95" rx="5" fill="white"/>
-                <rect x="81" y="12" width="35" height="20" rx="5" fill="#116f66"/>
+              <ellipse cx="100" cy="87" rx="95" ry="48" fill="var(--teal-soft)"/>
+              <g transform="rotate(-8 98 72)" stroke="var(--teal)" strokeWidth="3">
+                <rect x="57" y="19" width="83" height="109" rx="9" fill="var(--teal-soft)"/>
+                <rect x="64" y="26" width="69" height="95" rx="5" fill="var(--surface)"/>
+                <rect x="81" y="12" width="35" height="20" rx="5" fill="var(--teal)"/>
                 <path d="M76 51h45M76 66h45M76 81h23M76 96h17" strokeLinecap="round"/>
               </g>
-              <g fill="#fff" stroke="#116f66" strokeWidth="4" strokeLinecap="round">
+              <g fill="var(--surface)" stroke="var(--teal)" strokeWidth="4" strokeLinecap="round">
                 <path d="M136 73v9m-5-9h10m14 15 6-6"/>
                 <circle cx="136" cy="108" r="26"/><path d="M136 93v15l11 6" fill="none"/>
               </g>
@@ -159,4 +195,8 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<Access>{staff => <App {...staff}/>}</Access>)
+createRoot(document.getElementById('root')!).render(
+  <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <Access>{staff => <App {...staff}/>}</Access>
+  </ThemeProvider>
+)

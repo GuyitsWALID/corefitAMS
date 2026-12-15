@@ -1,0 +1,56 @@
+.dashboard { margin-top: 24px; }
+.dash-head, .widget-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dash-head h2, .dash-head .primary { margin: 0; }
+.dash-head > div { min-width: 0; overflow-wrap: anywhere; }
+.widget-row { border-top: 1px solid var(--line); padding-block: 8px; }
+.widget-row button:disabled { opacity: 0.35; cursor: default; }
+
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-block: 22px;
+}
+.widget-grid section {
+  padding: 22px 24px;
+  margin: 0;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.widget-grid section:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.widget-grid svg {
+  color: var(--teal);
+  width: 20px;
+  height: 20px;
+  padding: 9px;
+  box-sizing: content-box;
+  border-radius: 10px;
+  background: var(--teal-soft);
+}
+.widget-grid button {
+  padding-inline: 0;
+  color: var(--teal);
+  font-weight: 600;
+}
+.widget-grid button:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.widget-grid h3 {
+  font: 600 18px 'Outfit Variable', sans-serif;
+  margin: 14px 0 6px;
+}
+.widget-grid .wide { grid-column: 1 / -1; }
+
+@media (max-width: 860px) {
+  .widget-grid { grid-template-columns: minmax(0, 1fr); }
+  .widget-row .actions { gap: 4px; }
+}

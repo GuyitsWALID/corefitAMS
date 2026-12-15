@@ -1,7 +1,10 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { devPreview } from './dev-preview'
 
 // The upstream controlled component ships only Amharic strings. Reuse its
 // date math, keyboard handling and inclusive limits for the English variant.
@@ -26,4 +29,12 @@ const englishPicker: Plugin = {
     return result
   }
 }
-export default defineConfig({ plugins: [react(), englishPicker] })
+export default defineConfig({
+  plugins: [tailwindcss(), react(), englishPicker, devPreview()],
+  resolve: {
+    alias: { '@': resolve(__dirname, 'src') }
+  },
+  build: { rollupOptions: { output: { manualChunks: {
+    react: ['react','react-dom/client'], supabase: ['@supabase/supabase-js'], motion: ['motion/react']
+  } } } }
+})

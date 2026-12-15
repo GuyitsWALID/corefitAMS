@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import { LogOut } from 'lucide-react'
+import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
 import { parsePlatform, type PlatformRole, parseWorkspace, type WorkspaceContext } from './workspace'
@@ -141,7 +143,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
       if (error) setScreen('locked')
     } catch { setScreen('locked') }
   }
-  const controls = <button disabled={screen === 'leaving'} onClick={signOut}>Sign out everywhere</button>
+  const controls = <button className="nav-signout" title="Sign out everywhere" aria-label="Sign out everywhere" disabled={screen === 'leaving'} onClick={signOut}><LogOut aria-hidden="true"/><span>Sign out everywhere</span></button>
   if (typeof screen === 'object' && 'context' in screen) return children({
     account: session.user.id, context: screen.context, roles: screen.roles, controls, api, selected, refresh, destination,
     read, mark: id => setRead(current => new Set(current).add(id)),
@@ -174,7 +176,10 @@ export function Access({ children }: { children: Render }) {
   if (client && session) return <Verified key={session.access_token} session={session} api={client}>{children}</Verified>
   if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply close={()=>setApplying(false)}/></Suspense>
   return <main className="access">
-    <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+    <div className="access-bar">
+      <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+      <ThemeSwitcher />
+    </div>
     {!client ? <p role="alert">Staff sign-in is not configured. Contact your administrator.</p>
       : session === undefined ? <p role="status">Checking session…</p> : <SignIn api={client}/>}
     <button onClick={()=>setApplying(true)}>Apply for an organization</button>
