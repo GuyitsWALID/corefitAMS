@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
-import { Camera, Search, ShieldAlert, UserCheck, UserRound, UserRoundPlus } from 'lucide-react'
+import { Camera, CheckCircle2, GitMerge, Search, ShieldAlert, UserCheck, UserRound, UserRoundPlus } from 'lucide-react'
 import { tr } from './i18n'
+import { loadCases, saveCases, type IdentityState, type ProvisionalAttempt } from './identity-cases'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 export interface AthleteRecord {
@@ -14,14 +15,16 @@ export interface AthleteRecord {
   dob: string
   branch: string
   status: 'active' | 'provisional'
+  identity_state: IdentityState
   photo_mode: 'granted' | 'declined'
   photo_name?: string
   exception_status: 'none' | 'pending_review' | 'approved'
   exception_method?: string
+  matched_ams?: string
+  attempts: ProvisionalAttempt[]
+  escalation_reason?: string
 }
 
-// Synthetic external registry entries used ONLY for private lookup preview.
-// They are never listed in the organization roster.
 const externalDirectory = [
   { ams_number: 'AMS-2026-0101', given_name: 'Dawit', father_name: 'Bekele', grandfather_name: 'Tadesse', dob: '2012-04-15' },
   { ams_number: 'AMS-2026-0202', given_name: 'Hanna', father_name: 'Girma', grandfather_name: 'Alemu', dob: '2011-09-03' },
@@ -39,7 +42,7 @@ type LookupOutcome =
   | { kind: 'not_found' }
   | { kind: 'invalid_code' }
   | { kind: 'confirmed'; ams_number: string }
-  | { kind: 'possible_duplicate' }
+  | { kind: 'possible_duplicate'; matched_ams: string }
   | { kind: 'clear' }
 
 export default function Athletes({ account, target, am, ethiopic }: {
@@ -61,6 +64,8 @@ export default function Athletes({ account, target, am, ethiopic }: {
   const [photoFile, setPhotoFile] = useState('')
   const [exceptionMethod, setExceptionMethod] = useState('In-person guardian verification')
   const [status, setStatus] = useState('')
+  const [escalatingId, setEscalatingId] = useState<string | null>(null)
+  const [escalationReason, setEscalationReason] = useState('')
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -69,6 +74,10 @@ export default function Athletes({ account, target, am, ethiopic }: {
     .formatToParts(new Date(dob)).find(p => p.type === 'year')?.value) : 0
   const useEthiopian = ethiopic && ethiopicSupported && (!dob || (ethYear >= 1900 && ethYear <= 2099))
   const isAdmin = target.role === 'organization_administrator'
+
+  const stateLabel = (state: IdentityState) => am
+    ? ({ unverified: 'ያልተረጋገጠ', pending_review: 'ግምገማ ይጠብቃል', verified: 'የተረጋገጠ', disputed: 'የተከራከረ · ለሲስተም አስተዳዳሪ ተልኳል' }[state])
+    : ({ unverified: 'Unverified', pending_review: 'Pending review', verified: 'Verified', disputed: 'Disputed · Awaiting System Administrator review' }[state])
 
   function persist(next: AthleteRecord[], message: string) {
     setRoster(next)
@@ -99,11 +108,11 @@ export default function Athletes({ account, target, am, ethiopic }: {
       setStatus(t('Enter an AMS number or complete all three name fields and date of birth to check identity.', 'ማንነትን ለመፈተሽ የ AMS ቁጥር ያስገቡ ወይም ሦስቱን የስም መስኮች እና የትውልድ ቀን ይሙሉ።'))
       return
     }
-    const dup = [...roster, ...externalDirectory].some(
+    const dup = [...roster, ...externalDirectory].find(
       r => r.given_name.toLowerCase() === g && r.father_name.toLowerCase() === f &&
         r.grandfather_name.toLowerCase() === gf && r.dob === dob
     )
-    setLookup(dup ? { kind: 'possible_duplicate' } : { kind: 'clear' })
+    setLookup(dup ? { kind: 'possible_duplicate', matched_ams: dup.ams_number ?? 'AMS-2026-0101' } : { kind: 'clear' })
   }
 
   function register(provisional: boolean) {
@@ -133,10 +142,13 @@ export default function Athletes({ account, target, am, ethiopic }: {
       dob,
       branch: scopeLabel(target),
       status: provisional ? 'provisional' : 'active',
+      identity_state: provisional ? 'pending_review' : (lookup.kind === 'confirmed' ? 'verified' : 'unverified'),
       photo_mode: photoMode,
       photo_name: photoMode === 'granted' ? photoFile.trim() : undefined,
       exception_status: photoMode === 'declined' ? (isAdmin ? 'approved' : 'pending_review') : 'none',
       exception_method: photoMode === 'declined' ? exceptionMethod.trim() : undefined,
+      matched_ams: lookup.kind === 'possible_duplicate' ? lookup.matched_ams : undefined,
+      attempts: [],
     }
     persist(
       [record, ...roster],
@@ -150,6 +162,68 @@ export default function Athletes({ account, target, am, ethiopic }: {
     setLookupCode('')
     setPhotoFile('')
     setLookup({ kind: 'idle' })
+  }
+
+  function addProvisionalAttempt(id: string) {
+    const next = roster.map(item => item.id !== id ? item : {
+      ...item,
+      attempts: [...item.attempts, {
+        id: crypto.randomUUID(),
+        test: '20m Sprint',
+        value: '3.42 s',
+        status: (item.status === 'provisional' ? 'pending' : 'official') as 'pending' | 'official'
+      }]
+    })
+    persist(next, t('Provisional attempt recorded as pending until identity verification.', 'ጊዜያዊ ሙከራ ማንነት እስኪረጋገጥ በመጠባበቅ ላይ ተመዝግቧል።'))
+  }
+
+  function resolveLocally(id: string, mode: 'distinct' | 'merge') {
+    const next = roster.map(item => {
+      if (item.id !== id) return item
+      const targetAms = mode === 'merge'
+        ? (item.matched_ams ?? 'AMS-2026-0101')
+        : (item.ams_number ?? `AMS-2026-${String(2000 + roster.length)}`)
+      return {
+        ...item,
+        status: 'active' as const,
+        identity_state: 'verified' as const,
+        ams_number: targetAms,
+        attempts: item.attempts.map(a => ({ ...a, status: 'official' as const }))
+      }
+    })
+    persist(
+      next,
+      mode === 'merge'
+        ? t('Identity merged without losing provisional attempts.', 'ጊዜያዊ ሙከራዎች ሳይጠፉ ማንነቱ ተዋህዷል።')
+        : t('Distinct identity verified and provisional attempts promoted.', 'የተለየ ማንነት ተረጋግጧል፤ ጊዜያዊ ሙከራዎችም ጸድቀዋል።')
+    )
+  }
+
+  function escalateDispute(item: AthleteRecord) {
+    const reason = escalationReason.trim()
+    if (!reason) return setStatus(t('Enter a reason before escalating a disputed identity.', 'የተከራከረ ማንነትን ከመላክዎ በፊት ምክንያት ያስገቡ።'))
+    const next = roster.map(r => r.id !== item.id ? r : {
+      ...r,
+      identity_state: 'disputed' as const,
+      escalation_reason: reason
+    })
+    const cases = loadCases()
+    const fullName = `${item.given_name} ${item.father_name} ${item.grandfather_name}`
+    const existing = cases.find(c => c.athlete_id === item.id)
+    if (!existing) {
+      saveCases([{
+        id: crypto.randomUUID(),
+        athlete_id: item.id,
+        athlete_name: fullName,
+        organization_name: target.organization_name,
+        reason,
+        status: 'escalated',
+        provisional_attempts: item.attempts.length
+      }, ...cases])
+    }
+    setEscalatingId(null)
+    setEscalationReason('')
+    persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
   }
 
   return <div className="split-layout">
@@ -174,8 +248,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
             <Search aria-hidden="true"/>{t('Check existing identity', 'ነባር ማንነትን አረጋግጥ')}
           </button>
         </div>
-        {lookup.kind === 'invalid_code' && <p role="alert">{t('No matching identity found for that code.', 'ለዚያ ኮድ የሚዛመድ ማንነት አልተገኘም።')}</p>}
-        {lookup.kind === 'not_found' && <p role="alert">{t('No matching identity found for that code.', 'ለዚያ ኮድ የሚዛመድ ማንነት አልተገኘም።')}</p>}
+        {(lookup.kind === 'invalid_code' || lookup.kind === 'not_found') && <p role="alert">{t('No matching identity found for that code.', 'ለዚያ ኮድ የሚዛመድ ማንነት አልተገኘም።')}</p>}
         {lookup.kind === 'confirmed' && <div className="callout" role="status">
           <UserCheck aria-hidden="true"/> {t('Confirmed AMS identity:', 'የተረጋገጠ የ AMS ማንነት፡')} <strong>{lookup.ams_number}</strong>. {t('Add an enrolment below without exposing other organization records.', 'የሌሎች ድርጅቶች መዝገብ ሳይታይ ከታች ምዝገባ ያክሉ።')}
         </div>}
@@ -255,12 +328,64 @@ export default function Athletes({ account, target, am, ethiopic }: {
             {item.status === 'provisional' ? t('Provisional · Pending review', 'ጊዜያዊ · ግምገማ ይጠብቃል') : (item.ams_number ?? 'AMS')}
           </span>
         </div>
+        <p>{t('Identity status', 'የማንነት ሁኔታ')}: <strong>{stateLabel(item.identity_state)}</strong></p>
         <p>{t('DOB', 'የትውልድ ቀን')}: {item.dob} · {item.branch}</p>
         <p>
           {item.photo_mode === 'granted'
             ? `${t('Photo', 'ፎቶ')}: ${item.photo_name}`
             : `${t('Neutral avatar · Photo exception', 'ገለልተኛ አምሳያ · የፎቶ ልዩ ፈቃድ')} (${item.exception_status === 'approved' ? t('Approved', 'ጸድቋል') : t('Pending review', 'ግምገማ ይጠብቃል')}) · ${item.exception_method}`}
         </p>
+
+        {item.status === 'provisional' && (
+          <div className="callout">
+            {t('Official results are unavailable while identity verification is pending. Recorded attempts are preserved as pending.', 'የማንነት ማረጋገጫ እስኪጠናቀቅ ኦፊሴላዊ ውጤቶች አይገኙም። የተመዘገቡ ሙከራዎች በመጠባበቅ ላይ ይቀመጣሉ።')}
+          </div>
+        )}
+
+        {item.attempts.length > 0 && (
+          <p>{t('Attempts preserved', 'የተቀመጡ ሙከራዎች')}: {item.attempts.length} ({item.attempts.map(a => `${a.test} ${a.value} · ${a.status === 'pending' ? t('Pending', 'በመጠባበቅ ላይ') : t('Official', 'ኦፊሴላዊ')}`).join(', ')})</p>
+        )}
+
+        <div className="actions">
+          {item.status === 'provisional' && (
+            <button type="button" className="secondary" onClick={() => addProvisionalAttempt(item.id)}>
+              {t('Record provisional attempt', 'ጊዜያዊ ሙከራ መዝግብ')}
+            </button>
+          )}
+          {isAdmin && item.identity_state !== 'verified' && item.identity_state !== 'disputed' && <>
+            <button type="button" className="secondary" onClick={() => resolveLocally(item.id, 'distinct')}>
+              <CheckCircle2 aria-hidden="true"/>{t('Confirm distinct identity', 'የተለየ ማንነት አረጋግጥ')}
+            </button>
+            {item.matched_ams && (
+              <button type="button" className="secondary" onClick={() => resolveLocally(item.id, 'merge')}>
+                <GitMerge aria-hidden="true"/>{t('Confirm merge', 'ማዋሃድን አረጋግጥ')}
+              </button>
+            )}
+            <button type="button" className="secondary" onClick={() => setEscalatingId(item.id)}>
+              <ShieldAlert aria-hidden="true"/>{t('Escalate dispute', 'ክርክርን አሳልፍ')}
+            </button>
+          </>}
+        </div>
+
+        {isAdmin && escalatingId === item.id && (
+          <div className="setup-step">
+            <label>{t('Escalation reason', 'የማሳለፊያ ምክንያት')}
+              <input
+                value={escalationReason}
+                placeholder={t('Conflicting identity details across organizations', 'በድርጅቶች መካከል የሚጋጭ የማንነት መረጃ')}
+                onChange={e => setEscalationReason(e.target.value)}
+              />
+            </label>
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button type="button" className="primary" onClick={() => escalateDispute(item)}>
+                {t('Submit escalation', 'ማሳለፊያ ላክ')}
+              </button>
+              <button type="button" className="secondary" onClick={() => setEscalatingId(null)}>
+                {t('Cancel', 'ሰርዝ')}
+              </button>
+            </div>
+          </div>
+        )}
       </article>)}
     </section>
   </div>

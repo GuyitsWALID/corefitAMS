@@ -381,6 +381,12 @@ try {
   await click('Continue provisionally')
   await see('Provisional · Pending review')
   await page.getByText(/Neutral avatar · Photo exception/).waitFor()
+  await page.getByText(/Official results are unavailable while identity verification is pending/).waitFor()
+  await click('Record provisional attempt')
+  await page.getByText(/Attempts preserved: 1 .*Pending/).waitFor()
+  await click('Confirm merge')
+  await page.getByText(/Attempts preserved: 1 .*Official/).waitFor()
+  await page.getByText('Identity merged without losing provisional attempts.').waitFor()
   await click('Photo permitted')
   await page.getByLabel('Given name').fill('Abebe')
   await page.getByLabel("Father's name",{exact:true}).fill('Tilahun')
@@ -389,7 +395,11 @@ try {
   await page.getByLabel('Profile photo filename').fill('abebe.jpg')
   await click('Create athlete enrolment')
   await see('Abebe Tilahun Kebede')
-  console.log('Stage 4.1 three-part name, DOB, photo exception and private lookup passed')
+  await click('Escalate dispute')
+  await page.getByLabel('Escalation reason').fill('Conflicting birth year in district record')
+  await click('Submit escalation')
+  await page.getByText(/Disputed · Awaiting System Administrator review/).waitFor()
+  console.log('Stage 4.1 and 4.2 provisional review, merge attempt preservation and escalation passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
@@ -416,7 +426,11 @@ try {
   await page.getByRole('alert').waitFor()
   await click('Cancel')
   await see('Organizations (2)')
-  console.log('Public application, restricted approval, direct creation and duplicate prevention passed')
+  await click('Identity resolution')
+  await page.getByText(/Abebe Tilahun Kebede/).waitFor()
+  await click('Resolve as distinct')
+  await see('Resolved · Distinct')
+  console.log('Public application, restricted approval, direct creation, duplicate prevention and identity escalation resolution passed')
   await click('Sign out everywhere')
   verified=false
   await signIn('synthetic')

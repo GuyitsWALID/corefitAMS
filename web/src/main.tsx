@@ -11,7 +11,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -26,6 +26,7 @@ const actionIcons: Record<string, ComponentType> = {
   entry: Timer,
   finalize: ClipboardCheck,
   organizations: Building2,
+  identity: Fingerprint,
   notifications: Bell,
   accept: KeyRound,
   setup: SlidersHorizontal,
@@ -57,6 +58,7 @@ const Athletes = lazy(() => import('./athletes'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
+const IdentityResolution = lazy(() => import('./identity-resolution'))
 const Notifications = lazy(() => import('./notifications'))
 
 const guide = [
@@ -95,7 +97,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   ].filter(([action]) => can(action)) as Array<[string, string]>
   if (can('register_athletes')) actions.unshift(['athletes', t('Athletes', 'አትሌቶች')])
   if (scopes.length) actions.unshift(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
-  if (systemAdmin) actions.push(['organizations', t('Organizations', 'ድርጅቶች')])
+  if (systemAdmin) actions.push(['organizations', t('Organizations', 'ድርጅቶች')], ['identity', t('Identity resolution', 'የማንነት ውሳኔ')])
   actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
   actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
   const administrator = target?.role === 'organization_administrator'
@@ -116,7 +118,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const navGroups = [
     {
       label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'athletes', 'entry', 'finalize', 'organizations'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'athletes', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
     },
     {
       label: t('Management', 'አስተዳደር'),
@@ -217,6 +219,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <Setup storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
         </Suspense> :
           !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations am={am}/></Suspense> :
+          !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution am={am}/></Suspense> :
           !help && view==='notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
           <Notifications account={account} items={items} read={read} connected={notices !== undefined}
             mark={mark} open={item=>refresh(item.assignment_id,item)} am={am}/>
