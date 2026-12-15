@@ -93,10 +93,11 @@ export function Invitations({api, target}: {api:SupabaseClient, target:Workspace
   useEffect(()=>{ void run() },[target])
   const options = ['performance_coach','head_coach','organization_administrator']
   if (branch_id) options.push('branch_manager')
-  return <section className="panel">
+  return <div className="split-layout">
+  <section className="panel">
     <h2>Staff invitations</h2>
     <p>{target.organization_name} · {scopeLabel(target)}</p>
-    <p>Pending invitations receive one reminder after three days and expire after seven. Resending replaces the previous code.</p>
+    <div className="callout">Pending invitations receive one reminder after three days and expire after seven. Resending replaces the previous code.</div>
     <form onSubmit={event=>{
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -109,29 +110,39 @@ export function Invitations({api, target}: {api:SupabaseClient, target:Workspace
         <label>Staff role<select aria-label="Staff role" value={role} onChange={e=>setRole(e.target.value)}>
           {options.map(name=><option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}
         </select></label>
+        <div className="permissions-grid">
         {['entry','finalize','manage_invitations'].filter(a=>target.actions.includes(a)
           && (a!=='manage_invitations'||role==='organization_administrator')).map(a=>
           <label className="check" key={a}><input type="checkbox" name="action" value={a}/>{a.replaceAll('_',' ')}</label>)}
+        </div>
         <button className="primary">Issue invitation</button>
       </fieldset>
     </form>
+  </section>
+  <section className="panel">
+    <div className="row-card-head">
+      <h2>Invitation list</h2>
+      <button className="secondary" disabled={busy} onClick={()=>run()}>Refresh invitations</button>
+    </div>
     {busy && <p role="status">Checking invitations…</p>}
     {error && <p role="alert">Unable to confirm the change. Refresh invitation status before retrying.</p>}
-    <button disabled={busy} onClick={()=>run()}>Refresh invitations</button>
     <label>Show<select value={filter} onChange={e=>setFilter(e.target.value)}>
       {['all','pending','accepted','expired','revoked','superseded','failed delivery'].map(s=><option key={s}>{s}</option>)}
     </select></label>
     {!busy && !error && !rows.length && <p>No invitations in this scope.</p>}
     {rows.filter(row=>filter==='all'||filter===row.state||(filter==='failed delivery'&&row.delivery_status==='failed'))
-      .map(row=><article key={row.invitation_id}>
-        <strong>{row.email}</strong>
+      .map(row=><div className="row-card" key={row.invitation_id}>
+        <div className="row-card-head">
+          <strong>{row.email}</strong>
+          <span className="pill">{row.state} · {row.delivery_status}</span>
+        </div>
         <p>{row.role.replaceAll('_',' ')} · {row.actions.join(', ')}</p>
         <p>Status: {row.state} · Delivery: {row.delivery_status}</p>
         <p>Expiry (UTC) {row.expires_at}</p>
         {row.state==='pending' && <div className="actions">
-          {(['resend','revoke'] as const).map(operation=><button key={operation} disabled={busy}
+          {(['resend','revoke'] as const).map(operation=><button className="secondary" key={operation} disabled={busy}
             onClick={()=>run({operation,invitation_id:row.invitation_id})}>{operation==='resend'?'Resend':'Revoke'}</button>)}
         </div>}
-      </article>)}
-  </section>
+      </div>)}
+  </section></div>
 }

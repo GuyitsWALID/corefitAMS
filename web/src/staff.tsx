@@ -104,21 +104,23 @@ export default function StaffEditor({ account, target }: {account:string,target:
       </div>
       <h3>Permissions</h3>
       <p>Locked actions fall outside your assignment or the selected role.</p>
+      <div className="permissions-grid">
       {Object.entries(permissions).map(([action,label])=><label className="check" key={action}>
         <input type="checkbox" disabled={!allowed(draft.role,action)} checked={draft.actions.includes(action)}
           onChange={e=>change({actions:e.target.checked?[...draft.actions,action]:draft.actions.filter(a=>a!==action)})}/>{label}
       </label>)}
-      <button type="button" onClick={()=>change({actions:defaults(draft.role)})}>Reset permissions</button>
-      <p>Preview · {title(draft.role)} · {draft.branch} / {draft.site || 'Choose site'} / {draft.team || 'All teams at this site'}</p>
+      </div>
+      <button className="secondary" type="button" onClick={()=>change({actions:defaults(draft.role)})}>Reset permissions</button>
+      <div className="callout">Preview · {title(draft.role)} · {draft.branch} / {draft.site || 'Choose site'} / {draft.team || 'All teams at this site'}</div>
       <div className="actions"><button className="primary">Save assignment</button>
-        {directory.assignments.some(a=>a.id===draft.id) && <button type="button" onClick={()=>{
+        {directory.assignments.some(a=>a.id===draft.id) && <button className="secondary" type="button" onClick={()=>{
           if (persist({...directory,assignments:directory.assignments.filter(a=>a.id!==draft.id)},'Assignment revoked.')) setDraft(fresh())
         }}>Revoke assignment</button>}</div>
     </form>
     <p role="status">{message}</p>
     <article><h3>Locations and teams</h3>
       <p>New sites belong to {draft.branch}. Teams can use more than one location.</p>
-      <div className="org-grid">
+      <div className="locations-grid">
         {!target.branch_id && add('Branch')}
         {!target.site_id && add('Site')}
         {!target.team_id && add('Team')}

@@ -55,25 +55,33 @@ export default function Notifications({ account, items, connected, read, mark, o
     finally { setRequesting(false) }
   }
   const unread = items.filter(item=>!item.read_at && !read.has(item.id))
-  return <>
+  return <div className="split-layout">
   <section className="panel">
-    <h2>History</h2>
-    {!connected ? <p>Notification history is not connected yet.</p> :
-      <p role="status">{unread.length} unread · {items.length} total</p>}
-    {items.map(item=><article key={item.id}>
-      <strong>{labels[item.required_action]}</strong>
+    <div className="row-card-head">
+      <h2>History</h2>
+      {connected && <span className="pill" role="status">{unread.length} unread · {items.length} total</span>}
+    </div>
+    {!connected && <p>Notification history is not connected yet.</p>}
+    {connected && !items.length && <p>No notifications in this workspace.</p>}
+    {items.map(item=><div className="row-card" key={item.id}>
+      <div className="row-card-head">
+        <strong>{labels[item.required_action]}</strong>
+        {item.read_at || read.has(item.id) ? <span className="pill">Read</span> : <span className="pill pill-accent">Unread</span>}
+      </div>
       <p>{item.category} · Due <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
       <div className="actions">
-        <button onClick={()=>open(item)}>Open workspace task</button>
-        {item.read_at || read.has(item.id) ? <span>Read</span> : <button onClick={()=>mark(item.id)}>Mark as read</button>}
+        <button className="secondary" onClick={()=>open(item)}>Open workspace task</button>
+        {!(item.read_at || read.has(item.id)) && <button onClick={()=>mark(item.id)}>Mark as read</button>}
       </div>
-    </article>)}
+    </div>)}
   </section>
   <section className="panel">
     <h2>Notification preferences</h2>
     <p>These settings apply to this tab. Account sync, email summaries and push delivery are not connected yet.</p>
-    <label className="check"><input disabled checked type="checkbox" readOnly/>Security and administrative notices</label>
-    <p>Essential notices stay on even when optional alerts are off.</p>
+    <div className="callout">
+      <label className="check"><input disabled checked type="checkbox" readOnly/>Security and administrative notices</label>
+      <p>Essential notices stay on even when optional alerts are off.</p>
+    </div>
     <fieldset disabled={requesting}>
       <legend>Optional email alerts</legend>
       {categories.map(category=><label className="check" key={category}>
@@ -85,13 +93,13 @@ export default function Notifications({ account, items, connected, read, mark, o
         onChange={e=>change({summary:e.target.value as Schedule})}>
         {['Off','Daily','Weekly'].map(period=><option key={period}>{period}</option>)}
       </select></label>
-      {choices.summary !== 'Off' && <p>{choices.summary} summary preview · {choices.email.length
-        ? choices.email.join(', ') : 'No optional alerts selected'}. Essential notices stay separate.</p>}
+      {choices.summary !== 'Off' && <div className="callout">{choices.summary} summary preview · {choices.email.length
+        ? choices.email.join(', ') : 'No optional alerts selected'}. Essential notices stay separate.</div>}
       {permission==='unsupported' ? <p>Browser push is unavailable.</p> :
         permission==='denied' ? <p>Push blocked. Change browser permissions to opt in.</p> :
-        choices.push && permission==='granted' ? <button onClick={()=>change({push:false})}>Turn off push preference</button>
-          : <button onClick={optIn}>Allow browser notifications</button>}
+        choices.push && permission==='granted' ? <button className="secondary" onClick={()=>change({push:false})}>Turn off push preference</button>
+          : <button className="primary" onClick={optIn}>Allow browser notifications</button>}
     </fieldset>
     <p role="status">{message}</p>
-  </section></>
+  </section></div>
 }

@@ -38,8 +38,8 @@ function ThemeOption({
       {isActive && (
         <motion.div
           layoutId="theme-option"
-          transition={{ type: "spring", bounce: 0.3, duration: 0.6 }}
-          className="absolute inset-0 rounded-full border border-zinc-200 bg-teal-50/70 dark:border-zinc-700 dark:bg-teal-950/60"
+          transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+          className="absolute inset-0 rounded-full border border-zinc-200/90 bg-zinc-100/80 dark:border-zinc-700 dark:bg-zinc-800/80"
         />
       )}
     </button>

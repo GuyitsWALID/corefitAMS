@@ -2,17 +2,19 @@
 
 Use the [decision log](CORE-FIT-DECISION-LOG.md) and [PRD acceptance checks](CORE-FIT-PRD.md#product-requirements-and-acceptance-checks) for approved behavior and the [build sequence](CORE-FIT-BUILD-START.md#development-sequence) for delivery order. This guide describes intended behavior. Check the current migrations and tested contracts before calling an API. Flag discrepancies before implementing the affected workflow.
 
-## Relationship to Core Fit Gym Management
+## Visual system and interaction craft
 
-Use the original Core Fit gym application as the visual reference. Its source uses Inter for interface text and Outfit for headings, a muted teal accent, a light dashboard canvas, white panels, and a collapsible navigation sidebar. On phones, the sidebar becomes a drawer with a sticky header. The original's `src/index.css`, `src/components/layout/DashboardLayout.tsx` and `src/components/layout/Sidebar.tsx` establish these conventions.
+Core Fit AMS uses an Apple-inspired fluid interface direction built on Tailwind CSS, shadcn UI conventions, Lucide icons, and Motion springs. Every screen prioritizes immediate pointer-down response, spatial clarity, optical typography, and restrained neutral surfaces over decorative chrome.
 
 | Element | AMS direction |
 | --- | --- |
-| Typography | Outfit for page and section headings. Inter for navigation, labels, forms and tables. |
-| Color | Begin with the original muted teal hue (174°) and light neutral surfaces. Use darker text for primary actions or a darker button tone where needed for legibility. Match semantic colors for success, warnings and errors, with a text or icon cue. |
-| Surfaces | White panels over a light gray page, subtle borders and the original 0.75rem base radius. Use cards for bounded tasks and tables for scanning records. |
-| Navigation | Collapsible sidebar on desktop, sticky header and slide-out drawer on phones. Put the active organization and, where relevant, branch and site in the header. Show links by assigned role and verify access on the server. |
-| Controls | Reuse the visual conventions of the original's Tailwind, shadcn and Lucide stack. Use labeled inputs, keyboard focus, and explicit feedback for saving, empty states and failures. |
+| Typography | Platform system UI sans (`-apple-system`, `SF Pro Text/Display`, `system-ui`) with `font-optical-sizing: auto` and `'Noto Sans Ethiopic'` for Amharic (`:lang(am)`). Use size-specific tracking (tight negative tracking on large headings, neutral body, slightly positive uppercase eyebrows) and inverse leading. Scale spacing in `rem` so user text-size preferences work cleanly. |
+| Color & themes | Support **System**, **Light**, and **Dark** themes via an accessible header theme switcher (`next-themes`). Light mode uses a neutral `#f5f5f7` canvas, pure white `#ffffff` grouped cards, `#1d1d1f` ink/primary actions, and `#0071e3` system focus/selection tint. Dark mode uses a **true black** `#000000` canvas, `#0e0e10` / `#161618` elevated surfaces, `#f5f5f7` ink/primary actions, `#0a84ff` focus/selection tint, and hairline `rgba(255, 255, 255, 0.09)` borders—never neon green surfaces or accents. |
+| Materials & depth | Use translucent blurred chrome (`backdrop-filter: blur(20px) saturate(180%)`) for the sticky header so content scrolls beneath it cleanly. Separate structural regions (sidebar, grouped cards) with crisp hairline borders and soft shadows. Respect `prefers-reduced-transparency: reduce` and `prefers-contrast: more`. |
+| Motion & feedback | Give immediate pointer-down press feedback (`scale(0.975)` on `:active`). Use critically damped, interruptible springs (`bounce: 0`, `duration: 0.35s`) for shared-layout indicators (active sidebar pill, theme switcher) and page transitions. Wrap motion in `<MotionConfig reducedMotion="user">` so `prefers-reduced-motion: reduce` falls back cleanly. |
+| Navigation | Collapsible sidebar on desktop, sticky translucent header and slide-out drawer on phones. Give every navigation destination its own distinct Lucide icon. Put the active workspace/scope status pill and theme switcher in the header. Show links by assigned role and verify access on the server. |
+| Page layouts | Use structured multi-column split layouts on desktop for paired workflows (Notifications history + preferences, Invitations issue form + directory, Getting started preferences + guide), bento widget grids on the Dashboard, segmented tab controls on Organizations, and grouped step cards on Organization setup. |
+| Controls | Use Tailwind, shadcn (`components/ui`) and Lucide conventions. Provide labeled inputs, clear focus rings, segmented filters, status pills, and explicit feedback for saving, empty states and failures. |
 
 ## Mobile delivery
 

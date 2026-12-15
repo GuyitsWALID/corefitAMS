@@ -7,14 +7,13 @@ import { Reminder } from './security'
 import { Access, type Staff } from './access'
 import { lazy, Suspense, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ArrowRight,
   LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck
 } from 'lucide-react'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
-import '@fontsource-variable/inter/index.css'
-import '@fontsource-variable/outfit/index.css'
 import './style.css'
 import { available, scopeLabel } from './workspace'
 
@@ -84,26 +83,36 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
     setHelp(guideOpen)
     drawer.current?.close()
   }
-  const navigation = <>
-    <div className="brand"><img alt="" width="36" height="36" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
+  const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
+  const renderNav = (animated: boolean) => <>
+    <div className="brand"><img alt="" width="34" height="34" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>{platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span></button>
-      <button title="Getting started" aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}><BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span></button>
+      <button title={platform ? 'Platform workspace' : 'Assessments'} aria-label={platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>
+        {animated && !help && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+        {platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? 'Platform workspace' : t('Assessments','ምዘናዎች')}</span>
+      </button>
+      <button title="Getting started" aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}>
+        {animated && help && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+        <BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span>
+      </button>
       <div className="nav-divider" aria-hidden="true" />
       {actions.map(([action,label]) => {
         const Icon = actionIcons[action] ?? ClipboardList
+        const active = !help && action===view
         return <button key={action} aria-label={label} title={label}
-          aria-current={!help && action===view ? 'page' : undefined} onClick={() => open(action)}>
-          <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}</button>
+          aria-current={active ? 'page' : undefined} onClick={() => open(action)}>
+          {animated && active && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+          <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
+        </button>
       })}
       {controls}
     </nav>
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
-    <aside>{navigation}</aside>
+    <aside>{renderNav(true)}</aside>
     <dialog ref={drawer} aria-label="Navigation">
       <button className="close" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X/></button>
-      {navigation}
+      {renderNav(false)}
     </dialog>
     <div>
       <header>
@@ -116,7 +125,10 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         </div>
       </header>
       <main>
-        <h1>{title}</h1>
+        <div className="page-head">
+          <span className="page-eyebrow">{organizations.get(org) ?? (platform ? 'Core Fit platform' : 'Workspace')}</span>
+          <h1>{title}</h1>
+        </div>
         <div className="switchers">
           {organizations.size > 1 && <label>Workspace<select aria-label="Workspace" value={org} onChange={event => {
             const id = event.target.value
@@ -134,8 +146,9 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
           </select></label>}
         </div>
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
-        {enroll && <button onClick={enroll}>Set up authenticator</button>}
+        {enroll && <button className="secondary" onClick={enroll}>Set up authenticator</button>}
         {notice && <p role="status">{notice}</p>}
+        <motion.div key={String(help) + ':' + view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
         {!help && view==='dashboard' && scopes.length>0 ? <Suspense fallback={<p>Loading dashboard…</p>}>
           <Dashboard storageKey={layoutKey} scopes={scopes} target={target} open={open}/>
         </Suspense> :
@@ -152,7 +165,7 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
         </Suspense> :
           !help && view==='accept' ? <Accept api={api} finished={finish}/> :
           !help && view==='manage' && manager && target ? <Invitations api={api} target={target}/> :
-          help ? <><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
+          help ? <div className="split-layout"><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
           {(prefs.am ? [
             ['መዳረሻ ይጠይቁ','የሥራ ኢሜይልዎን በመጠቀም ከድርጅትዎ አስተዳዳሪ ግብዣ ይጠይቁ።'],
             ['ዝግጅት ያድርጉ','ቡድኑን፣ ቦታውንና የምዘና ሂደቱን ያረጋግጡ።'],
@@ -160,27 +173,36 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
           ] : guide).map(([label, text], i) => <details key={label} open={i === 0}>
             <summary>{label}<ChevronDown/></summary><p>{text}</p>
           </details>)}
-        </section></> : platform ? <section className="panel">
-          {roles.map((role,i) => <p key={i}>{role.role === 'programme_lead' ? 'Programme Lead' : 'System Administrator'} {role.programme_id}</p>)}
+        </section></div> : platform ? <section className="panel">
+          <h2>Platform access</h2>
+          <p>Authorized roles for the Core Fit platform workspace.</p>
+          {roles.map((role,i) => <div className="row-card" key={i}>
+            <strong>{role.role === 'programme_lead' ? 'Programme Lead' : 'System Administrator'} {role.programme_id}</strong>
+          </div>)}
         </section> : organizations.size ? <section className="panel">
           {target ? <>
-            <h2>{target.organization_name}</h2>
-            <p>{target.role.replaceAll('_',' ')} · {scopeLabel(target)}</p>
-            {view ? <p>{actions.find(([id]) => id === view)?.[1]} · No assigned events.</p>
+            <div className="workspace-summary">
+              <div>
+                <h2>{target.organization_name}</h2>
+                <p>{target.role.replaceAll('_',' ')} · {scopeLabel(target)}</p>
+              </div>
+              <span className="pill pill-accent">{target.actions.length} permitted {target.actions.length === 1 ? 'action' : 'actions'}</span>
+            </div>
+            {view ? <div className="callout">{actions.find(([id]) => id === view)?.[1]} · No assigned events.</div>
               : <p>{can('entry') || can('finalize') ? 'Choose a task from the navigation menu.' : 'No assessment actions assigned in this scope.'}</p>}
           </> : <p>Choose a workspace and assignment scope to continue.</p>}
         </section> : <>
           <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
           <section className="empty">
             <svg aria-hidden="true" viewBox="0 0 200 150" width="180">
-              <ellipse cx="100" cy="87" rx="95" ry="48" fill="var(--teal-soft)"/>
-              <g transform="rotate(-8 98 72)" stroke="var(--teal)" strokeWidth="3">
-                <rect x="57" y="19" width="83" height="109" rx="9" fill="var(--teal-soft)"/>
+              <ellipse cx="100" cy="87" rx="95" ry="48" fill="var(--surface-muted)"/>
+              <g transform="rotate(-8 98 72)" stroke="var(--ink)" strokeWidth="2.5">
+                <rect x="57" y="19" width="83" height="109" rx="9" fill="var(--surface-muted)"/>
                 <rect x="64" y="26" width="69" height="95" rx="5" fill="var(--surface)"/>
-                <rect x="81" y="12" width="35" height="20" rx="5" fill="var(--teal)"/>
+                <rect x="81" y="12" width="35" height="20" rx="5" fill="var(--ink)"/>
                 <path d="M76 51h45M76 66h45M76 81h23M76 96h17" strokeLinecap="round"/>
               </g>
-              <g fill="var(--surface)" stroke="var(--teal)" strokeWidth="4" strokeLinecap="round">
+              <g fill="var(--surface)" stroke="var(--ink)" strokeWidth="3.5" strokeLinecap="round">
                 <path d="M136 73v9m-5-9h10m14 15 6-6"/>
                 <circle cx="136" cy="108" r="26"/><path d="M136 93v15l11 6" fill="none"/>
               </g>
@@ -190,13 +212,16 @@ function App({ account, context, controls, roles, api, finish, notice, destinati
             <button className="primary" onClick={() => show(true)}>{t('How to get access','መዳረሻ እንዴት ይገኛል?')} <ArrowRight/></button>
           </section>
         </>}
+        </motion.div>
       </main>
     </div>
   </div>
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-    <Access>{staff => <App {...staff}/>}</Access>
-  </ThemeProvider>
+  <MotionConfig reducedMotion="user">
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <Access>{staff => <App {...staff}/>}</Access>
+    </ThemeProvider>
+  </MotionConfig>
 )

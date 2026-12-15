@@ -102,21 +102,25 @@ export default function Organizations() {
     <div className="org-toolbar"><p>Local preview · No access grants or outgoing mail.</p>
       <button onClick={()=>setAdding(true)} className="primary"><Plus/>New organization</button></div>
     <section className="panel">
-      <div className="actions">{(['pending','approved','declined'] as const).map(state=>
+      <div className="segmented" role="group" aria-label="Organization status filter">{(['pending','approved','declined'] as const).map(state=>
         <button key={state} aria-pressed={tab===state} onClick={()=>setTab(state)}>
           {{pending:'Applications',approved:'Organizations',declined:'Declined'}[state]} ({rows.filter(row=>row.decision===state).length})
         </button>)}</div>
       {error && <p role="alert">Could not save this decision. Try again.</p>}
       {!visible.length && <p>No {tab} records in this tab.</p>}
-      {visible.map(row=><article key={row.id}>
-        <div className="org-toolbar"><h2><Building2/> {row.name}</h2><small>{row.type} · {row.location}</small></div>
-        <p>Contact · {row.email}</p><p>Primary administrator · {row.administrator} ({row.adminEmail})</p>
-        {row.provision && <p>Main branch · Main site · Administrator invitation prepared</p>}
+      {visible.map(row=><div className="row-card" key={row.id}>
+        <div className="row-card-head">
+          <h2><Building2/> {row.name}</h2>
+          <span className="pill">{row.type} · {row.location}</span>
+        </div>
+        <p>Contact · {row.email}</p>
+        <p>Primary administrator · {row.administrator} ({row.adminEmail})</p>
+        {row.provision && <div className="callout">Main branch · Main site · Administrator invitation prepared</div>}
         {row.decision==='pending' && <div className="actions">
           <button className="primary" onClick={()=>decide(row,'approved')}>Approve application</button>
-          <button onClick={()=>decide(row,'declined')}>Decline</button>
+          <button className="secondary" onClick={()=>decide(row,'declined')}>Decline</button>
         </div>}
-      </article>)}
+      </div>)}
     </section>
   </>
 }

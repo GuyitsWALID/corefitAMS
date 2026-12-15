@@ -36,11 +36,16 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
     } catch { setStatus('Could not save your progress.') }
   }
   return <section className="panel setup">
-    <small>{name} · Local preview</small>
-    <h2>Finish setting up your workspace</h2>
-    <p>Continue where you left off. You can add staff and teams later.</p>
-    <progress aria-label="Setup progress" max={2} value={count}/> {count} of 2 complete
-    <article>
+    <div className="setup-head">
+      <div>
+        <small>{name} · Local preview</small>
+        <h2>Finish setting up your workspace</h2>
+        <p>Continue where you left off. You can add staff and teams later.</p>
+      </div>
+      <span className="pill pill-accent">{count} of 2 complete</span>
+    </div>
+    <progress aria-label="Setup progress" max={2} value={count}/>
+    <div className="setup-step">
       <h3>{info.confirmed ? <CheckCircle2/> : <MapPin/>} Your first location</h3>
       <form className="org-form" onSubmit={e=>{
         e.preventDefault()
@@ -55,21 +60,21 @@ export default function SetupPanel({ storageKey, name, am, exit }: {
         </div>
         <button className="primary">Confirm location</button>
       </form>
-    </article>
-    <article>
+    </div>
+    <div className="setup-step">
       <h3>{info.football?<CheckCircle2/>:<Circle/>} {am?'ስፖርት':'Sports and activities'}</h3>
       <label className="check"><input type="checkbox" checked={info.football}
         onChange={e=>update({football:e.target.checked})}/>{am?'እግር ኳስ':'Football'}</label>
       <div className="sport-list">{sports.map((sport,index)=><label className="check" key={sport}>
         <input disabled type="checkbox"/>{am?amharic[index]:sport} · {am?'በቅርብ ቀን':'Coming soon'}
       </label>)}</div>
-    </article>
-    <article>
+    </div>
+    <div className="setup-step">
       <h3>Optional setup</h3>
       <label className="check"><input type="checkbox" checked={info.individual}
         onChange={e=>update({individual:e.target.checked})}/>Work with individual athletes</label>
       <p>{info.individual?'Teams are optional for individual athletes.':'You can set up teams and staff assignments later.'}</p>
-    </article>
+    </div>
     <p role="status">{status}</p>
     <button className="primary" onClick={exit}>{count===2?'Return to workspace':'Finish later'}</button>
   </section>
