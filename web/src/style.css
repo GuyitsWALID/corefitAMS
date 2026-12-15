@@ -186,12 +186,121 @@
     font-size: 0.875rem;
     background: var(--surface-elevated);
     color: var(--ink);
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease, transform 100ms ease-out;
+  }
+  select {
+    cursor: pointer;
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 15px 15px;
+  }
+  select:hover:not(:disabled) {
+    border-color: var(--tint);
+    background-color: var(--surface-muted);
+  }
+  select:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  select option {
+    background: var(--surface);
+    color: var(--ink);
+    padding: 0.5rem 0.75rem;
   }
   input:focus, select:focus {
     border-color: var(--tint);
     box-shadow: 0 0 0 3px var(--tint-soft);
     outline: none;
+  }
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      background-image: none;
+      padding-right: 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    select::picker-icon {
+      color: var(--ink-muted);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+      margin-left: auto;
+    }
+    select:open::picker-icon {
+      transform: rotate(180deg);
+      color: var(--tint);
+    }
+    ::picker(select) {
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 5px;
+      margin-block: 6px;
+      box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--line);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+      transition: opacity 160ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1), overlay 160ms allow-discrete, display 160ms allow-discrete;
+    }
+    select:open::picker(select) {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    @starting-style {
+      select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.98);
+      }
+    }
+    select option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 9px;
+      padding: 0.5rem 0.75rem;
+      margin: 1px 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--ink);
+      background: transparent;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    select option:hover,
+    select option:focus-visible {
+      background: var(--tint-soft);
+      color: var(--ink);
+      outline: none;
+    }
+    select option:checked {
+      background: var(--active-pill);
+      color: var(--active-pill-ink);
+      font-weight: 600;
+      box-shadow: var(--active-pill-shadow);
+    }
+    select option:checked:hover {
+      background: var(--accent-hover);
+      color: var(--active-pill-ink);
+    }
+    select option:disabled {
+      color: var(--ink-subtle);
+      opacity: 0.55;
+      cursor: default;
+    }
+    select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: var(--active-pill-ink);
+    }
   }
   details { padding: 0.875rem 1.125rem; }
   details + details { border-top: 1px solid var(--line); }
@@ -449,14 +558,18 @@ main {
 .switchers select {
   width: auto;
   min-height: 32px;
-  border: 0;
-  background: var(--surface-muted);
-  border-radius: 7px;
+  border: 1px solid transparent;
+  background-color: var(--surface-muted);
+  border-radius: 8px;
   padding: 0.25rem 0.625rem;
   font-size: 0.8125rem;
   font-weight: 550;
   color: var(--ink);
   max-width: 260px;
+}
+.switchers select:hover:not(:disabled) {
+  border-color: var(--tint);
+  background-color: var(--surface-elevated);
 }
 
 .split-layout {
