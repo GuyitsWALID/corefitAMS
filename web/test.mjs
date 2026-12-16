@@ -484,7 +484,15 @@ try {
   await click('Approve outlier')
   await page.getByText(/Outlier exception approved. Original reading and decision history preserved./).waitFor()
   await page.getByText(/Original reading preserved: 2.74 s/).waitFor()
-  console.log('Stage 5.1-5.3 protocol library, structured scoring and validation exceptions passed')
+  await click('Release notices')
+  await see('Mandatory programme test')
+  await page.getByText(/Standing broad jump is available in your assessment library/).waitFor()
+  await page.getByText(/Deadline: 2026-12-31/).waitFor()
+  await page.getByRole('button',{name:'Try announcing draft'}).first().click()
+  await page.getByText(/Unpublished drafts never generate release notices/).waitFor()
+  await page.getByRole('button',{name:'Retry release notice'}).nth(1).click()
+  await page.getByText(/Retry produced no duplicate/).waitFor()
+  console.log('Stage 5.1-5.4 full protocol library, scoring, validation exceptions and release notices passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

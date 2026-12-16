@@ -50,7 +50,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 5.1 Build research template filters, local duplication and publication preview. (P02, P24, P74)
 - [x] 5.2 Render attempts, splits, bilateral fields and qualitative observations. (P03, P25, P26)
 - [x] 5.3 Show validation reasons, outliers and permitted exception actions. (P73)
-- [ ] 5.4 Show optional and mandatory release notices with equipment and deadlines. (P75, P20)
+- [x] 5.4 Show optional and mandatory release notices with equipment and deadlines. (P75, P20)
 
 ## 6. Assessment events and offline capture
 
@@ -130,3 +130,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 5.2 npm run build and npm test passed (all 12 Playwright suites). Chrome verified attempt-grouped splits (10m, 20m, read-only 10–20m flying split), bilateral left/right hop fields with read-only asymmetry showing Unavailable on missing input, Best overall winning attempt vs Independent best values with source attempt labels, and qualitative observations excluded from aggregate reports. Reviewed DESIGN.md Assessment builder against P03, P25 and P26. Local preview; server scoring engine and persistence remain integration work.
 
 - 5.3 npm run build and npm test passed (all 12 Playwright suites). Chrome verified all six protocol validation outcomes (Valid, Requires review outlier, Valid but incompatible, Protocol deviation, Invalid, Incomplete) beside protocol version and required method, authorized outlier approval preserving original reading and decision history, and blocked overrides for wrong distance or wrong timing method. Reviewed DESIGN.md Assessments against P73. Local preview; server validation rule engine and audit ledger remain integration work.
+
+- 5.4 npm run build and npm test passed (all 12 Playwright suites). Chrome verified Mandatory programme test vs Optional template release notices with equipment, eligibility, deadline, direct link to published version, blocking unpublished drafts from generating notices, and idempotent retry producing no duplicate notice. Reviewed DESIGN.md Assessments against P75 and P20. Local preview; server notice dispatch and subscription delivery remain integration work.

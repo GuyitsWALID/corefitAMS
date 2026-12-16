@@ -6,6 +6,7 @@ import type { WorkspaceAssignment } from './workspace'
 
 const ScoringPreview = lazy(() => import('./scoring-preview'))
 const ValidationExceptions = lazy(() => import('./validation-exceptions'))
+const LibraryNotices = lazy(() => import('./library-notices'))
 
 export interface ProtocolTemplate {
   id: string
@@ -111,7 +112,7 @@ export default function ProtocolLibrary({ account, target, am }: {
   const [draftEquipment, setDraftEquipment] = useState('Cones & stopwatch')
   const [draftUnit, setDraftUnit] = useState('s')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation'>('catalogue')
+  const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation' | 'notices'>('catalogue')
 
   const canAuthor = target.role === 'organization_administrator' || target.role === 'head_coach'
 
@@ -192,10 +193,11 @@ export default function ProtocolLibrary({ account, target, am }: {
 
   const preview = items.find(p => p.id === previewId)
 
-  const tabs: Array<['catalogue' | 'scoring' | 'validation', string]> = [
+  const tabs: Array<['catalogue' | 'scoring' | 'validation' | 'notices', string]> = [
     ['catalogue', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
     ['scoring', t('Structured entry & scoring', 'የተደራጀ ምዝገባ እና ውጤት')],
     ['validation', t('Validation & exceptions', 'ማረጋገጫ እና ልዩ ፈቃዶች')],
+    ['notices', t('Release notices', 'የሕትመት ማሳወቂያዎች')],
   ]
 
   return <>
@@ -215,6 +217,10 @@ export default function ProtocolLibrary({ account, target, am }: {
     ) : section === 'validation' ? (
       <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
         <ValidationExceptions canReview={canAuthor || target.actions.includes('finalize')} am={am} />
+      </Suspense>
+    ) : section === 'notices' ? (
+      <Suspense fallback={<p>{t('Loading release notices…', 'የሕትመት ማሳወቂያዎች በመጫን ላይ…')}</p>}>
+        <LibraryNotices protocols={items} am={am} onOpenProtocol={id => { setPreviewId(id); setSection('catalogue') }} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
