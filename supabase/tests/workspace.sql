@@ -138,6 +138,8 @@ select pg_temp.check_access((select 'register_athletes' = any(actions) from ams_
 rollback to stage3_review;
 \ir ../migrations/20261213001500_athlete_registry.sql
 \ir athlete_registry.sql
+\ir ../migrations/20261213001600_identity_resolution_merges.sql
+\ir identity_merges.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
