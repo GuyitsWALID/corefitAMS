@@ -513,7 +513,19 @@ try {
   await click('Go online')
   await click('Sync pending changes')
   await page.getByText(/Relayed to lead across stations/).waitFor()
-  console.log('Stage 6.1 and 6.2 events, attendance, offline roster, staleness and sync relay passed')
+  await click('Station entry & runs')
+  await click('Save attempt')
+  assert.equal(await page.getByRole('button',{name:'Same run'}).count(),0)
+  await click('Simulate concurrent device save')
+  await click('Same run')
+  await page.getByText(/Confirmed as one agreed physical run/).waitFor()
+  await click('Simulate concurrent device save')
+  await click('Separate runs')
+  await page.getByText(/Recorded as two separate physical runs/).waitFor()
+  await click('Retry last submission')
+  await page.getByText(/no duplicate attempt created/).waitFor()
+  assert.equal(await page.locator('article').count(),4)
+  console.log('Stage 6.1-6.3 events, offline capture and P82 physical attempt disambiguation passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

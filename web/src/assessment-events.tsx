@@ -5,6 +5,7 @@ import { tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const OfflineCapture = lazy(() => import('./offline-capture'))
+const PhysicalAttempts = lazy(() => import('./physical-attempts'))
 
 type AttendanceState = 'present' | 'present_deferred' | 'absent'
 
@@ -71,7 +72,7 @@ export default function AssessmentEvents({ account, target, am }: {
   const [title, setTitle] = useState('')
   const [lead, setLead] = useState('Head Coach Selam')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'events' | 'offline'>('events')
+  const [section, setSection] = useState<'events' | 'offline' | 'attempts'>('events')
 
   const active = events.find(e => e.id === selectedId) ?? events[0]
 
@@ -132,9 +133,10 @@ export default function AssessmentEvents({ account, target, am }: {
   const deferredCount = active.roster.filter(r => r.attendance === 'present_deferred').length
   const absentCount = active.roster.filter(r => r.attendance === 'absent').length
 
-  const tabs: Array<['events' | 'offline', string]> = [
+  const tabs: Array<['events' | 'offline' | 'attempts', string]> = [
     ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
     ['offline', t('Offline & readiness', 'ከመስመር ውጭ እና ዝግጁነት')],
+    ['attempts', t('Station entry & runs', 'የጣቢያ ምዝገባ እና ሩጫዎች')],
   ]
 
   return <>
@@ -150,6 +152,10 @@ export default function AssessmentEvents({ account, target, am }: {
     {section === 'offline' ? (
       <Suspense fallback={<p>{t('Loading offline capture…', 'ከመስመር ውጭ ምዝገባ በመጫን ላይ…')}</p>}>
         <OfflineCapture am={am} />
+      </Suspense>
+    ) : section === 'attempts' ? (
+      <Suspense fallback={<p>{t('Loading station entry…', 'የጣቢያ ምዝገባ በመጫን ላይ…')}</p>}>
+        <PhysicalAttempts am={am} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
