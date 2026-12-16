@@ -6,6 +6,7 @@ import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const OfflineCapture = lazy(() => import('./offline-capture'))
 const PhysicalAttempts = lazy(() => import('./physical-attempts'))
+const EventFinalization = lazy(() => import('./event-finalization'))
 
 type AttendanceState = 'present' | 'present_deferred' | 'absent'
 
@@ -72,7 +73,7 @@ export default function AssessmentEvents({ account, target, am }: {
   const [title, setTitle] = useState('')
   const [lead, setLead] = useState('Head Coach Selam')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'events' | 'offline' | 'attempts'>('events')
+  const [section, setSection] = useState<'events' | 'offline' | 'attempts' | 'finalize'>('events')
 
   const active = events.find(e => e.id === selectedId) ?? events[0]
 
@@ -133,10 +134,11 @@ export default function AssessmentEvents({ account, target, am }: {
   const deferredCount = active.roster.filter(r => r.attendance === 'present_deferred').length
   const absentCount = active.roster.filter(r => r.attendance === 'absent').length
 
-  const tabs: Array<['events' | 'offline' | 'attempts', string]> = [
+  const tabs: Array<['events' | 'offline' | 'attempts' | 'finalize', string]> = [
     ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
     ['offline', t('Offline & readiness', 'ከመስመር ውጭ እና ዝግጁነት')],
     ['attempts', t('Station entry & runs', 'የጣቢያ ምዝገባ እና ሩጫዎች')],
+    ['finalize', t('Confirm & finalize', 'አረጋግጥ እና አጠናቅቅ')],
   ]
 
   return <>
@@ -156,6 +158,10 @@ export default function AssessmentEvents({ account, target, am }: {
     ) : section === 'attempts' ? (
       <Suspense fallback={<p>{t('Loading station entry…', 'የጣቢያ ምዝገባ በመጫን ላይ…')}</p>}>
         <PhysicalAttempts am={am} />
+      </Suspense>
+    ) : section === 'finalize' ? (
+      <Suspense fallback={<p>{t('Loading finalization…', 'ማጠናቀቂያ በመጫን ላይ…')}</p>}>
+        <EventFinalization canFinalize={target.actions.includes('finalize') || target.role === 'organization_administrator'} am={am} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">

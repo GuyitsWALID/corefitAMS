@@ -59,7 +59,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 6.1 Create solo and team events, attendance and station assignment screens. (P08, P27)
 - [x] 6.2 Prepare offline roster, display freshness and record concerns or deferrals. (P28, P78, P81)
 - [x] 6.3 Offer same-run agreement or separate-run ordering only for ambiguous saves. (P82)
-- [ ] 6.4 Show confirmations, conflicts, late submissions and reasoned override. (P04, P29)
+- [x] 6.4 Show confirmations, conflicts, late submissions and reasoned override. (P04, P29)
 
 ## 7. Development and recovery
 
@@ -138,3 +138,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 6.2 npm run build and npm test passed (all 13 Playwright suites). Chrome verified Prepare for offline use, last server refresh and stale restriction warnings, offline deferral recording labeled Saved on this device with explicit notice that drafts stay invisible to the lead until synced, shared-device sign-out warning for pending changes, and sync relay across stations. Reviewed DESIGN.md Assessment events against P28, P78 and P81. Local preview; IndexedDB/service-worker queue and server sync endpoints remain integration work.
 
 - 6.3 npm run build and npm test passed (all 13 Playwright suites). Chrome verified direct unambiguous saves showing no disambiguation prompt, concurrent device saves triggering Same run agreement vs Separate runs chronological ordering (even with equal times), and retrying the last submission with the same request ID producing no duplicate attempt. Reviewed DESIGN.md Assessment events against P82. Local preview; server attempt conflict detection and idempotent commit endpoints remain integration work.
+
+- 6.4 npm run build and npm test passed (all 13 Playwright suites). Chrome verified distinguishing Synced from Confirmed stations, conflict resolution preserving unsaved draft input, Late submissions labeled Pending review until decided, reasoned override listing unconfirmed stations with a required reason, and two post-finalization reconnects keeping official results locked and unchanged. Reviewed DESIGN.md Assessment events against P04 and P29. Local preview; server event finalization lock and correction audit endpoints remain integration work.

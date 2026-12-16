@@ -525,7 +525,19 @@ try {
   await click('Retry last submission')
   await page.getByText(/no duplicate attempt created/).waitFor()
   assert.equal(await page.locator('article').count(),4)
-  console.log('Stage 6.1-6.3 events, offline capture and P82 physical attempt disambiguation passed')
+  await click('Confirm & finalize')
+  await see('Synced (not confirmed)')
+  await see('Pending review')
+  await click('Resolve conflict')
+  await page.getByRole('button',{name:'Confirm station',exact:true}).first().click()
+  await click('Accept late entry')
+  await page.getByLabel('Override reason (required for unconfirmed stations)').fill('Coach phone battery died after full sync')
+  await click('Finalize with reasoned override')
+  await page.getByText(/OFFICIAL-V1-LOCKED/).waitFor()
+  await click('Simulate reconnect after finalization')
+  await click('Simulate reconnect after finalization')
+  await page.getByText(/Reconnected after finalization — official results remain locked and unchanged/).waitFor()
+  console.log('Stage 6.1-6.4 full assessment events, offline capture, P82 runs and reliable finalization passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
