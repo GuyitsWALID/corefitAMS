@@ -110,6 +110,32 @@ rollback to worker_rpc;
 \ir branches_overrides.sql
 \ir ../migrations/20261213001300_workspace_preferences.sql
 \ir workspace_preferences.sql
+\ir ../migrations/20261213001400_stage3_review_fixes.sql
+savepoint stage3_review;
+-- Verify all Stage 3 private helper functions are revoked from web roles
+select pg_temp.check_access(not has_function_privilege('authenticated', 'ams_private.provision_organization_core(uuid,text,text,text,text,text,text)', 'execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated', 'ams_private.is_org_admin(uuid)', 'execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated', 'ams_private.setup_snapshot(uuid)', 'execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated', 'ams_private.permitted_org_widgets(uuid)', 'execute'));
+select pg_temp.check_access(not has_function_privilege('authenticated', 'ams_private.scope_permitted(uuid,uuid,uuid)', 'execute'));
+-- Verify multi_sport_provider accepted and single 'issue' audit event logged on direct provisioning
+insert into auth.users(id, email, email_confirmed_at)
+  values (gen_random_uuid(), 'sys-rev@example.invalid', now()) returning id as sys_rev \gset
+insert into auth.sessions(id, user_id) values (:'sys_rev', :'sys_rev');
+insert into auth.mfa_factors(user_id, status, factor_type) values (:'sys_rev', 'verified', 'totp');
+insert into ams_private.platform_assignments(user_id, role) values (:'sys_rev', 'system_administrator');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'sys_rev', true);
+select set_config('test.claims', '{"aal":"aal2","amr":[{"method":"totp"}]}', true);
+select public.organization_provisioning_command(jsonb_build_object(
+  'operation', 'create_direct', 'request_id', gen_random_uuid(),
+  'name', 'Multi-Sport Hub', 'org_type', 'multi_sport_provider', 'location', 'Addis Ababa',
+  'contact_email', 'ms@example.invalid', 'primary_admin_name', 'MS Admin', 'primary_admin_email', 'ms-admin@example.invalid'
+)) as ms_prov \gset
+reset role;
+select pg_temp.check_access((select count(*) from ams_private.invitation_events where invitation_id = (:'ms_prov'::jsonb->>'invitation_id')::uuid and event = 'issue') = 1);
+select pg_temp.check_access((select 'register_athletes' = any(actions) from ams_private.invitations where id = (:'ms_prov'::jsonb->>'invitation_id')::uuid));
+rollback to stage3_review;
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
