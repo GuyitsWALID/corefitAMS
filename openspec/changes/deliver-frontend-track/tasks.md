@@ -65,7 +65,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-07-development/tasks.md)
 
-- [ ] 7.1 Display source-labelled trends, feedback, objectives and retest dates. (P05, P30, P35)
+- [x] 7.1 Display source-labelled trends, feedback, objectives and retest dates. (P05, P30, P35)
 - [ ] 7.2 Show availability and permitted, conditional or restricted tests by assignment. (P31, P32, P34, P68)
 - [ ] 7.3 Offer latest, best and median pre-injury references with override reason. (P33)
 - [ ] 7.4 Display permitted peer filters and approved performance bands. (P36, P37)
@@ -140,3 +140,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 6.3 npm run build and npm test passed (all 13 Playwright suites). Chrome verified direct unambiguous saves showing no disambiguation prompt, concurrent device saves triggering Same run agreement vs Separate runs chronological ordering (even with equal times), and retrying the last submission with the same request ID producing no duplicate attempt. Reviewed DESIGN.md Assessment events against P82. Local preview; server attempt conflict detection and idempotent commit endpoints remain integration work.
 
 - 6.4 npm run build and npm test passed (all 13 Playwright suites). Chrome verified distinguishing Synced from Confirmed stations, conflict resolution preserving unsaved draft input, Late submissions labeled Pending review until decided, reasoned override listing unconfirmed stations with a required reason, and two post-finalization reconnects keeping official results locked and unchanged. Reviewed DESIGN.md Assessment events against P04 and P29. Local preview; server event finalization lock and correction audit endpoints remain integration work.
+
+- 7.1 npm run build and npm test passed (all 14 Playwright suites). Chrome verified Individual Development Plan strengths/coaching feedback, objectives with baseline, current, target, coach, review period and next retest date, independent objective review marking one goal Achieved while leaving other goals In progress, and source-labelled trends separating Comparable Electronic gate series from Handheld stopwatch (incompatible) series. Reviewed DESIGN.md Development and recovery against P05, P30 and P35. Local preview; server IDP persistence and historical trend APIs remain integration work.

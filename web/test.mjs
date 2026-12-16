@@ -538,6 +538,15 @@ try {
   await click('Simulate reconnect after finalization')
   await page.getByText(/Reconnected after finalization — official results remain locked and unchanged/).waitFor()
   console.log('Stage 6.1-6.4 full assessment events, offline capture, P82 runs and reliable finalization passed')
+  await click('Development & recovery')
+  await see('Separate incompatible series')
+  await page.getByText(/Handheld stopwatch \(incompatible\)/).waitFor()
+  await page.getByLabel('Retest review note').fill('Achieved 3.29 s on electronic gates')
+  await page.getByRole('button',{name:'Mark objective achieved'}).first().click()
+  await page.getByText(/Objective review recorded independently/).waitFor()
+  await see('Achieved')
+  await see('In progress')
+  console.log('Stage 7.1 source-labelled trends, separate incompatible series and independent IDP reviews passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

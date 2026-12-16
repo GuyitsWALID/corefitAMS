@@ -11,7 +11,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -25,6 +25,7 @@ const actionIcons: Record<string, ComponentType> = {
   athletes: UserRoundPlus,
   protocols: BookMarked,
   events: CalendarClock,
+  development: TrendingUp,
   entry: Timer,
   finalize: ClipboardCheck,
   organizations: Building2,
@@ -40,6 +41,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   athletes: 'በግል ማንነት ፍለጋ፣ በሦስት ክፍል ስም እና በፎቶ ልዩ ፈቃድ አትሌቶችን ይመዝግቡ።',
   protocols: 'የጋራ እና አካባቢያዊ የምዘና ፕሮቶኮሎችን፣ መለኪያዎችን እና የውጤት ሕጎችን ይመልከቱ።',
   events: 'ክስተቶችን፣ የጋራ መገኘትን፣ የጣቢያ ምደባን እና ከመስመር ውጭ ምዝገባን ያስተዳድሩ።',
+  development: 'የአትሌቶችን የእድገት ዕቅድ፣ የማገገሚያ ሁኔታ እና የተነጻጻሪ ቡድን ግምገማ ይመልከቱ።',
   entry: 'የተመደቡ ጣቢያዎችን ይክፈቱ እና የአትሌቶችን ሙከራ ይመዝግቡ።',
   finalize: 'የተጠናቀቁ ጣቢያዎችን ይገምግሙ እና ውጤቶችን ያጠናቅቁ።',
   setup: 'ዋና ቦታዎችን፣ ስፖርቶችን እና የድርጅት ዝግጁነትን ያዘጋጁ።',
@@ -51,6 +53,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   athletes: 'Run private AMS lookup, register three-part names, and manage photo exceptions.',
   protocols: 'Browse shared standards, duplicate local drafts, and preview scoring rules.',
   events: 'Run solo or team events, shared attendance, offline capture, and finalization.',
+  development: 'Track source-labelled trends, IDP objectives, recovery readiness, and peer bands.',
   entry: 'Open assigned stations and record athlete attempts.',
   finalize: 'Review completed stations and finalize event results.',
   setup: 'Configure default locations, sports, and organization readiness.',
@@ -63,6 +66,7 @@ const Dashboard = lazy(() => import('./dashboard'))
 const Athletes = lazy(() => import('./athletes'))
 const ProtocolLibrary = lazy(() => import('./protocol-library'))
 const AssessmentEvents = lazy(() => import('./assessment-events'))
+const DevelopmentPlan = lazy(() => import('./development-plan'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
@@ -103,6 +107,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     ['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')],
     ['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')]
   ].filter(([action]) => can(action)) as Array<[string, string]>
+  if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['development', t('Development & recovery', 'እድገት እና ማገገሚያ')])
   if (can('entry') || can('finalize')) actions.unshift(['events', t('Events & capture', 'ክስተቶች እና ምዝገባ')])
   if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
   if (can('register_athletes')) actions.unshift(['athletes', t('Athletes', 'አትሌቶች')])
@@ -128,7 +133,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const navGroups = [
     {
       label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'athletes', 'protocols', 'events', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'athletes', 'protocols', 'events', 'development', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
     },
     {
       label: t('Management', 'አስተዳደር'),
@@ -227,6 +232,9 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         </Suspense> :
           !help && view==='events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
           <AssessmentEvents account={account} target={target} am={am}/>
+        </Suspense> :
+          !help && view==='development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
+          <DevelopmentPlan target={target} am={am}/>
         </Suspense> :
           !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
           <StaffEditor account={account} target={target} am={am}/>
