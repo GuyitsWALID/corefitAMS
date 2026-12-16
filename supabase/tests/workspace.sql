@@ -136,6 +136,8 @@ reset role;
 select pg_temp.check_access((select count(*) from ams_private.invitation_events where invitation_id = (:'ms_prov'::jsonb->>'invitation_id')::uuid and event = 'issue') = 1);
 select pg_temp.check_access((select 'register_athletes' = any(actions) from ams_private.invitations where id = (:'ms_prov'::jsonb->>'invitation_id')::uuid));
 rollback to stage3_review;
+\ir ../migrations/20261213001500_athlete_registry.sql
+\ir athlete_registry.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
