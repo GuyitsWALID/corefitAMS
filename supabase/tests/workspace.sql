@@ -178,6 +178,8 @@ rollback to stage3_review;
 \ir report_exports.sql
 \ir ../migrations/20261213003500_government_reporting_privacy.sql
 \ir government_privacy.sql
+\ir ../migrations/20261213003600_programme_report_releases.sql
+\ir programme_releases.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
