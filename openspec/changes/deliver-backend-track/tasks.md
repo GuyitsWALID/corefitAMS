@@ -56,7 +56,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-06-events/tasks.md)
 
-- [ ] 6.1 Pin protocol versions and enforce roster and event integrity. (P08, P27)
+- [x] 6.1 Pin protocol versions and enforce roster and event integrity. (P08, P27)
 - [ ] 6.2 Revalidate assignment, consent and restrictions on sync with replay protection. (P28, P78, P81)
 - [ ] 6.3 Separate stable capture IDs from ordinals and preserve linked readings. (P82)
 - [ ] 6.4 Lock finalization, invalidate stale confirmations and audit independent corrections. (P04, P29)
@@ -138,3 +138,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 5.3. Added `20261213002300_validation_eligibility.sql` and `supabase/tests/validation_eligibility.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified independent evaluation of `validity_status`, `method_compatible`, `comparability_series`, and `reporting_eligible` (`session_validations` + `protocol_validation_command`), out-of-range readings flagged as `suspicious_pending`, incompatible methods isolated into separate comparability series, and `review_outlier_exception` approving plausible outliers without ever overriding method incompatibility or material-deviation reporting exclusions (P73).
 
 - 5.4. Added `20261213002400_programme_windows_notices.sql` and `supabase/tests/programme_windows.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, `python supabase/tests/target_test.py` (6/6), `deno test` (6/6), and `openspec validate deliver-backend-track --strict`. Verified Programme Lead AAL2 window creation and designated-test assignment (`programme_window_command`), draft announcement rejection, idempotent scoped `staff_notices` delivery (`administrative` mandatory for required windows, `optional` for optional templates, zero notices for non-participating organizations or retries), new administrators reading `list_releases` without receiving an old alert backlog, and P20 `satisfies_window_test` rejecting local sprint copies while accepting compliant designated sessions (P75, P20).
+
+- 6.1. Added `20261213002500_assessment_events.sql` and `supabase/tests/assessment_events.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified solo/group `assessment_events` with pinned published `protocol_versions`, shared `event_roster` attendance (`present` vs `absent`, counting present-but-deferred athletes toward attendance without counting toward test completion), station assignment enforcement rejecting unassigned coaches, independent per-station optimistic concurrency rejecting stale revisions while allowing concurrent station saves, and invalidating station confirmation on new edits (P08, P27).
