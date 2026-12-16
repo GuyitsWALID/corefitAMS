@@ -140,6 +140,8 @@ rollback to stage3_review;
 \ir athlete_registry.sql
 \ir ../migrations/20261213001600_identity_resolution_merges.sql
 \ir identity_merges.sql
+\ir ../migrations/20261213001700_consent_evidence_lifecycle.sql
+\ir consent_evidence.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
