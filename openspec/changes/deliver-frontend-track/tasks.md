@@ -74,7 +74,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-08-reporting/tasks.md)
 
-- [ ] 8.1 Display district coverage, transfer flags and paired changes by window. (P06, P20, P21, P22, P84)
+- [x] 8.1 Display district coverage, transfer flags and paired changes by window. (P06, P20, P21, P22, P84)
 - [ ] 8.2 Build six templates with preview, permitted sections and export actions. (P38, P39)
 - [ ] 8.3 Show insufficient sample and withheld totals consistently on every surface. (P72)
 - [ ] 8.4 Show Programme Lead review, release history and correction indicators. (P84)
@@ -148,3 +148,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 7.3 npm run build and npm test passed (all 16 Playwright suites). Chrome verified 0 through 3 valid comparable pre-injury results, automatic exclusion of incompatible imported Handheld stopwatch readings, Median of 3 shown as Recommended only when all 3 qualify and hidden when <3 qualify, required override reason when confirming an alternative reference while keeping Personal Best visible, and 0-valid fallback showing Pre-injury gap Unavailable with tracking from first authorized recovery assessment. Reviewed DESIGN.md Development and recovery against P33. Local preview; server recovery reference confirmation ledger remains integration work.
 
 - 7.4 npm run build and npm test passed (all 17 Playwright suites). Chrome verified leading with the athlete's own result, unit, date, Personal Best, change and objective, permitted peer cohort filters (age group, position, scope), suppressing cohorts below 10 contributors with Insufficient sample (never zero, underlying count or talent score), displaying approved performance bands in text with reference population, date range and active band version, and preserving immutable historical band versions. Reviewed DESIGN.md Development and recovery against P36 and P37. Local preview; server cohort aggregation and band version catalogue APIs remain integration work.
+
+- 8.1 npm run build and npm test passed (all 18 Playwright suites). Chrome verified Programme reports district coverage (eligible, completed, retest gaps), Bole-to-Yeka mid-cycle transfer counted in Yeka site participation while attributing Cycle 1 paired improvement to Bole baseline and counting once in citywide pairs (58 individual pairs), next-cycle reset in Cycle 2 starting fresh from Yeka baseline (62 individual pairs), citywide median computed from individual pairs, and aggregate quality checks concealing individual results. Reviewed DESIGN.md Programme Lead dashboard against P06, P20, P21, P22 and P84. Local preview; server reporting aggregation APIs remain integration work.

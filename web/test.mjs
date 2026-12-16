@@ -585,6 +585,13 @@ try {
   await page.getByLabel('Comparison scope').selectOption('branch')
   await page.getByText(/n = 14/).waitFor()
   console.log('Stage 7.4 peer cohort suppression (<10), approved performance bands and preserved historical band versions passed')
+  await click('Programme reports')
+  await page.getByText(/Bole → Yeka mid-cycle/).waitFor()
+  await page.getByText(/58 individual pairs/).waitFor()
+  await click('2026 Cycle 2 (Jul → Dec · Next-cycle reset)')
+  await page.getByText(/Next-cycle reset active/).waitFor()
+  await page.getByText(/62 individual pairs/).waitFor()
+  console.log('Stage 8.1 district coverage, Bole-to-Yeka transfer attribution, next-cycle reset and citywide individual-pair median passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
