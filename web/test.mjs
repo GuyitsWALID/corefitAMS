@@ -476,7 +476,15 @@ try {
   await page.getByText(/1.88 s · Attempt 1/).waitFor()
   await page.getByText(/3.38 s · Attempt 2/).waitFor()
   await page.getByText(/excluded from aggregate reports/i).first().waitFor()
-  console.log('Stage 5.1 and 5.2 protocol library, attempts, splits, bilateral fields and scoring passed')
+  await click('Validation & exceptions')
+  await see('Valid but incompatible')
+  await see('Protocol deviation')
+  await page.getByText(/Override disabled — wrong distance or timing method/).first().waitFor()
+  await page.getByLabel('Outlier review reason').fill('Gate calibration confirmed by lead')
+  await click('Approve outlier')
+  await page.getByText(/Outlier exception approved. Original reading and decision history preserved./).waitFor()
+  await page.getByText(/Original reading preserved: 2.74 s/).waitFor()
+  console.log('Stage 5.1-5.3 protocol library, structured scoring and validation exceptions passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

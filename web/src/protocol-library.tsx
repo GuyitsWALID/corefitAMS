@@ -5,6 +5,7 @@ import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const ScoringPreview = lazy(() => import('./scoring-preview'))
+const ValidationExceptions = lazy(() => import('./validation-exceptions'))
 
 export interface ProtocolTemplate {
   id: string
@@ -110,7 +111,7 @@ export default function ProtocolLibrary({ account, target, am }: {
   const [draftEquipment, setDraftEquipment] = useState('Cones & stopwatch')
   const [draftUnit, setDraftUnit] = useState('s')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'catalogue' | 'scoring'>('catalogue')
+  const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation'>('catalogue')
 
   const canAuthor = target.role === 'organization_administrator' || target.role === 'head_coach'
 
@@ -191,9 +192,10 @@ export default function ProtocolLibrary({ account, target, am }: {
 
   const preview = items.find(p => p.id === previewId)
 
-  const tabs: Array<['catalogue' | 'scoring', string]> = [
+  const tabs: Array<['catalogue' | 'scoring' | 'validation', string]> = [
     ['catalogue', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
     ['scoring', t('Structured entry & scoring', 'የተደራጀ ምዝገባ እና ውጤት')],
+    ['validation', t('Validation & exceptions', 'ማረጋገጫ እና ልዩ ፈቃዶች')],
   ]
 
   return <>
@@ -209,6 +211,10 @@ export default function ProtocolLibrary({ account, target, am }: {
     {section === 'scoring' ? (
       <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
         <ScoringPreview am={am} />
+      </Suspense>
+    ) : section === 'validation' ? (
+      <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
+        <ValidationExceptions canReview={canAuthor || target.actions.includes('finalize')} am={am} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
