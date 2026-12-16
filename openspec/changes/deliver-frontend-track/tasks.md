@@ -56,7 +56,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-06-events/tasks.md)
 
-- [ ] 6.1 Create solo and team events, attendance and station assignment screens. (P08, P27)
+- [x] 6.1 Create solo and team events, attendance and station assignment screens. (P08, P27)
 - [ ] 6.2 Prepare offline roster, display freshness and record concerns or deferrals. (P28, P78, P81)
 - [ ] 6.3 Offer same-run agreement or separate-run ordering only for ambiguous saves. (P82)
 - [ ] 6.4 Show confirmations, conflicts, late submissions and reasoned override. (P04, P29)
@@ -132,3 +132,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 5.3 npm run build and npm test passed (all 12 Playwright suites). Chrome verified all six protocol validation outcomes (Valid, Requires review outlier, Valid but incompatible, Protocol deviation, Invalid, Incomplete) beside protocol version and required method, authorized outlier approval preserving original reading and decision history, and blocked overrides for wrong distance or wrong timing method. Reviewed DESIGN.md Assessments against P73. Local preview; server validation rule engine and audit ledger remain integration work.
 
 - 5.4 npm run build and npm test passed (all 12 Playwright suites). Chrome verified Mandatory programme test vs Optional template release notices with equipment, eligibility, deadline, direct link to published version, blocking unpublished drafts from generating notices, and idempotent retry producing no duplicate notice. Reviewed DESIGN.md Assessments against P75 and P20. Local preview; server notice dispatch and subscription delivery remain integration work.
+
+- 6.1 npm run build and npm test passed (all 13 Playwright suites). Chrome verified creating solo and multi-coach team events, shared attendance distinguishing Present · Deferred from Absent, and live station coach assignment with completion counts. Reviewed DESIGN.md Assessment events against P08 and P27. Local tab-scoped preview; server event scheduling and concurrent station persistence remain integration work.

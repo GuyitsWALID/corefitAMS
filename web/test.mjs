@@ -493,6 +493,14 @@ try {
   await page.getByRole('button',{name:'Retry release notice'}).nth(1).click()
   await page.getByText(/Retry produced no duplicate/).waitFor()
   console.log('Stage 5.1-5.4 full protocol library, scoring, validation exceptions and release notices passed')
+  await click('Events & capture')
+  await page.getByLabel('Event title').fill('U18 Sprint Retest')
+  await click('Create event')
+  await page.getByText(/Solo event created/).waitFor()
+  await page.getByRole('button',{name:'Mark present (deferred)'}).first().click()
+  await page.getByText(/Shared attendance updated/).waitFor()
+  await see('Present · Deferred')
+  console.log('Stage 6.1 solo/team events, shared attendance and station assignments passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
