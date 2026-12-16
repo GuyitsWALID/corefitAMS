@@ -142,6 +142,8 @@ rollback to stage3_review;
 \ir identity_merges.sql
 \ir ../migrations/20261213001700_consent_evidence_lifecycle.sql
 \ir consent_evidence.sql
+\ir ../migrations/20261213001800_transfers_and_history_grants.sql
+\ir transfers_history.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
