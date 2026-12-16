@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { motion } from 'motion/react'
 import { CheckCircle2, Target, TrendingUp } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
+
+const RecoveryAvailability = lazy(() => import('./recovery-availability'))
 
 interface TrendPoint {
   id: string
@@ -63,7 +65,7 @@ const initialObjectives: Objective[] = [
 
 export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'idp'>('idp')
+  const [section, setSection] = useState<'idp' | 'recovery'>('idp')
   const [objectives, setObjectives] = useState<Objective[]>(initialObjectives)
   const [reviewNote, setReviewNote] = useState('')
   const [feedback, setFeedback] = useState('Strong upright sprint posture; focus on 0–10m shin angle.')
@@ -87,11 +89,20 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
   return <>
     <div className="segmented" role="group" aria-label={t('Development and recovery sections', 'የእድገት እና የማገገሚያ ክፍሎች')} style={{ marginBottom: '1rem' }}>
       <button type="button" aria-pressed={section === 'idp'} onClick={() => setSection('idp')}>
-        <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />
+        {section === 'idp' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Development & IDP', 'እድገት እና የግል ዕቅድ')}
+      </button>
+      <button type="button" aria-pressed={section === 'recovery'} onClick={() => setSection('recovery')}>
+        {section === 'recovery' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Recovery & availability', 'ማገገሚያ እና ዝግጁነት')}
       </button>
     </div>
 
+    {section === 'recovery' ? (
+      <Suspense fallback={<p>{t('Loading recovery availability…', 'የማገገሚያ ዝግጁነት በመጫን ላይ…')}</p>}>
+        <RecoveryAvailability target={target} am={am}/>
+      </Suspense>
+    ) : (
     <div className="split-layout">
       <section className="panel">
         <div className="row-card-head">
@@ -173,5 +184,6 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
         </div>
       </section>
     </div>
+    )}
   </>
 }

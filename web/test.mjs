@@ -547,6 +547,18 @@ try {
   await see('Achieved')
   await see('In progress')
   console.log('Stage 7.1 source-labelled trends, separate incompatible series and independent IDP reviews passed')
+  await click('Recovery & availability')
+  await click('Station coach (limited view)')
+  await page.getByText(/Private recovery history and clearance controls are concealed/).waitFor()
+  assert.equal(await page.getByText(/Grade 1 right hamstring strain/).count(),0)
+  await click('Authorized recovery staff')
+  await page.getByRole('button',{name:'Record injury-related nonparticipation'}).first().click()
+  await page.getByText(/Recorded Injury-related nonparticipation/).waitFor()
+  await page.getByRole('button',{name:'Record authorized clearance'}).first().click()
+  await page.getByText(/Authorized clearance recorded for one episode/).waitFor()
+  await see('1 active')
+  await see('Active episode')
+  console.log('Stage 7.2 availability, restricted entry, injury nonparticipation, concealed history and independent clearance passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
