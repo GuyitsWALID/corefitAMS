@@ -626,6 +626,16 @@ try {
   await see('Replacement · Supersedes v1.0')
   await see('Original · Preserved')
   console.log('Stage 8.4 Programme Lead review, source correction indicator and replacement release preserving v1.0 passed')
+  await click('Retention & deletion')
+  await page.getByLabel('Decision reason (required for recovery actions)').waitFor()
+  await page.getByText(/Restoration unavailable — irreversible or past recovery expiry/).first().waitFor()
+  await page.getByLabel('Decision reason (required for recovery actions)').fill('Athlete returned within recovery window')
+  await click('Restore recoverable record')
+  await see('Restored')
+  await click('Expired access rehearsal')
+  await page.getByText(/Access expired — deletion records and recovery actions are concealed/).waitFor()
+  await click('Active admin access')
+  console.log('Stage 9.1 category retention, archive/anonymize/permanent deletion, before/after expiry recovery and expired access passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

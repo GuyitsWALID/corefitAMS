@@ -83,7 +83,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../verify-09-verification/tasks.md)
 
-- [ ] 9.1 Show deletion request status and permitted recovery actions. (P48, P49, P70)
+- [x] 9.1 Show deletion request status and permitted recovery actions. (P48, P49, P70)
 - [ ] 9.2 Test phone entry, assistive controls, both languages and interrupted sessions. (P07, P50, P51, P78)
 - [ ] 9.3 Check environment indicators, release smoke tests and error presentation. (P76, P77)
 
@@ -156,3 +156,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 8.3 npm run build and npm test passed (all 20 Playwright suites). Chrome verified effective contributor minimum (10 default, stricter 12/15 options), 10 contributors shown at minimum 10 and suppressed at minimum 12, 9 contributors and 9 pairs consistently labeled Insufficient sample (never zero or underlying count), complementary district subtotal labeled Withheld, disabled overlapping cross-release filters, and identical Insufficient sample and Withheld labels across Preview, Tooltip, PDF and Excel surfaces. Reviewed DESIGN.md Report templates against P72. Local preview; server disclosure suppression and cross-release differencing guards remain integration work.
 
 - 8.4 npm run build and npm test passed (all 21 Playwright suites). Chrome verified Programme Lead district review summary (contributing counts, valid pairs, methods, periods), immutable Release history preserving v1.0 (Original · Preserved), recording a source score correction displaying a Correction indicator, and issuing replacement release v1.1 (Replacement · Supersedes v1.0) without overwriting the original v1.0 record. Reviewed DESIGN.md Programme Lead dashboard against P84. Local preview; server release ledger and correction audit endpoints remain integration work.
+
+- 9.1 npm run build and npm test passed (all 22 Playwright suites). Chrome verified category retention rules (assessment records, ID photos, non-deletable audit logs), Archive vs Anonymization vs Permanent deletion distinction, affected record preview, restoring a recoverable record before expiry with a required decision reason, blocking restoration after expiry or on irreversible records, and concealing deletion records and recovery actions under expired access rehearsal. Reviewed DESIGN.md Retention and deletion against P48, P49 and P70. Local preview; server retention scheduler and recovery audit APIs remain integration work.

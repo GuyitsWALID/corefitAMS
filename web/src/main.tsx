@@ -11,7 +11,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -34,6 +34,7 @@ const actionIcons: Record<string, ComponentType> = {
   notifications: Bell,
   accept: KeyRound,
   setup: SlidersHorizontal,
+  retention: Archive,
   manage: MailPlus,
   staff: Users,
 }
@@ -47,6 +48,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   entry: 'የተመደቡ ጣቢያዎችን ይክፈቱ እና የአትሌቶችን ሙከራ ይመዝግቡ።',
   finalize: 'የተጠናቀቁ ጣቢያዎችን ይገምግሙ እና ውጤቶችን ያጠናቅቁ።',
   setup: 'ዋና ቦታዎችን፣ ስፖርቶችን እና የድርጅት ዝግጁነትን ያዘጋጁ።',
+  retention: 'የምድብ ማቆያ ሕጎችን፣ የስረዛ ጥያቄዎችን፣ ማገገሚያን እና የልቀት ዝግጁነትን ያስተዳድሩ።',
   manage: 'የሠራተኞች ግብዣዎችን ይላኩ፣ እንደገና ይላኩ እና ይከታተሉ።',
   staff: 'የቅርንጫፍ፣ የቦታ፣ የቡድን ወሰን እና የፈቃድ ሚናዎችን ያስተዳድሩ።',
   notifications: 'ያልተነበቡ ማሳወቂያዎችን ይመልከቱ እና ምርጫዎችን ያስተካክሉ።',
@@ -60,6 +62,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   entry: 'Open assigned stations and record athlete attempts.',
   finalize: 'Review completed stations and finalize event results.',
   setup: 'Configure default locations, sports, and organization readiness.',
+  retention: 'Manage category retention rules, deletion requests, recovery, and release readiness.',
   manage: 'Issue, resend, and track staff workspace invitations.',
   staff: 'Manage branch, site, team scopes, and role permissions.',
   notifications: 'Review unread alerts and manage notification preferences.',
@@ -71,6 +74,7 @@ const ProtocolLibrary = lazy(() => import('./protocol-library'))
 const AssessmentEvents = lazy(() => import('./assessment-events'))
 const DevelopmentPlan = lazy(() => import('./development-plan'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
+const RetentionDeletion = lazy(() => import('./retention-deletion'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
@@ -121,7 +125,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
   actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
   const administrator = target?.role === 'organization_administrator'
-  if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')])
+  if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
   const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
   if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
   const open = (id: string) => { setView(id); show(false) }
@@ -142,7 +146,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     },
     {
       label: t('Management', 'አስተዳደር'),
-      items: actions.filter(([id]) => ['setup', 'manage', 'staff'].includes(id))
+      items: actions.filter(([id]) => ['setup', 'retention', 'manage', 'staff'].includes(id))
     },
     {
       label: t('Account', 'መለያ'),
@@ -249,6 +253,9 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         </Suspense> :
           !help && view==='setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
           <Setup storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
+        </Suspense> :
+          !help && view==='retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
+          <RetentionDeletion target={target} am={am}/>
         </Suspense> :
           !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations am={am}/></Suspense> :
           !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution am={am}/></Suspense> :
