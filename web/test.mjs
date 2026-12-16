@@ -674,6 +674,18 @@ try {
   await click('Restore isolated snapshot')
   await page.getByText(/Isolated snapshot restored/).waitFor()
   console.log('Stage 9.3 environment indicators, blocked failed promotion, user-safe errors and isolated snapshot restoration passed')
+  await page.locator('aside').getByRole('button',{name:'Development & recovery'}).click()
+  await click('Athlete access (Phase 2)')
+  await page.getByLabel('Identity verification reference').waitFor()
+  await see('No automatic access')
+  await see('Sibling isolated')
+  await click('Submit personal access request')
+  await click('Reject request')
+  await page.getByText(/Personal access request was rejected/).waitFor()
+  await click('Verify identity & approve transition')
+  await see('Verified transition')
+  await see('3.34 s (2026-06-12)')
+  console.log('Stage 10.1 Phase 2 athlete read-only summary, sibling isolation, birthday without auto-access, rejected request and verified transition passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

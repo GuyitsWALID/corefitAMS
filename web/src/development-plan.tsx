@@ -7,6 +7,7 @@ import type { WorkspaceAssignment } from './workspace'
 const RecoveryAvailability = lazy(() => import('./recovery-availability'))
 const RecoveryReference = lazy(() => import('./recovery-reference'))
 const PeerComparison = lazy(() => import('./peer-comparison'))
+const AthletePortal = lazy(() => import('./athlete-portal'))
 
 interface TrendPoint {
   id: string
@@ -67,7 +68,7 @@ const initialObjectives: Objective[] = [
 
 export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'idp' | 'recovery' | 'reference' | 'peer'>('idp')
+  const [section, setSection] = useState<'idp' | 'recovery' | 'reference' | 'peer' | 'portal'>('idp')
   const [objectives, setObjectives] = useState<Objective[]>(initialObjectives)
   const [reviewNote, setReviewNote] = useState('')
   const [feedback, setFeedback] = useState('Strong upright sprint posture; focus on 0–10m shin angle.')
@@ -106,6 +107,10 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
         {section === 'peer' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Peer comparison', 'የእኩዮች ንጽጽር')}
       </button>
+      <button type="button" aria-pressed={section === 'portal'} onClick={() => setSection('portal')}>
+        {section === 'portal' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Athlete access (Phase 2)', 'የአትሌት መዳረሻ (ምዕራፍ 2)')}
+      </button>
     </div>
 
     {section === 'recovery' ? (
@@ -119,6 +124,10 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
     ) : section === 'peer' ? (
       <Suspense fallback={<p>{t('Loading peer comparison…', 'የእኩዮች ንጽጽር በመጫን ላይ…')}</p>}>
         <PeerComparison target={target} am={am}/>
+      </Suspense>
+    ) : section === 'portal' ? (
+      <Suspense fallback={<p>{t('Loading athlete access…', 'የአትሌት መዳረሻ በመጫን ላይ…')}</p>}>
+        <AthletePortal target={target} am={am}/>
       </Suspense>
     ) : (
     <div className="split-layout">
