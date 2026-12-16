@@ -65,7 +65,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-07-development/tasks.md)
 
-- [ ] 7.1 Link each objective to its baseline revision, metric, coach and period. (P05, P30, P35)
+- [x] 7.1 Link each objective to its baseline revision, metric, coach and period. (P05, P30, P35)
 - [ ] 7.2 Enforce episode-specific restrictions and separate clearance authority. (P31, P32, P34, P68)
 - [ ] 7.3 Select compatible pre-injury results and preserve reference revisions. (P33)
 - [ ] 7.4 Version standards and enforce cohort quality and comparison scope. (P36, P37)
@@ -146,3 +146,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 6.3. Added `20261213002700_physical_attempt_captures.sql` and `supabase/tests/attempt_captures.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified stable `capture_id` separated from `display_ordinal` (`event_attempt_captures`), idempotent retry by `capture_id` with zero duplicates, linked splits preserved per capture, distinct equal-time runs colliding on `suggested_ordinal` flagged as `collision_pending`, transactional `resolve_collision` supporting both `separate_runs` (distinct ordinals within `attempt_limit`) and `same_run` (single agreed official capture + superseded duplicate), and `attempt_collision_audit` (P82).
 
 - 6.4. Added `20261213002800_finalization_corrections.sql` and `supabase/tests/finalization_corrections.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, `python supabase/tests/target_test.py` (6/6), `deno test` (6/6), and `openspec validate deliver-backend-track --strict`. Verified `confirm_station`, locked `finalize_event` rejecting station-only coaches, unconfirmed group stations without override, and blank override reasons, audited permitted override recording outstanding stations + idempotent `event_finalization_receipts` on retry, repeated late reconnects creating one `late_sync_reviews` row without altering official results, and two-person independent `result_corrections` (resolving target branch scope from `enrolment_branches`) rejecting self-approval and preserving earlier revisions intact (P04, P29).
+
+- 7.1. Added `20261213002900_development_plans.sql` and `supabase/tests/development_plans.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified `development_plans`, multi-objective `development_objectives` linked to verified `performance_results` baselines, append-only `objective_reviews` rejecting incompatible measurement methods (timing_gate vs stopwatch), safe `null` percent change for missing/zero baselines, comparable progress series separated by `(protocol_code, metric_code, method)` without requiring benchmarks, and unassigned coach denial (P05, P30, P35).

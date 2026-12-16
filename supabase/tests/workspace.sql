@@ -164,6 +164,8 @@ rollback to stage3_review;
 \ir attempt_captures.sql
 \ir ../migrations/20261213002800_finalization_corrections.sql
 \ir finalization_corrections.sql
+\ir ../migrations/20261213002900_development_plans.sql
+\ir development_plans.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
