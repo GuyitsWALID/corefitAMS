@@ -11,7 +11,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -23,6 +23,7 @@ import { available, scopeLabel } from './workspace'
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
   athletes: UserRoundPlus,
+  protocols: BookMarked,
   entry: Timer,
   finalize: ClipboardCheck,
   organizations: Building2,
@@ -36,6 +37,7 @@ const actionIcons: Record<string, ComponentType> = {
 const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   dashboard: 'ዊጀቶችን፣ መለኪያዎችን ይመልከቱ እና የሥራ ቦታዎን ያስተካክሉ።',
   athletes: 'በግል ማንነት ፍለጋ፣ በሦስት ክፍል ስም እና በፎቶ ልዩ ፈቃድ አትሌቶችን ይመዝግቡ።',
+  protocols: 'የጋራ እና አካባቢያዊ የምዘና ፕሮቶኮሎችን፣ መለኪያዎችን እና የውጤት ሕጎችን ይመልከቱ።',
   entry: 'የተመደቡ ጣቢያዎችን ይክፈቱ እና የአትሌቶችን ሙከራ ይመዝግቡ።',
   finalize: 'የተጠናቀቁ ጣቢያዎችን ይገምግሙ እና ውጤቶችን ያጠናቅቁ።',
   setup: 'ዋና ቦታዎችን፣ ስፖርቶችን እና የድርጅት ዝግጁነትን ያዘጋጁ።',
@@ -45,6 +47,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
 } : {
   dashboard: 'View widgets, metrics, and customize your workspace layout.',
   athletes: 'Run private AMS lookup, register three-part names, and manage photo exceptions.',
+  protocols: 'Browse shared standards, duplicate local drafts, and preview scoring rules.',
   entry: 'Open assigned stations and record athlete attempts.',
   finalize: 'Review completed stations and finalize event results.',
   setup: 'Configure default locations, sports, and organization readiness.',
@@ -55,6 +58,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
 
 const Dashboard = lazy(() => import('./dashboard'))
 const Athletes = lazy(() => import('./athletes'))
+const ProtocolLibrary = lazy(() => import('./protocol-library'))
 const StaffEditor = lazy(() => import('./staff'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
@@ -95,6 +99,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     ['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')],
     ['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')]
   ].filter(([action]) => can(action)) as Array<[string, string]>
+  if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
   if (can('register_athletes')) actions.unshift(['athletes', t('Athletes', 'አትሌቶች')])
   if (scopes.length) actions.unshift(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
   if (systemAdmin) actions.push(['organizations', t('Organizations', 'ድርጅቶች')], ['identity', t('Identity resolution', 'የማንነት ውሳኔ')])
@@ -118,7 +123,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const navGroups = [
     {
       label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'athletes', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'athletes', 'protocols', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
     },
     {
       label: t('Management', 'አስተዳደር'),
@@ -211,6 +216,9 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         </Suspense> :
           !help && view==='athletes' && can('register_athletes') && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
+        </Suspense> :
+          !help && view==='protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
+          <ProtocolLibrary account={account} target={target} am={am}/>
         </Suspense> :
           !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
           <StaffEditor account={account} target={target} am={am}/>

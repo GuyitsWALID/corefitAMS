@@ -455,6 +455,21 @@ try {
   await click('Approve reversal (second reviewer)')
   await see('Import corrected results')
   console.log('Stage 4.1-4.6 full athlete registry, consent, transfers, roster import and historical result reversal passed')
+  await click('Protocol library')
+  assert.equal(await page.getByText(/505 Change of Direction/).count(),0)
+  await page.getByLabel('Category').selectOption('Speed')
+  await see('20m Linear Sprint · v1')
+  await click('Duplicate as local draft')
+  await page.getByText(/20m Linear Sprint \(Local copy\)/).first().waitFor()
+  await page.getByText(/Local copy — has its own identity/).waitFor()
+  await click('Publish local protocol')
+  await page.getByText(/Local protocol published/).waitFor()
+  await click('Start new version')
+  await page.getByText(/Draft v2 created/).waitFor()
+  await page.reload()
+  await click('Protocol library')
+  await page.getByText(/20m Linear Sprint \(Local copy\) · v2/).waitFor()
+  console.log('Stage 5.1 protocol filters, unpublished draft hiding, local duplication, publish and versioning passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
