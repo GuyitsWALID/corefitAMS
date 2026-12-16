@@ -6,6 +6,7 @@ import type { WorkspaceAssignment } from './workspace'
 
 const ReportTemplates = lazy(() => import('./report-templates'))
 const ReportingPrivacy = lazy(() => import('./reporting-privacy'))
+const ReportRelease = lazy(() => import('./report-release'))
 
 type CycleId = 'cycle-1' | 'cycle-2'
 
@@ -113,7 +114,7 @@ const cycles: Record<CycleId, {
 
 export default function ProgrammeReports({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'overview' | 'templates' | 'privacy'>('overview')
+  const [section, setSection] = useState<'overview' | 'templates' | 'privacy' | 'release'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
 
@@ -134,6 +135,10 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
         {section === 'privacy' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Privacy & suppression', 'ግላዊነት እና መደበቅ')}
       </button>
+      <button type="button" aria-pressed={section === 'release'} onClick={() => setSection('release')}>
+        {section === 'release' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Review & release', 'ግምገማ እና ልቀት')}
+      </button>
     </div>
 
     {section === 'templates' ? (
@@ -143,6 +148,10 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
     ) : section === 'privacy' ? (
       <Suspense fallback={<p>{t('Loading privacy controls…', 'የግላዊነት ቁጥጥሮች በመጫን ላይ…')}</p>}>
         <ReportingPrivacy target={target} am={am}/>
+      </Suspense>
+    ) : section === 'release' ? (
+      <Suspense fallback={<p>{t('Loading review & release…', 'ግምገማ እና ልቀት በመጫን ላይ…')}</p>}>
+        <ReportRelease target={target} am={am}/>
       </Suspense>
     ) : (
     <>

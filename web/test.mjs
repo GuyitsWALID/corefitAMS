@@ -616,6 +616,16 @@ try {
   assert.equal(await page.getByText('Insufficient sample',{exact:true}).count(),3)
   await see('Withheld')
   console.log('Stage 8.3 reporting privacy (9 vs 10 contributors, 9 pairs, withheld totals and cross-surface consistency) passed')
+  await click('Review & release')
+  await page.getByLabel('Correction reason').waitFor()
+  await see('Original · Preserved')
+  await page.getByLabel('Correction reason').fill('Corrected Bole gate calibration')
+  await click('Record source score correction')
+  await page.getByText(/Correction indicator/).waitFor()
+  await click('Issue replacement release v1.1')
+  await see('Replacement · Supersedes v1.0')
+  await see('Original · Preserved')
+  console.log('Stage 8.4 Programme Lead review, source correction indicator and replacement release preserving v1.0 passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
