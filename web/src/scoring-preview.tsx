@@ -100,7 +100,7 @@ export default function ScoringPreview({ am }: { am: boolean }) {
         <h2>{t('Scoring rule preview', 'የውጤት ሕግ ቅድመ-እይታ')}</h2>
         <span className="pill"><Calculator aria-hidden="true"/> {t('Read-only', 'ለንባብ ብቻ')}</span>
       </div>
-      <div className="segmented" role="group" aria-label={t('Scoring rule', 'የውጤት ሕግ')} style={{ marginTop: '0.75rem' }}>
+      <div className="segmented" role="group" aria-label={t('Scoring rule', 'የውጤት ሕግ')} style={{ marginTop: '0.875rem' }}>
         <button type="button" aria-pressed={rule === 'best_overall'} onClick={() => setRule('best_overall')}>
           {t('Best overall', 'ምርጥ አጠቃላይ')}
         </button>

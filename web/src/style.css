@@ -129,27 +129,28 @@
     color: var(--ink);
   }
   h1 {
-    font-size: clamp(1.625rem, 2.4vw, 2rem);
-    font-weight: 650;
-    line-height: 1.14;
+    font-size: clamp(1.875rem, 2.6vw, 2.25rem);
+    font-weight: 680;
+    line-height: 1.12;
     letter-spacing: -0.032em;
   }
   h2 {
-    font-size: 1.125rem;
-    font-weight: 600;
+    font-size: 1.25rem;
+    font-weight: 620;
     line-height: 1.25;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
   }
   h3 {
-    font-size: 0.9375rem;
+    font-size: 1rem;
     font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: -0.012em;
+    line-height: 1.35;
+    letter-spacing: -0.014em;
   }
   p {
-    line-height: 1.55;
+    font-size: 0.875rem;
+    line-height: 1.6;
     color: var(--ink-muted);
-    margin: 0.375rem 0;
+    margin: 0.5rem 0;
   }
   section {
     margin-top: 1.125rem;
@@ -575,11 +576,17 @@ main {
 .split-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1.5rem;
   align-items: start;
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 .split-layout > section { margin-top: 0; }
+@media (min-width: 921px) {
+  .split-layout > section:last-child {
+    position: sticky;
+    top: 4.75rem;
+  }
+}
 @media (max-width: 920px) {
   .split-layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -625,12 +632,13 @@ main {
 
 .row-card {
   border: 1px solid var(--line);
-  border-radius: 13px;
-  padding: 1rem 1.125rem;
-  margin-top: 0.75rem;
+  border-radius: 14px;
+  padding: 1.125rem 1.25rem;
+  margin-top: 0.875rem;
   background: var(--surface-elevated);
-  display: grid;
-  gap: 0.375rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   transition: border-color 140ms ease;
 }
 .row-card:hover { border-color: var(--line-strong); }
@@ -642,6 +650,21 @@ main {
   flex-wrap: wrap;
 }
 .row-card p { margin: 0; font-size: 0.85rem; }
+
+/* Inline icon + text alignment everywhere (overrides Tailwind Preflight svg display:block) */
+h2:has(> svg.lucide),
+h3:has(> svg.lucide) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.callout svg.lucide,
+p svg.lucide,
+strong svg.lucide {
+  display: inline-block;
+  vertical-align: -0.2em;
+  margin-right: 0.375rem;
+}
 
 .unread-dot {
   width: 7px;
@@ -671,14 +694,17 @@ main {
   border-color: transparent;
 }
 .callout {
-  padding: 0.75rem 1rem;
-  border-radius: 11px;
+  padding: 0.875rem 1rem;
+  border-radius: 12px;
   background: var(--surface-muted);
   border: 1px solid var(--line);
-  font-size: 0.8125rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
   color: var(--ink);
-  margin: 0.875rem 0;
+  margin: 0.875rem 0 0;
 }
+.callout p { margin: 0.25rem 0 0; }
+.callout p:first-child { margin-top: 0; }
 
 .empty {
   display: flex;
@@ -692,19 +718,81 @@ main {
 .primary {
   background: var(--accent);
   color: var(--accent-ink);
-  margin-top: 0.875rem;
+  margin-top: 1rem;
   padding-inline: 1.125rem;
   font-weight: 600;
   box-shadow: var(--active-pill-shadow);
 }
 .primary:hover { background: var(--accent-hover); }
 
+/* Standardized grouped section cards, multi-column form grids & aligned action bars */
+.actions {
+  display: flex;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 0.875rem;
+}
+.actions .primary,
+.org-toolbar .primary,
+.row-card-head .primary,
+.dash-head .primary {
+  margin-top: 0;
+}
+.setup-step {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1.25rem 1.375rem;
+  margin-top: 1.25rem;
+  background: var(--surface-elevated);
+}
 .setup-step h3 {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0 0 0.625rem;
+  margin: 0 0 0.75rem;
 }
+.setup-step .row-card-head {
+  margin-bottom: 0.5rem;
+}
+.setup-step .row-card-head h3 {
+  margin-bottom: 0;
+}
+.org-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 0.875rem 1rem;
+  margin-top: 0.5rem;
+}
+.org-grid label { margin-top: 0; }
+.org-grid label, .org-grid input, .org-grid select { min-width: 0; }
+.permissions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.5rem;
+  margin: 0.875rem 0 1rem;
+}
+.permissions-grid .check {
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.locations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+.locations-grid form {
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.locations-grid label { margin-top: 0; }
+.locations-grid button { margin-top: 0.625rem; border: 1px solid var(--line-strong); }
+
 .photo-dropzone {
   margin-top: 0.875rem;
   padding: 1.125rem;
@@ -992,9 +1080,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); 
   background: var(--tint-soft);
 }
 
-.actions { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
-.panel { padding: 1.5rem; overflow-wrap: anywhere; }
+.panel { padding: 1.625rem 1.75rem; overflow-wrap: anywhere; }
 .panel h2 { margin: 0; }
+.panel > .row-card-head { margin-bottom: 0.5rem; }
+.panel > p:first-of-type { margin-top: 0.5rem; }
 .check {
   display: flex;
   align-items: center;
