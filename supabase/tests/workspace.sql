@@ -182,6 +182,8 @@ rollback to stage3_review;
 \ir programme_releases.sql
 \ir ../migrations/20261213003700_retention_cleanup_purge.sql
 \ir retention_purge.sql
+\ir ../migrations/20261213003800_operational_telemetry.sql
+\ir operational_telemetry.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
