@@ -148,6 +148,8 @@ rollback to stage3_review;
 \ir roster_import.sql
 \ir ../migrations/20261213002000_historical_imports_reversals.sql
 \ir historical_imports.sql
+\ir ../migrations/20261213002100_protocol_library.sql
+\ir protocol_library.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
