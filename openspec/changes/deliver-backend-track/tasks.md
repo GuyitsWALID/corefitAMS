@@ -59,7 +59,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 6.1 Pin protocol versions and enforce roster and event integrity. (P08, P27)
 - [x] 6.2 Revalidate assignment, consent and restrictions on sync with replay protection. (P28, P78, P81)
 - [x] 6.3 Separate stable capture IDs from ordinals and preserve linked readings. (P82)
-- [ ] 6.4 Lock finalization, invalidate stale confirmations and audit independent corrections. (P04, P29)
+- [x] 6.4 Lock finalization, invalidate stale confirmations and audit independent corrections. (P04, P29)
 
 ## 7. Development and recovery
 
@@ -144,3 +144,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 6.2. Added `20261213002600_offline_sync_eligibility.sql` and `supabase/tests/offline_sync.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified scoped `prepare_offline_bundle` (roster, consent, active restrictions, instructions, `refreshed_at`), `sync_receipts` replay protection returning exact prior receipts on retry without duplicating writes, server-side revalidation rejecting revoked staff assignments, withdrawn `assessment` consent, and active `participation_restrictions` (while permitting `deferred` entries), and routing post-finalization syncs once to `late_sync_reviews` (P28, P78, P81).
 
 - 6.3. Added `20261213002700_physical_attempt_captures.sql` and `supabase/tests/attempt_captures.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified stable `capture_id` separated from `display_ordinal` (`event_attempt_captures`), idempotent retry by `capture_id` with zero duplicates, linked splits preserved per capture, distinct equal-time runs colliding on `suggested_ordinal` flagged as `collision_pending`, transactional `resolve_collision` supporting both `separate_runs` (distinct ordinals within `attempt_limit`) and `same_run` (single agreed official capture + superseded duplicate), and `attempt_collision_audit` (P82).
+
+- 6.4. Added `20261213002800_finalization_corrections.sql` and `supabase/tests/finalization_corrections.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, `python supabase/tests/target_test.py` (6/6), `deno test` (6/6), and `openspec validate deliver-backend-track --strict`. Verified `confirm_station`, locked `finalize_event` rejecting station-only coaches, unconfirmed group stations without override, and blank override reasons, audited permitted override recording outstanding stations + idempotent `event_finalization_receipts` on retry, repeated late reconnects creating one `late_sync_reviews` row without altering official results, and two-person independent `result_corrections` (resolving target branch scope from `enrolment_branches`) rejecting self-approval and preserving earlier revisions intact (P04, P29).

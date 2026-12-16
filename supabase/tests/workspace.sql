@@ -162,6 +162,8 @@ rollback to stage3_review;
 \ir offline_sync.sql
 \ir ../migrations/20261213002700_physical_attempt_captures.sql
 \ir attempt_captures.sql
+\ir ../migrations/20261213002800_finalization_corrections.sql
+\ir finalization_corrections.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
