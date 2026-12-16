@@ -84,7 +84,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 [Acceptance checks](../verify-09-verification/tasks.md)
 
 - [x] 9.1 Show deletion request status and permitted recovery actions. (P48, P49, P70)
-- [ ] 9.2 Test phone entry, assistive controls, both languages and interrupted sessions. (P07, P50, P51, P78)
+- [x] 9.2 Test phone entry, assistive controls, both languages and interrupted sessions. (P07, P50, P51, P78)
 - [ ] 9.3 Check environment indicators, release smoke tests and error presentation. (P76, P77)
 
 ## 10. Later athlete experience
@@ -158,3 +158,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 8.4 npm run build and npm test passed (all 21 Playwright suites). Chrome verified Programme Lead district review summary (contributing counts, valid pairs, methods, periods), immutable Release history preserving v1.0 (Original · Preserved), recording a source score correction displaying a Correction indicator, and issuing replacement release v1.1 (Replacement · Supersedes v1.0) without overwriting the original v1.0 record. Reviewed DESIGN.md Programme Lead dashboard against P84. Local preview; server release ledger and correction audit endpoints remain integration work.
 
 - 9.1 npm run build and npm test passed (all 22 Playwright suites). Chrome verified category retention rules (assessment records, ID photos, non-deletable audit logs), Archive vs Anonymization vs Permanent deletion distinction, affected record preview, restoring a recoverable record before expiry with a required decision reason, blocking restoration after expiry or on irreversible records, and concealing deletion records and recovery actions under expired access rehearsal. Reviewed DESIGN.md Retention and deletion against P48, P49 and P70. Local preview; server retention scheduler and recovery audit APIs remain integration work.
+
+- 9.2 npm run build and npm test passed (all 23 Playwright suites). Chrome verified 390x844 phone-width navigation drawer and station entry with <=2px horizontal overflow, saving attempts and recording offline deferrals during degraded connectivity with Saved on this device and post-reconnect sync relay, assistive landmarks (main, aria-current, role=status, accessible radio language switcher), and live English/Amharic switching. Reviewed DESIGN.md Mobile delivery and Language and calendar preferences against P07, P50, P51 and P78. Local preview; live multi-organization field soak under cellular packet loss remains integration work.
