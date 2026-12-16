@@ -170,6 +170,8 @@ rollback to stage3_review;
 \ir recovery_clearance.sql
 \ir ../migrations/20261213003100_recovery_references.sql
 \ir recovery_references.sql
+\ir ../migrations/20261213003200_standards_benchmarks.sql
+\ir standards_benchmarks.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
