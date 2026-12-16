@@ -469,7 +469,14 @@ try {
   await page.reload()
   await click('Protocol library')
   await page.getByText(/20m Linear Sprint \(Local copy\) · v2/).waitFor()
-  console.log('Stage 5.1 protocol filters, unpublished draft hiding, local duplication, publish and versioning passed')
+  await click('Structured entry & scoring')
+  await page.getByText(/Winning attempt: Attempt 2/).waitFor()
+  await page.getByText(/Unavailable — missing input/).waitFor()
+  await click('Independent best values')
+  await page.getByText(/1.88 s · Attempt 1/).waitFor()
+  await page.getByText(/3.38 s · Attempt 2/).waitFor()
+  await page.getByText(/excluded from aggregate reports/i).first().waitFor()
+  console.log('Stage 5.1 and 5.2 protocol library, attempts, splits, bilateral fields and scoring passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

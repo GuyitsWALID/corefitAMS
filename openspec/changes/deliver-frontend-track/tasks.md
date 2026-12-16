@@ -48,7 +48,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 [Acceptance checks](../deliver-05-protocols/tasks.md)
 
 - [x] 5.1 Build research template filters, local duplication and publication preview. (P02, P24, P74)
-- [ ] 5.2 Render attempts, splits, bilateral fields and qualitative observations. (P03, P25, P26)
+- [x] 5.2 Render attempts, splits, bilateral fields and qualitative observations. (P03, P25, P26)
 - [ ] 5.3 Show validation reasons, outliers and permitted exception actions. (P73)
 - [ ] 5.4 Show optional and mandatory release notices with equipment and deadlines. (P75, P20)
 
@@ -126,3 +126,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 4.6 npm run build and npm test passed (all 11 Playwright suites). Chrome verified historical result mapping (athlete, original test, protocol, date, value, unit, method, equipment), Ready / Missing evidence / Suspected duplicate / Incompatible counts alongside distinct row total, Approve 2 ready rows keeping flagged rows out, separate evidence verification labels, partial reversal impact preview (affected vs unaffected counts), required reason routing to second reviewer while results stay active, second-reviewer approval and Import corrected results. Reviewed DESIGN.md Historical assessment import against P63, P64, P65 and P66. Local tab-scoped preview; server historical import ledger and 3000-row batch reversal endpoints remain integration work.
 
 - 5.1 npm run build and npm test passed (all 12 Playwright suites). Chrome verified Protocol library category/equipment/eligibility filtering, unpublished shared drafts staying hidden, duplicating a shared template as a local draft without altering the shared original, explaining that local copies cannot satisfy required government tests, publication preview, read-only published versions, starting v2 draft and persistence across reload. Reviewed DESIGN.md Assessments and Assessment builder against P02, P24 and P74. Local tab-scoped preview; server protocol catalogue and versioning APIs remain integration work.
+
+- 5.2 npm run build and npm test passed (all 12 Playwright suites). Chrome verified attempt-grouped splits (10m, 20m, read-only 10–20m flying split), bilateral left/right hop fields with read-only asymmetry showing Unavailable on missing input, Best overall winning attempt vs Independent best values with source attempt labels, and qualitative observations excluded from aggregate reports. Reviewed DESIGN.md Assessment builder against P03, P25 and P26. Local preview; server scoring engine and persistence remain integration work.

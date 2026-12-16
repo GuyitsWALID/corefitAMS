@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { motion } from 'motion/react'
 import { BookMarked, Copy, Eye, Plus, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
+
+const ScoringPreview = lazy(() => import('./scoring-preview'))
 
 export interface ProtocolTemplate {
   id: string
@@ -108,7 +110,7 @@ export default function ProtocolLibrary({ account, target, am }: {
   const [draftEquipment, setDraftEquipment] = useState('Cones & stopwatch')
   const [draftUnit, setDraftUnit] = useState('s')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'catalogue'>('catalogue')
+  const [section, setSection] = useState<'catalogue' | 'scoring'>('catalogue')
 
   const canAuthor = target.role === 'organization_administrator' || target.role === 'head_coach'
 
@@ -189,15 +191,26 @@ export default function ProtocolLibrary({ account, target, am }: {
 
   const preview = items.find(p => p.id === previewId)
 
+  const tabs: Array<['catalogue' | 'scoring', string]> = [
+    ['catalogue', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
+    ['scoring', t('Structured entry & scoring', 'የተደራጀ ምዝገባ እና ውጤት')],
+  ]
+
   return <>
     <div className="segmented" role="group" aria-label={t('Protocol library sections', 'የፕሮቶኮል ቤተ-መጻሕፍት ክፍሎች')} style={{ marginBottom: '1rem' }}>
-      <button type="button" aria-pressed={section === 'catalogue'} onClick={() => setSection('catalogue')}>
-        <motion.span layoutId="protocol-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />
-        {t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')}
-      </button>
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+          {section === id && <motion.span layoutId="protocol-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+          {label}
+        </button>
+      ))}
     </div>
 
-    <div className="split-layout">
+    {section === 'scoring' ? (
+      <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
+        <ScoringPreview am={am} />
+      </Suspense>
+    ) : <div className="split-layout">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Shared and local protocols', 'የጋራ እና አካባቢያዊ ፕሮቶኮሎች')}</h2>
@@ -304,6 +317,6 @@ export default function ProtocolLibrary({ account, target, am }: {
           </div>
         )}
       </section>
-    </div>
+    </div>}
   </>
 }
