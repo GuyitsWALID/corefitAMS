@@ -174,6 +174,8 @@ rollback to stage3_review;
 \ir standards_benchmarks.sql
 \ir ../migrations/20261213003300_programme_report_snapshots.sql
 \ir programme_snapshots.sql
+\ir ../migrations/20261213003400_report_templates_exports.sql
+\ir report_exports.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
