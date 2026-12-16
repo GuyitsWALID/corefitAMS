@@ -500,7 +500,20 @@ try {
   await page.getByRole('button',{name:'Mark present (deferred)'}).first().click()
   await page.getByText(/Shared attendance updated/).waitFor()
   await see('Present · Deferred')
-  console.log('Stage 6.1 solo/team events, shared attendance and station assignments passed')
+  await click('Offline & readiness')
+  await click('Prepare for offline use')
+  await page.getByText(/ready for offline use/i).waitFor()
+  await click('Simulate stale roster')
+  await page.getByText(/Stale restriction warning/).waitFor()
+  await click('Simulate offline')
+  await page.getByLabel('Concern or deferral reason').fill('Calf tightness during warm-up')
+  await click('Record deferral')
+  await see('Saved on this device')
+  await page.getByText(/Warning before signing out: you have unsynced changes/).waitFor()
+  await click('Go online')
+  await click('Sync pending changes')
+  await page.getByText(/Relayed to lead across stations/).waitFor()
+  console.log('Stage 6.1 and 6.2 events, attendance, offline roster, staleness and sync relay passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

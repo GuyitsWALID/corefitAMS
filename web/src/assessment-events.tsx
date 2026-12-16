@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { motion } from 'motion/react'
 import { CalendarClock, CheckCircle2, Plus, Users } from 'lucide-react'
 import { tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
+
+const OfflineCapture = lazy(() => import('./offline-capture'))
 
 type AttendanceState = 'present' | 'present_deferred' | 'absent'
 
@@ -69,7 +71,7 @@ export default function AssessmentEvents({ account, target, am }: {
   const [title, setTitle] = useState('')
   const [lead, setLead] = useState('Head Coach Selam')
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<'events'>('events')
+  const [section, setSection] = useState<'events' | 'offline'>('events')
 
   const active = events.find(e => e.id === selectedId) ?? events[0]
 
@@ -130,15 +132,26 @@ export default function AssessmentEvents({ account, target, am }: {
   const deferredCount = active.roster.filter(r => r.attendance === 'present_deferred').length
   const absentCount = active.roster.filter(r => r.attendance === 'absent').length
 
+  const tabs: Array<['events' | 'offline', string]> = [
+    ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
+    ['offline', t('Offline & readiness', 'ከመስመር ውጭ እና ዝግጁነት')],
+  ]
+
   return <>
     <div className="segmented" role="group" aria-label={t('Assessment event sections', 'የምዘና ክስተት ክፍሎች')} style={{ marginBottom: '1rem' }}>
-      <button type="button" aria-pressed={section === 'events'} onClick={() => setSection('events')}>
-        <motion.span layoutId="events-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />
-        {t('Events & attendance', 'ክስተቶች እና መገኘት')}
-      </button>
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+          {section === id && <motion.span layoutId="events-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+          {label}
+        </button>
+      ))}
     </div>
 
-    <div className="split-layout">
+    {section === 'offline' ? (
+      <Suspense fallback={<p>{t('Loading offline capture…', 'ከመስመር ውጭ ምዝገባ በመጫን ላይ…')}</p>}>
+        <OfflineCapture am={am} />
+      </Suspense>
+    ) : <div className="split-layout">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Create assessment event', 'የምዘና ክስተት ፍጠር')}</h2>
@@ -216,6 +229,6 @@ export default function AssessmentEvents({ account, target, am }: {
           </div>
         ))}
       </section>
-    </div>
+    </div>}
   </>
 }

@@ -57,7 +57,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 [Acceptance checks](../deliver-06-events/tasks.md)
 
 - [x] 6.1 Create solo and team events, attendance and station assignment screens. (P08, P27)
-- [ ] 6.2 Prepare offline roster, display freshness and record concerns or deferrals. (P28, P78, P81)
+- [x] 6.2 Prepare offline roster, display freshness and record concerns or deferrals. (P28, P78, P81)
 - [ ] 6.3 Offer same-run agreement or separate-run ordering only for ambiguous saves. (P82)
 - [ ] 6.4 Show confirmations, conflicts, late submissions and reasoned override. (P04, P29)
 
@@ -134,3 +134,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 5.4 npm run build and npm test passed (all 12 Playwright suites). Chrome verified Mandatory programme test vs Optional template release notices with equipment, eligibility, deadline, direct link to published version, blocking unpublished drafts from generating notices, and idempotent retry producing no duplicate notice. Reviewed DESIGN.md Assessments against P75 and P20. Local preview; server notice dispatch and subscription delivery remain integration work.
 
 - 6.1 npm run build and npm test passed (all 13 Playwright suites). Chrome verified creating solo and multi-coach team events, shared attendance distinguishing Present · Deferred from Absent, and live station coach assignment with completion counts. Reviewed DESIGN.md Assessment events against P08 and P27. Local tab-scoped preview; server event scheduling and concurrent station persistence remain integration work.
+
+- 6.2 npm run build and npm test passed (all 13 Playwright suites). Chrome verified Prepare for offline use, last server refresh and stale restriction warnings, offline deferral recording labeled Saved on this device with explicit notice that drafts stay invisible to the lead until synced, shared-device sign-out warning for pending changes, and sync relay across stations. Reviewed DESIGN.md Assessment events against P28, P78 and P81. Local preview; IndexedDB/service-worker queue and server sync endpoints remain integration work.
