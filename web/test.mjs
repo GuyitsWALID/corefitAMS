@@ -605,6 +605,17 @@ try {
   await page.getByLabel('Report template').selectOption('recovery')
   await page.getByText(/Preview withheld — recovery access removed/).waitFor()
   console.log('Stage 8.2 six report templates, locked mandatory sections, recovery access removal and PDF/Excel export passed')
+  await click('Privacy & suppression')
+  await page.getByLabel('Effective contributor minimum').waitFor()
+  await see('-0.15 s (n = 10)')
+  assert.equal(await page.getByText('Insufficient sample',{exact:true}).count(),2)
+  await see('Withheld')
+  await page.getByLabel('Effective contributor minimum').selectOption('12')
+  assert.equal(await page.getByText('-0.15 s (n = 10)').count(),0)
+  await click('Excel')
+  assert.equal(await page.getByText('Insufficient sample',{exact:true}).count(),3)
+  await see('Withheld')
+  console.log('Stage 8.3 reporting privacy (9 vs 10 contributors, 9 pairs, withheld totals and cross-surface consistency) passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

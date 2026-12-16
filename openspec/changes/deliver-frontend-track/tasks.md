@@ -76,7 +76,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 8.1 Display district coverage, transfer flags and paired changes by window. (P06, P20, P21, P22, P84)
 - [x] 8.2 Build six templates with preview, permitted sections and export actions. (P38, P39)
-- [ ] 8.3 Show insufficient sample and withheld totals consistently on every surface. (P72)
+- [x] 8.3 Show insufficient sample and withheld totals consistently on every surface. (P72)
 - [ ] 8.4 Show Programme Lead review, release history and correction indicators. (P84)
 
 ## 9. Release readiness
@@ -152,3 +152,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 8.1 npm run build and npm test passed (all 18 Playwright suites). Chrome verified Programme reports district coverage (eligible, completed, retest gaps), Bole-to-Yeka mid-cycle transfer counted in Yeka site participation while attributing Cycle 1 paired improvement to Bole baseline and counting once in citywide pairs (58 individual pairs), next-cycle reset in Cycle 2 starting fresh from Yeka baseline (62 individual pairs), citywide median computed from individual pairs, and aggregate quality checks concealing individual results. Reviewed DESIGN.md Programme Lead dashboard against P06, P20, P21, P22 and P84. Local preview; server reporting aggregation APIs remain integration work.
 
 - 8.2 npm run build and npm test passed (all 19 Playwright suites). Chrome verified all six report templates (Individual athlete, Team performance, Assessment event, Recovery, Organization, Government programme), period and optional organization logo controls, locked mandatory sections on Government programme, removing Recovery access omitting recovery history from preview, chart sources, hidden cells and PDF/Excel exports, and withholding Recovery template preview when recovery access is removed. Reviewed DESIGN.md Report templates against P38 and P39. Local preview; server PDF/Excel rendering and permission-filtered export APIs remain integration work.
+
+- 8.3 npm run build and npm test passed (all 20 Playwright suites). Chrome verified effective contributor minimum (10 default, stricter 12/15 options), 10 contributors shown at minimum 10 and suppressed at minimum 12, 9 contributors and 9 pairs consistently labeled Insufficient sample (never zero or underlying count), complementary district subtotal labeled Withheld, disabled overlapping cross-release filters, and identical Insufficient sample and Withheld labels across Preview, Tooltip, PDF and Excel surfaces. Reviewed DESIGN.md Report templates against P72. Local preview; server disclosure suppression and cross-release differencing guards remain integration work.

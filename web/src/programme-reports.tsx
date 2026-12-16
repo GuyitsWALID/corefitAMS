@@ -5,6 +5,7 @@ import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const ReportTemplates = lazy(() => import('./report-templates'))
+const ReportingPrivacy = lazy(() => import('./reporting-privacy'))
 
 type CycleId = 'cycle-1' | 'cycle-2'
 
@@ -112,7 +113,7 @@ const cycles: Record<CycleId, {
 
 export default function ProgrammeReports({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'overview' | 'templates'>('overview')
+  const [section, setSection] = useState<'overview' | 'templates' | 'privacy'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
 
@@ -129,11 +130,19 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
         {section === 'templates' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Report templates', 'የሪፖርት አብነቶች')}
       </button>
+      <button type="button" aria-pressed={section === 'privacy'} onClick={() => setSection('privacy')}>
+        {section === 'privacy' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Privacy & suppression', 'ግላዊነት እና መደበቅ')}
+      </button>
     </div>
 
     {section === 'templates' ? (
       <Suspense fallback={<p>{t('Loading report templates…', 'የሪፖርት አብነቶች በመጫን ላይ…')}</p>}>
         <ReportTemplates target={target} am={am}/>
+      </Suspense>
+    ) : section === 'privacy' ? (
+      <Suspense fallback={<p>{t('Loading privacy controls…', 'የግላዊነት ቁጥጥሮች በመጫን ላይ…')}</p>}>
+        <ReportingPrivacy target={target} am={am}/>
       </Suspense>
     ) : (
     <>
