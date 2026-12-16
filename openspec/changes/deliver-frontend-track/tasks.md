@@ -67,7 +67,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 7.1 Display source-labelled trends, feedback, objectives and retest dates. (P05, P30, P35)
 - [x] 7.2 Show availability and permitted, conditional or restricted tests by assignment. (P31, P32, P34, P68)
-- [ ] 7.3 Offer latest, best and median pre-injury references with override reason. (P33)
+- [x] 7.3 Offer latest, best and median pre-injury references with override reason. (P33)
 - [ ] 7.4 Display permitted peer filters and approved performance bands. (P36, P37)
 
 ## 8. Programme reports and release
@@ -144,3 +144,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 7.1 npm run build and npm test passed (all 14 Playwright suites). Chrome verified Individual Development Plan strengths/coaching feedback, objectives with baseline, current, target, coach, review period and next retest date, independent objective review marking one goal Achieved while leaving other goals In progress, and source-labelled trends separating Comparable Electronic gate series from Handheld stopwatch (incompatible) series. Reviewed DESIGN.md Development and recovery against P05, P30 and P35. Local preview; server IDP persistence and historical trend APIs remain integration work.
 
 - 7.2 npm run build and npm test passed (all 15 Playwright suites). Chrome verified roster availability (Available, Conditional, Restricted) without exposing private episode details in Station coach limited view, per-test Permitted/Conditional/Restricted permissions disabling restricted entry while keeping unaffected tests open, Injury-related nonparticipation separate from Absent, and permission-controlled Record authorized clearance (decision source, effective date, separate recorder) clearing Episode 1 while Episode 2 stays active. Reviewed DESIGN.md Development and recovery against P31, P32, P34 and P68. Local preview; server recovery episode privacy enforcement and clearance audit APIs remain integration work.
+
+- 7.3 npm run build and npm test passed (all 16 Playwright suites). Chrome verified 0 through 3 valid comparable pre-injury results, automatic exclusion of incompatible imported Handheld stopwatch readings, Median of 3 shown as Recommended only when all 3 qualify and hidden when <3 qualify, required override reason when confirming an alternative reference while keeping Personal Best visible, and 0-valid fallback showing Pre-injury gap Unavailable with tracking from first authorized recovery assessment. Reviewed DESIGN.md Development and recovery against P33. Local preview; server recovery reference confirmation ledger remains integration work.

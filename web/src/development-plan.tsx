@@ -5,6 +5,7 @@ import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const RecoveryAvailability = lazy(() => import('./recovery-availability'))
+const RecoveryReference = lazy(() => import('./recovery-reference'))
 
 interface TrendPoint {
   id: string
@@ -65,7 +66,7 @@ const initialObjectives: Objective[] = [
 
 export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'idp' | 'recovery'>('idp')
+  const [section, setSection] = useState<'idp' | 'recovery' | 'reference'>('idp')
   const [objectives, setObjectives] = useState<Objective[]>(initialObjectives)
   const [reviewNote, setReviewNote] = useState('')
   const [feedback, setFeedback] = useState('Strong upright sprint posture; focus on 0–10m shin angle.')
@@ -96,11 +97,19 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
         {section === 'recovery' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Recovery & availability', 'ማገገሚያ እና ዝግጁነት')}
       </button>
+      <button type="button" aria-pressed={section === 'reference'} onClick={() => setSection('reference')}>
+        {section === 'reference' && <motion.span layoutId="dev-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Pre-injury reference', 'የቅድመ-ጉዳት ማጣቀሻ')}
+      </button>
     </div>
 
     {section === 'recovery' ? (
       <Suspense fallback={<p>{t('Loading recovery availability…', 'የማገገሚያ ዝግጁነት በመጫን ላይ…')}</p>}>
         <RecoveryAvailability target={target} am={am}/>
+      </Suspense>
+    ) : section === 'reference' ? (
+      <Suspense fallback={<p>{t('Loading pre-injury reference…', 'የቅድመ-ጉዳት ማጣቀሻ በመጫን ላይ…')}</p>}>
+        <RecoveryReference target={target} am={am}/>
       </Suspense>
     ) : (
     <div className="split-layout">

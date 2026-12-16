@@ -559,6 +559,21 @@ try {
   await see('1 active')
   await see('Active episode')
   console.log('Stage 7.2 availability, restricted entry, injury nonparticipation, concealed history and independent clearance passed')
+  await click('Pre-injury reference')
+  await page.getByText(/Handheld stopwatch \(imported · incompatible\)/).waitFor()
+  await page.getByText(/Median of 3 most recent comparable/).waitFor()
+  await click('Use Personal Best')
+  await click('Confirm alternative reference')
+  await page.getByText(/Override reason is required/).waitFor()
+  await page.getByLabel('Override reason (required for alternative reference)').fill('Peaked prior to fatigue block')
+  await click('Confirm alternative reference')
+  await page.getByText(/Personal Best retained/).waitFor()
+  await click('2 valid comparable')
+  assert.equal(await page.getByText(/Median of 3 most recent comparable/).count(),0)
+  await click('0 valid comparable')
+  await see('Unavailable')
+  await page.getByText(/Tracking progress from first authorized recovery assessment/).waitFor()
+  console.log('Stage 7.3 pre-injury references (0-3 valid), override reason, PB retention and incompatible exclusion passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
