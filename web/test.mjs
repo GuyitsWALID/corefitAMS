@@ -661,6 +661,19 @@ try {
   assert.ok(await page.locator('[aria-current="page"]').count() >= 1)
   await page.setViewportSize({width:1280,height:800})
   console.log('Stage 9.2 phone entry (390px), assistive controls, English/Amharic switching and interrupted offline session passed')
+  await page.locator('aside').getByRole('button',{name:'Retention & deletion'}).click()
+  await click('Release & environment')
+  await page.getByRole('button',{name:'Simulate smoke test failure'}).waitFor()
+  await click('Simulate smoke test failure')
+  await page.getByText(/ERR-REL-409/).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Promote release to Production'}).isDisabled(),true)
+  await click('Re-run smoke tests')
+  await see('All checks passed')
+  await click('Rehearse upgrade failure')
+  await page.getByText(/ERR-UPG-503/).first().waitFor()
+  await click('Restore isolated snapshot')
+  await page.getByText(/Isolated snapshot restored/).waitFor()
+  console.log('Stage 9.3 environment indicators, blocked failed promotion, user-safe errors and isolated snapshot restoration passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

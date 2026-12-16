@@ -85,7 +85,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 9.1 Show deletion request status and permitted recovery actions. (P48, P49, P70)
 - [x] 9.2 Test phone entry, assistive controls, both languages and interrupted sessions. (P07, P50, P51, P78)
-- [ ] 9.3 Check environment indicators, release smoke tests and error presentation. (P76, P77)
+- [x] 9.3 Check environment indicators, release smoke tests and error presentation. (P76, P77)
 
 ## 10. Later athlete experience
 
@@ -160,3 +160,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 9.1 npm run build and npm test passed (all 22 Playwright suites). Chrome verified category retention rules (assessment records, ID photos, non-deletable audit logs), Archive vs Anonymization vs Permanent deletion distinction, affected record preview, restoring a recoverable record before expiry with a required decision reason, blocking restoration after expiry or on irreversible records, and concealing deletion records and recovery actions under expired access rehearsal. Reviewed DESIGN.md Retention and deletion against P48, P49 and P70. Local preview; server retention scheduler and recovery audit APIs remain integration work.
 
 - 9.2 npm run build and npm test passed (all 23 Playwright suites). Chrome verified 390x844 phone-width navigation drawer and station entry with <=2px horizontal overflow, saving attempts and recording offline deferrals during degraded connectivity with Saved on this device and post-reconnect sync relay, assistive landmarks (main, aria-current, role=status, accessible radio language switcher), and live English/Amharic switching. Reviewed DESIGN.md Mobile delivery and Language and calendar preferences against P07, P50, P51 and P78. Local preview; live multi-organization field soak under cellular packet loss remains integration work.
+
+- 9.3 npm run build and npm test passed (all 24 Playwright suites). Chrome verified isolated Staging vs Production environment indicators, blocking release promotion when a smoke test fails with user-safe error reference ERR-REL-409 (no stack traces or secrets), re-running smoke tests to pass, rehearsing upgrade failure (ERR-UPG-503), and restoring an isolated pre-upgrade snapshot. Reviewed DESIGN.md Release readiness against P76 and P77. Local preview; live CI/CD promotion gates and database snapshot restoration remain integration work.

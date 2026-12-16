@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { motion } from 'motion/react'
 import { Archive, Lock, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
+
+const ReleaseReadiness = lazy(() => import('./release-readiness'))
 
 interface DeletionRequest {
   id: string
@@ -64,7 +66,7 @@ const initialRequests: DeletionRequest[] = [
 
 export default function RetentionDeletion({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'retention'>('retention')
+  const [section, setSection] = useState<'retention' | 'release'>('retention')
   const [accessState, setAccessState] = useState<'active' | 'expired'>('active')
   const [requests, setRequests] = useState<DeletionRequest[]>(initialRequests)
   const [reason, setReason] = useState('')
@@ -93,11 +95,21 @@ export default function RetentionDeletion({ target, am }: { target: WorkspaceAss
   return <>
     <div className="segmented" role="group" aria-label={t('Governance and release sections', 'የአስተዳደር እና የልቀት ክፍሎች')} style={{ marginBottom: '1rem' }}>
       <button type="button" aria-pressed={section === 'retention'} onClick={() => setSection('retention')}>
-        <motion.span layoutId="gov-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />
+        {section === 'retention' && <motion.span layoutId="gov-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Retention & deletion', 'ማቆየት እና ስረዛ')}
+      </button>
+      <button type="button" aria-pressed={section === 'release'} onClick={() => setSection('release')}>
+        {section === 'release' && <motion.span layoutId="gov-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Release & environment', 'ልቀት እና አካባቢ')}
       </button>
     </div>
 
+    {section === 'release' ? (
+      <Suspense fallback={<p>{t('Loading release readiness…', 'የልቀት ዝግጁነት በመጫን ላይ…')}</p>}>
+        <ReleaseReadiness target={target} am={am}/>
+      </Suspense>
+    ) : (
+    <>
     <div className="segmented" role="group" aria-label={t('Access rehearsal state', 'የመዳረሻ ልምምድ ሁኔታ')} style={{ marginBottom: '1rem' }}>
       <button type="button" aria-pressed={accessState === 'active'} onClick={() => { setAccessState('active'); setStatus('') }}>
         {accessState === 'active' && <motion.span layoutId="ret-acc-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
@@ -180,5 +192,7 @@ export default function RetentionDeletion({ target, am }: { target: WorkspaceAss
         )}
       </section>
     </div>
+    </>
+    )}
   </>
 }
