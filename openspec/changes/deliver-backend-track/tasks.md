@@ -91,7 +91,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 [Acceptance checks](../deliver-phase2-athlete/tasks.md)
 
-- [ ] 10.1 Bind the authorized person to each athlete and revoke obsolete grants. (P79)
+- [x] 10.1 Bind the authorized person to each athlete and revoke obsolete grants. (P79)
 
 ## Evidence
 
@@ -168,3 +168,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 9.2. Added `20261213003800_operational_telemetry.sql`, `supabase/tests/operational_telemetry.sql`, and `supabase/tests/load_benchmark.py`. Passed `python supabase/tests/load_benchmark.py`, `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified `operational_metrics` rejecting PII keys (`PT422`) and recording operational UUIDs/latencies only, 100-row 2-org batch import (`202.17 ms`), and 40 concurrent 2-org station `sync_entry` calls across 8 parallel workers with exact replay retries producing 20 deduplicated entries and 20 receipts (`p50=415.01 ms`, `p95=550.40 ms`, `max=612.93 ms` including `psql` spawn overhead) with strict 2-org isolation (P07, P50, P51, P78).
 
 - 9.3. Added `supabase/scripts/release_checks.py`. Passed `python supabase/scripts/release_checks.py` (`target_guard_ok=true`, `migrations_applied=38`, `ams_private_tables=88`, `rls_coverage_pct=100.0`, `rollback_rehearsal_verified=true`, `backup_restore_verified=true`, `dump_bytes=595293`) and `openspec validate deliver-backend-track --strict`. Verified automated target-guard promotion checks, atomic rollback leaving schema and sentinel rows intact after a failing upgrade, and isolated `pg_dump` backup + restore onto a second fresh cluster with matching 100% RLS coverage (P76, P77).
+
+- 10.1. Added `20261213003900_athlete_access_bindings.sql` and `supabase/tests/athlete_access.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, `python supabase/scripts/release_checks.py` (`migrations_applied=39`, `ams_private_tables=90`, `rls_coverage_pct=100.0`), `deno test` (6/6), and `openspec validate deliver-backend-track --strict`. Verified `athlete_access_requests` and `athlete_access_bindings` enforcing per-athlete sibling isolation, rejected requests granting zero access, turning 18 granting no automatic adult access, rejecting under-18 adult transition (`PT422`), and verified adult transition creating the `adult_athlete` binding while immediately revoking obsolete `guardian` bindings for the adult athlete without affecting younger sibling bindings (P79).
