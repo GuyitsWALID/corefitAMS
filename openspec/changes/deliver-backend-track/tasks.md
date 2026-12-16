@@ -49,7 +49,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 5.1 Seed sourced drafts idempotently and lock published versions. (P02, P24, P74)
 - [x] 5.2 Compute versioned metrics with source attempt references. (P03, P25, P26)
-- [ ] 5.3 Separate validity, comparability and standardized reporting eligibility. (P73)
+- [x] 5.3 Separate validity, comparability and standardized reporting eligibility. (P73)
 - [ ] 5.4 Assign designated tests to windows and notify participating administrators. (P75, P20)
 
 ## 6. Assessment events and offline capture
@@ -134,3 +134,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 5.1. Added `20261213002100_protocol_library.sql` and `supabase/tests/protocol_library.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified idempotent research draft seeding (`seed_research_draft`) preserving reviewer edits, unpublished shared drafts hidden from organizations, immutable `guard_protocol_version` trigger rejecting edits/deletes on published versions and blocking `reporting_designated` on local/draft versions, `new_version` leaving published v1 intact, local duplication retaining `copied_from_version_id` provenance with cleared reporting designation, and rejection of unsupported scoring rules (P02, P24, P74).
 
 - 5.2. Added `20261213002200_versioned_scoring.sql` and `supabase/tests/versioned_scoring.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified pinned published protocol sessions (`assessment_sessions`, `assessment_attempts`, `scored_outputs`), invalid/incomplete/deferred attempt reasons excluding faster invalid runs from scoring, `best_overall` returning `(1.85, 4.45)` + same-attempt `2.60` segment traced to run 2, `independent_best` returning `(1.82 from run 1, 4.45 from run 2)`, and `bilateral_asymmetry` leaving missing-side differences unavailable, computing `2 cm` for `(10, 12)` and `1 cm` after correction to `(11, 12)` while preserving prior scored revisions intact (P03, P25, P26).
+
+- 5.3. Added `20261213002300_validation_eligibility.sql` and `supabase/tests/validation_eligibility.sql`. Passed `python supabase/tests/run.py`, `python checks/workspace.py`, and `openspec validate deliver-backend-track --strict`. Verified independent evaluation of `validity_status`, `method_compatible`, `comparability_series`, and `reporting_eligible` (`session_validations` + `protocol_validation_command`), out-of-range readings flagged as `suspicious_pending`, incompatible methods isolated into separate comparability series, and `review_outlier_exception` approving plausible outliers without ever overriding method incompatibility or material-deviation reporting exclusions (P73).
