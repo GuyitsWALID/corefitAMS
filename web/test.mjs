@@ -574,6 +574,17 @@ try {
   await see('Unavailable')
   await page.getByText(/Tracking progress from first authorized recovery assessment/).waitFor()
   console.log('Stage 7.3 pre-injury references (0-3 valid), override reason, PB retention and incompatible exclusion passed')
+  await click('Peer comparison')
+  await see('Samuel Tadesse Girma · 3.34 s')
+  await page.getByText(/Developing — Upper Band/).waitFor()
+  await see('Band Version v1.0 (Preserved)')
+  await page.getByLabel('Position').selectOption('goalkeepers')
+  await see('Insufficient sample')
+  assert.equal(await page.getByText(/Developing — Upper Band/).count(),0)
+  await page.getByLabel('Position').selectOption('all')
+  await page.getByLabel('Comparison scope').selectOption('branch')
+  await page.getByText(/n = 14/).waitFor()
+  console.log('Stage 7.4 peer cohort suppression (<10), approved performance bands and preserved historical band versions passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
