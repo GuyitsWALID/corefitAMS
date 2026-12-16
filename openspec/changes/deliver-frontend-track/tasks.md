@@ -75,7 +75,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 [Acceptance checks](../deliver-08-reporting/tasks.md)
 
 - [x] 8.1 Display district coverage, transfer flags and paired changes by window. (P06, P20, P21, P22, P84)
-- [ ] 8.2 Build six templates with preview, permitted sections and export actions. (P38, P39)
+- [x] 8.2 Build six templates with preview, permitted sections and export actions. (P38, P39)
 - [ ] 8.3 Show insufficient sample and withheld totals consistently on every surface. (P72)
 - [ ] 8.4 Show Programme Lead review, release history and correction indicators. (P84)
 
@@ -150,3 +150,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 7.4 npm run build and npm test passed (all 17 Playwright suites). Chrome verified leading with the athlete's own result, unit, date, Personal Best, change and objective, permitted peer cohort filters (age group, position, scope), suppressing cohorts below 10 contributors with Insufficient sample (never zero, underlying count or talent score), displaying approved performance bands in text with reference population, date range and active band version, and preserving immutable historical band versions. Reviewed DESIGN.md Development and recovery against P36 and P37. Local preview; server cohort aggregation and band version catalogue APIs remain integration work.
 
 - 8.1 npm run build and npm test passed (all 18 Playwright suites). Chrome verified Programme reports district coverage (eligible, completed, retest gaps), Bole-to-Yeka mid-cycle transfer counted in Yeka site participation while attributing Cycle 1 paired improvement to Bole baseline and counting once in citywide pairs (58 individual pairs), next-cycle reset in Cycle 2 starting fresh from Yeka baseline (62 individual pairs), citywide median computed from individual pairs, and aggregate quality checks concealing individual results. Reviewed DESIGN.md Programme Lead dashboard against P06, P20, P21, P22 and P84. Local preview; server reporting aggregation APIs remain integration work.
+
+- 8.2 npm run build and npm test passed (all 19 Playwright suites). Chrome verified all six report templates (Individual athlete, Team performance, Assessment event, Recovery, Organization, Government programme), period and optional organization logo controls, locked mandatory sections on Government programme, removing Recovery access omitting recovery history from preview, chart sources, hidden cells and PDF/Excel exports, and withholding Recovery template preview when recovery access is removed. Reviewed DESIGN.md Report templates against P38 and P39. Local preview; server PDF/Excel rendering and permission-filtered export APIs remain integration work.

@@ -592,6 +592,19 @@ try {
   await page.getByText(/Next-cycle reset active/).waitFor()
   await page.getByText(/62 individual pairs/).waitFor()
   console.log('Stage 8.1 district coverage, Bole-to-Yeka transfer attribution, next-cycle reset and citywide individual-pair median passed')
+  await click('Report templates')
+  await page.getByLabel('Report template').waitFor()
+  assert.equal(await page.getByLabel('Report template').locator('option').count(),6)
+  await page.getByLabel('Report template').selectOption('government')
+  await page.getByText(/Mandatory disclosure controls & suppression/).first().waitFor()
+  await page.getByLabel('Report template').selectOption('individual')
+  await click('Recovery access: Removed')
+  assert.equal(await page.getByText(/Authorized recovery history/).count(),0)
+  await click('Export Excel')
+  await page.getByText(/0 unauthorized fields/).waitFor()
+  await page.getByLabel('Report template').selectOption('recovery')
+  await page.getByText(/Preview withheld — recovery access removed/).waitFor()
+  console.log('Stage 8.2 six report templates, locked mandatory sections, recovery access removal and PDF/Excel export passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

@@ -1,0 +1,235 @@
+import { useState } from 'react'
+import { motion } from 'motion/react'
+import { Download, FileSpreadsheet, FileText, Lock } from 'lucide-react'
+import { tr } from './i18n'
+import type { WorkspaceAssignment } from './workspace'
+
+type TemplateId = 'individual' | 'team' | 'event' | 'recovery' | 'organization' | 'government'
+
+interface TemplateDef {
+  id: TemplateId
+  name: string
+  nameAm: string
+  summary: string
+  summaryAm: string
+  requiresRecovery?: boolean
+  sections: Array<{ id: string; label: string; labelAm: string; mandatory?: boolean; requiresRecovery?: boolean }>
+}
+
+const templates: TemplateDef[] = [
+  {
+    id: 'individual',
+    name: 'Individual athlete',
+    nameAm: 'የግል አትሌት',
+    summary: 'Results, personal bests, progress, development objectives and permitted context.',
+    summaryAm: 'ውጤቶች፣ የግል ምርጦች፣ እድገት፣ የልማት ዓላማዎች እና የተፈቀደ ዐውድ።',
+    sections: [
+      { id: 'results', label: 'Comparable results & personal bests', labelAm: 'ተነጻጻሪ ውጤቶች እና የግል ምርጦች', mandatory: true },
+      { id: 'idp', label: 'Development objectives & retest dates', labelAm: 'የልማት ዓላማዎች እና የድጋሚ ሙከራ ቀናት' },
+      { id: 'peer', label: 'Eligible peer comparison', labelAm: 'ብቁ የእኩዮች ንጽጽር' },
+      { id: 'recovery_hist', label: 'Authorized recovery history', labelAm: 'የተፈቀደ የማገገሚያ ታሪክ', requiresRecovery: true },
+    ],
+  },
+  {
+    id: 'team',
+    name: 'Team performance',
+    nameAm: 'የቡድን አፈጻጸም',
+    summary: 'Participation, comparable squad results and development priorities.',
+    summaryAm: 'ተሳትፎ፣ ተነጻጻሪ የቡድን ውጤቶች እና የልማት ቅድሚያዎች።',
+    sections: [
+      { id: 'participation', label: 'Squad participation & coverage', labelAm: 'የቡድን ተሳትፎ እና ሽፋን', mandatory: true },
+      { id: 'squad_results', label: 'Comparable squad medians', labelAm: 'ተነጻጻሪ የቡድን መካከለኛዎች' },
+      { id: 'priorities', label: 'Development priorities', labelAm: 'የልማት ቅድሚያዎች' },
+    ],
+  },
+  {
+    id: 'event',
+    name: 'Assessment event',
+    nameAm: 'የምዘና ክስተት',
+    summary: 'Attendance, completed tests, outstanding entries and results with pending entries labelled separately.',
+    summaryAm: 'መገኘት፣ የተጠናቀቁ ሙከራዎች፣ ቀሪ ማስገቢያዎች እና ውጤቶች።',
+    sections: [
+      { id: 'attendance', label: 'Shared attendance & deferrals', labelAm: 'የጋራ መገኘት እና ማዘግየቶች', mandatory: true },
+      { id: 'completed', label: 'Completed & pending entries (separated)', labelAm: 'የተጠናቀቁ እና በመጠባበቅ ላይ ያሉ (በተለየ)' },
+    ],
+  },
+  {
+    id: 'recovery',
+    name: 'Recovery',
+    nameAm: 'ማገገሚያ',
+    summary: 'Authorized episode history, pre-injury references and progress by metric.',
+    summaryAm: 'የተፈቀደ የክስተት ታሪክ፣ የቅድመ-ጉዳት ማጣቀሻዎች እና እድገት።',
+    requiresRecovery: true,
+    sections: [
+      { id: 'episodes', label: 'Authorized episode timeline', labelAm: 'የተፈቀደ የክስተት ጊዜ መስመር', mandatory: true, requiresRecovery: true },
+      { id: 'references', label: 'Confirmed pre-injury references', labelAm: 'የተረጋገጡ የቅድመ-ጉዳት ማጣቀሻዎች', requiresRecovery: true },
+    ],
+  },
+  {
+    id: 'organization',
+    name: 'Organization',
+    nameAm: 'ድርጅት',
+    summary: 'Branch comparisons, assessment coverage and comparable trends.',
+    summaryAm: 'የቅርንጫፍ ንጽጽሮች፣ የምዘና ሽፋን እና ተነጻጻሪ አዝማሚያዎች።',
+    sections: [
+      { id: 'branches', label: 'Branch coverage & completion', labelAm: 'የቅርንጫፍ ሽፋን እና ማጠናቀቅ', mandatory: true },
+      { id: 'trends', label: 'Organization comparable trends', labelAm: 'የድርጅት ተነጻጻሪ አዝማሚያዎች' },
+    ],
+  },
+  {
+    id: 'government',
+    name: 'Government programme',
+    nameAm: 'የመንግሥት ፕሮግራም',
+    summary: 'District and citywide change, counts, comparable pairs, coverage, methods and periods.',
+    summaryAm: 'የክፍለ ከተማ እና ከተማ አቀፍ ለውጥ፣ ብዛቶች፣ ተነጻጻሪ ጥንዶች፣ ሽፋን እና ዘዴዎች።',
+    sections: [
+      { id: 'disclosure', label: 'Mandatory disclosure controls & suppression', labelAm: 'አስገዳጅ የግላዊነት ቁጥጥሮች እና መደበቅ', mandatory: true },
+      { id: 'pairs', label: 'District & citywide comparable pairs', labelAm: 'የክፍለ ከተማ እና ከተማ አቀፍ ተነጻጻሪ ጥንዶች', mandatory: true },
+      { id: 'methods', label: 'Protocol methods & reporting periods', labelAm: 'የፕሮቶኮል ዘዴዎች እና የሪፖርት ጊዜያት', mandatory: true },
+    ],
+  },
+]
+
+export default function ReportTemplates({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+  const t = tr(am)
+  const [templateId, setTemplateId] = useState<TemplateId>('individual')
+  const [period, setPeriod] = useState('2026 Cycle 1 (Jan–Jun)')
+  const [recoveryAccess, setRecoveryAccess] = useState(true)
+  const [includeLogo, setIncludeLogo] = useState(true)
+  const [disabledSections, setDisabledSections] = useState<Record<string, boolean>>({})
+  const [exportStatus, setExportStatus] = useState('')
+
+  const activeTemplate = templates.find(item => item.id === templateId) ?? templates[0]
+  const visibleSections = activeTemplate.sections.filter(s => !s.requiresRecovery || recoveryAccess)
+  const includedSections = visibleSections.filter(s => s.mandatory || !disabledSections[s.id])
+  const blockedTemplate = !!activeTemplate.requiresRecovery && !recoveryAccess
+
+  function toggleSection(id: string) {
+    setDisabledSections(prev => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  function runExport(format: 'PDF' | 'Excel') {
+    if (blockedTemplate) {
+      setExportStatus(t('Export blocked: recovery access is removed for this assignment.', 'መላክ ተከልክሏል፦ የማገገሚያ መዳረሻ ለዚህ ምደባ ተወግዷል።'))
+      return
+    }
+    const sectionNames = includedSections.map(s => am ? s.labelAm : s.label).join(', ')
+    const leakNote = recoveryAccess
+      ? t('Authorized sections included.', 'የተፈቀዱ ክፍሎች ተካትተዋል።')
+      : t('Private recovery sections, chart sources and hidden cells excluded (0 unauthorized fields).', 'የግል ማገገሚያ ክፍሎች፣ የገበታ ምንጮች እና የተደበቁ ሕዋሳት ተገለዋል (0 ያልተፈቀዱ መስኮች)።')
+    setExportStatus(t(
+      `Exported ${format} · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
+      `${format} ተልኳል · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
+    ))
+  }
+
+  return (
+    <div className="split-layout">
+      <section className="panel">
+        <div className="row-card-head">
+          <h2>{t('Six report templates', 'ስድስት የሪፖርት አብነቶች')}</h2>
+          <span className="pill">{target.organization_name}</span>
+        </div>
+
+        <div className="segmented" role="group" aria-label={t('Recovery permission preview', 'የማገገሚያ ፈቃድ ቅድመ እይታ')} style={{ marginBottom: '1rem' }}>
+          <button type="button" aria-pressed={recoveryAccess} onClick={() => { setRecoveryAccess(true); setExportStatus('') }}>
+            {recoveryAccess && <motion.span layoutId="tpl-rec-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+            {t('Recovery access: Granted', 'የማገገሚያ መዳረሻ፦ ተፈቅዷል')}
+          </button>
+          <button type="button" aria-pressed={!recoveryAccess} onClick={() => { setRecoveryAccess(false); setExportStatus('') }}>
+            {!recoveryAccess && <motion.span layoutId="tpl-rec-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+            {t('Recovery access: Removed', 'የማገገሚያ መዳረሻ፦ ተወግዷል')}
+          </button>
+        </div>
+
+        <div className="setup-step">
+          <h3>{t('Choose template & period', 'አብነት እና ጊዜ ይምረጡ')}</h3>
+          <label>{t('Report template', 'የሪፖርት አብነት')}
+            <select value={templateId} onChange={e => { setTemplateId(e.target.value as TemplateId); setExportStatus('') }}>
+              {templates.map(tpl => (
+                <option key={tpl.id} value={tpl.id}>{am ? tpl.nameAm : tpl.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>{t('Reporting period', 'የሪፖርት ጊዜ')}
+            <select value={period} onChange={e => setPeriod(e.target.value)}>
+              <option value="2026 Cycle 1 (Jan–Jun)">2026 Cycle 1 (Jan–Jun)</option>
+              <option value="2026 Cycle 2 (Jul–Dec)">2026 Cycle 2 (Jul–Dec)</option>
+              <option value="Full Year 2026">Full Year 2026</option>
+            </select>
+          </label>
+          <label className="check-row">
+            <input type="checkbox" checked={includeLogo} onChange={e => setIncludeLogo(e.target.checked)}/>
+            <span>{t('Include optional organization logo alongside Core Fit branding', 'ከ Core Fit ብራንዲንግ ጎን አማራጭ የድርጅት አርማ አካትት')}</span>
+          </label>
+        </div>
+
+        <div className="setup-step">
+          <h3>{t('Permitted sections', 'የተፈቀዱ ክፍሎች')}</h3>
+          {blockedTemplate ? (
+            <div className="callout">
+              <Lock aria-hidden="true"/> {t('Recovery template is unavailable without recovery access. No private sections, chart sources or hidden cells can be previewed or exported.', 'ያለ ማገገሚያ መዳረሻ የማገገሚያ አብነት አይገኝም። የግል ክፍሎች፣ የገበታ ምንጮች ወይም የተደበቁ ሕዋሳት አይታዩም ወይም አይላኩም።')}
+            </div>
+          ) : (
+            visibleSections.map(s => (
+              <label className="check-row" key={s.id}>
+                <input
+                  type="checkbox"
+                  checked={s.mandatory ? true : !disabledSections[s.id]}
+                  disabled={!!s.mandatory}
+                  onChange={() => toggleSection(s.id)}
+                />
+                <span>{am ? s.labelAm : s.label} {s.mandatory ? `(${t('Mandatory · locked', 'አስገዳጅ · ተቆልፏል')})` : ''}</span>
+              </label>
+            ))
+          )}
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="row-card-head">
+          <h2>{t('On-screen preview & export', 'የማያ ገጽ ቅድመ እይታ እና መላክ')}</h2>
+          <span className="pill pill-accent">Core Fit AMS{includeLogo ? ` · ${target.organization_name}` : ''}</span>
+        </div>
+
+        <p>{am ? activeTemplate.summaryAm : activeTemplate.summary}</p>
+        <p>{t('Scope', 'ወሰን')}: <strong>{target.organization_name}</strong> · {t('Period', 'ጊዜ')}: <strong>{period}</strong></p>
+
+        {blockedTemplate ? (
+          <div className="callout">
+            <Lock aria-hidden="true"/> {t('Preview withheld — recovery access removed.', 'ቅድመ እይታ ተከልክሏል — የማገገሚያ መዳረሻ ተወግዷል።')}
+          </div>
+        ) : (
+          <div className="setup-step">
+            <h3>{t('Included sections in preview & export', 'በቅድመ እይታ እና በመላክ ውስጥ የተካተቱ ክፍሎች')}</h3>
+            {includedSections.map(s => (
+              <div className="row-card" key={s.id}>
+                <div className="row-card-head">
+                  <strong>{am ? s.labelAm : s.label}</strong>
+                  <span className="pill">{s.mandatory ? t('Locked', 'ተቆልፏል') : t('Included', 'ተካትቷል')}</span>
+                </div>
+              </div>
+            ))}
+            {!recoveryAccess && (
+              <div className="callout">
+                <Lock aria-hidden="true"/> {t('Recovery history omitted from preview, chart sources, hidden Excel cells and PDF output.', 'የማገገሚያ ታሪክ ከቅድመ እይታ፣ ከገበታ ምንጮች፣ ከተደበቁ የExcel ሕዋሳት እና ከPDF ውጤት ተገሏል።')}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="actions">
+          <button type="button" className="primary" disabled={blockedTemplate} onClick={() => runExport('PDF')}>
+            <FileText aria-hidden="true"/>{t('Export PDF', 'PDF ላክ')}
+          </button>
+          <button type="button" className="secondary" disabled={blockedTemplate} onClick={() => runExport('Excel')}>
+            <FileSpreadsheet aria-hidden="true"/>{t('Export Excel', 'Excel ላክ')}
+          </button>
+          <span className="pill"><Download aria-hidden="true"/> {t('Authorized values only', 'የተፈቀዱ እሴቶች ብቻ')}</span>
+        </div>
+
+        {exportStatus && <p role="status">{exportStatus}</p>}
+      </section>
+    </div>
+  )
+}

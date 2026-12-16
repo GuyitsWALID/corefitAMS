@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { motion } from 'motion/react'
 import { AlertTriangle, ArrowRightLeft, BarChart3, Building2 } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
+
+const ReportTemplates = lazy(() => import('./report-templates'))
 
 type CycleId = 'cycle-1' | 'cycle-2'
 
@@ -110,7 +112,7 @@ const cycles: Record<CycleId, {
 
 export default function ProgrammeReports({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [section, setSection] = useState<'overview'>('overview')
+  const [section, setSection] = useState<'overview' | 'templates'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
 
@@ -120,11 +122,21 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
   return <>
     <div className="segmented" role="group" aria-label={t('Programme report sections', 'የፕሮግራም ሪፖርት ክፍሎች')} style={{ marginBottom: '1rem' }}>
       <button type="button" aria-pressed={section === 'overview'} onClick={() => setSection('overview')}>
-        <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />
+        {section === 'overview' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('District & citywide', 'ክፍለ ከተማ እና ከተማ አቀፍ')}
+      </button>
+      <button type="button" aria-pressed={section === 'templates'} onClick={() => setSection('templates')}>
+        {section === 'templates' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+        {t('Report templates', 'የሪፖርት አብነቶች')}
       </button>
     </div>
 
+    {section === 'templates' ? (
+      <Suspense fallback={<p>{t('Loading report templates…', 'የሪፖርት አብነቶች በመጫን ላይ…')}</p>}>
+        <ReportTemplates target={target} am={am}/>
+      </Suspense>
+    ) : (
+    <>
     <div className="segmented" role="group" aria-label={t('Reporting window', 'የሪፖርት ጊዜ')} style={{ marginBottom: '1rem' }}>
       {(['cycle-1', 'cycle-2'] as CycleId[]).map(id => (
         <button key={id} type="button" aria-pressed={cycle === id} onClick={() => setCycle(id)}>
@@ -210,5 +222,7 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
         </div>
       </section>
     </div>
+    </>
+    )}
   </>
 }
