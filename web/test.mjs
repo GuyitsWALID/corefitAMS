@@ -27,7 +27,13 @@ const rpcCalls = {
   organization_provisioning_command: 0,
   organization_setup_command: 0,
   staff_permission_command: 0,
-  workspace_preferences_command: 0
+  workspace_preferences_command: 0,
+  athlete_registry_command: 0,
+  identity_resolution_command: 0,
+  consent_evidence_command: 0,
+  transfer_command: 0,
+  roster_import_command: 0,
+  historical_import_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -197,6 +203,47 @@ async function open(configured) {
         return reply(saved)
       }
       return reply({ message: 'validation_failed' }, 422)
+    }
+    if(pathname==='/rest/v1/rpc/athlete_registry_command'){
+      rpcCalls.athlete_registry_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['list_roster', 'resolve_reference', 'register'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/identity_resolution_command'){
+      rpcCalls.identity_resolution_command++
+      const { payload } = request.postDataJSON()
+      assert(['register_with_dedup', 'record_provisional_attempt', 'resolve_link_existing', 'resolve_confirm_new', 'dispute_case', 'approve_merge'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/consent_evidence_command'){
+      rpcCalls.consent_evidence_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['record_consent', 'check_consent', 'request_photo_replacement', 'approve_photo_replacement', 'place_evidence_hold'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/transfer_command'){
+      rpcCalls.transfer_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/roster_import_command'){
+      rpcCalls.roster_import_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['stage_batch', 'confirm_ready_rows', 'correct_row'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/historical_import_command'){
+      rpcCalls.historical_import_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['stage_batch', 'approve_ready_rows', 'request_reversal', 'approve_reversal'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
       rpcCalls.submit_organization_application++
@@ -1013,5 +1060,11 @@ try {
   assert(rpcCalls.organization_setup_command >= 5, 'organization_setup_command RPC was not called')
   assert(rpcCalls.staff_permission_command >= 4, 'staff_permission_command RPC was not called')
   assert(rpcCalls.workspace_preferences_command >= 4, 'workspace_preferences_command RPC was not called')
-  console.log('Stage 3 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.athlete_registry_command >= 3, 'athlete_registry_command RPC was not called')
+  assert(rpcCalls.identity_resolution_command >= 4, 'identity_resolution_command RPC was not called')
+  assert(rpcCalls.consent_evidence_command >= 3, 'consent_evidence_command RPC was not called')
+  assert(rpcCalls.transfer_command >= 3, 'transfer_command RPC was not called')
+  assert(rpcCalls.roster_import_command >= 2, 'roster_import_command RPC was not called')
+  assert(rpcCalls.historical_import_command >= 3, 'historical_import_command RPC was not called')
+  console.log('Stage 3-4 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

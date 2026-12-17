@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, FileClock, RotateCcw, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -28,7 +29,7 @@ const initialRows: HistoricalRow[] = [
   { id: 'r5', athlete: 'Yonas Alemu Desta', original_test: '20m Manual', protocol: '20m Sprint v1', date: '2025-09-20', value: '3.30', unit: 's', method: 'Handheld stopwatch', equipment: 'Stopwatch', flag: 'incompatible', evidence_verified: true, decision: 'pending' },
 ]
 
-export default function HistoricalImport({ am }: { am: boolean }) {
+export default function HistoricalImport({ api, orgId, am }: { api?: SupabaseClient; orgId?: string; am: boolean }) {
   const t = tr(am)
   const [rows, setRows] = useState<HistoricalRow[]>(initialRows)
   const [selected, setSelected] = useState<string[]>([])
@@ -52,6 +53,11 @@ export default function HistoricalImport({ am }: { am: boolean }) {
     if (!pendingReady.length) return
     const ids = new Set(pendingReady.map(r => r.id))
     setRows(current => current.map(r => ids.has(r.id) ? { ...r, decision: 'accepted' } : r))
+    if (api && orgId) {
+      void api.rpc('historical_import_command', {
+        payload: { operation: 'approve_ready_rows', organization_id: orgId, row_ids: [...ids], request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
     setStatus(am
       ? `${ids.size} ዝግጁ ረድፎች ጸድቀዋል። የተጠቆሙ ረድፎች ከምርጫው ውጭ ቀርተዋል።`
       : `Approved ${ids.size} ready rows. Flagged rows stayed out of selection.`)
@@ -70,11 +76,21 @@ export default function HistoricalImport({ am }: { am: boolean }) {
     if (!reason.trim()) return setStatus(t('Provide a reason before sending the reversal request.', 'የመቀልበስ ጥያቄ ከመላክዎ በፊት ምክንያት ያስገቡ።'))
     setReversalState('pending_reviewer')
     setStatus(t('Reversal request sent to a different authorized reviewer. Results stay active while pending.', 'የመቀልበስ ጥያቄ ለሌላ የተፈቀደ ገምጋሚ ተልኳል። በመጠባበቅ ላይ ሳለ ውጤቶች ንቁ ሆነው ይቆያሉ።'))
+    if (api && orgId) {
+      void api.rpc('historical_import_command', {
+        payload: { operation: 'request_reversal', organization_id: orgId, mode: reversalMode, row_ids: targetIds, reason: reason.trim(), request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   function confirmSecondReviewer() {
     const idSet = new Set(targetIds)
     setRows(current => current.map(r => idSet.has(r.id) ? { ...r, decision: 'reversed' } : r))
+    if (api && orgId) {
+      void api.rpc('historical_import_command', {
+        payload: { operation: 'approve_reversal', organization_id: orgId, row_ids: targetIds, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
     setSelected([])
     setReversalState('approved')
     setReversalMode('none')

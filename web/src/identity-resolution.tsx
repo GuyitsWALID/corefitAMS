@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, GitMerge, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 import { loadCases, saveCases, type EscalatedCase } from './identity-cases'
 
-export default function IdentityResolution({ am = false }: { am?: boolean }) {
+export default function IdentityResolution({ api, am = false }: { api?: SupabaseClient; am?: boolean }) {
   const t = tr(am)
   const [cases, setCases] = useState<EscalatedCase[]>(loadCases)
   const [status, setStatus] = useState('')
@@ -19,6 +20,15 @@ export default function IdentityResolution({ am = false }: { am?: boolean }) {
     saveCases(updated)
     setCases(updated)
     setStatus(t('Identity case decision recorded in this tab.', 'የማንነት ጉዳይ ውሳኔ በዚህ ትር ውስጥ ተመዝግቧል።'))
+    if (api) {
+      void api.rpc('identity_resolution_command', {
+        payload: {
+          operation: next === 'resolved_merged' ? 'approve_merge' : 'resolve_confirm_new',
+          case_id: id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <section className="panel">

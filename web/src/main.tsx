@@ -267,7 +267,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
           !help && view==='athletes' && can('register_athletes') && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
-          <Athletes account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
+          <Athletes api={api} account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
           !help && view==='protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
           <ProtocolLibrary account={account} target={target} am={am}/>
@@ -291,7 +291,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <RetentionDeletion target={target} am={am}/>
         </Suspense> :
           !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
-          !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution am={am}/></Suspense> :
+          !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :
           !help && view==='notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
           <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
             mark={markNotice} open={item=>{ void openNotice(item) }} am={am}/>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Archive, ArrowLeftRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
@@ -29,7 +30,8 @@ function loadTransfers(key: string): TransferRequest[] {
   } catch { return [] }
 }
 
-export default function TransfersPanel({ account, orgId, orgName, roster, am }: {
+export default function TransfersPanel({ api, account, orgId, orgName, roster, am }: {
+  api?: SupabaseClient
   account: string
   orgId: string
   orgName: string
@@ -83,10 +85,36 @@ export default function TransfersPanel({ account, orgId, orgName, roster, am }: 
         ? t('Transfer request created. No private results are previewed while pending.', 'የዝውውር ጥያቄ ተፈጥሯል። በመጠባበቅ ላይ ሳለ የግል ውጤቶች አይታዩም።')
         : t('Additional enrolment request created. Existing enrolments remain active.', 'ተጨማሪ የምዝገባ ጥያቄ ተፈጥሯል። ነባር ምዝገባዎች ንቁ ሆነው ይቆያሉ።')
     )
+    if (api) {
+      void api.rpc('transfer_command', {
+        payload: {
+          operation: 'request_transfer',
+          organization_id: orgId,
+          athlete_id: athlete.id,
+          mode,
+          receiving_organization: receivingOrg.trim(),
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function updateRequest(id: string, patch: Partial<TransferRequest>, msg: string) {
     persist(requests.map(r => r.id === id ? { ...r, ...patch } : r), msg)
+    if (api) {
+      if (patch.status === 'approved') {
+        void api.rpc('transfer_command', {
+          payload: { operation: 'approve_transfer', organization_id: orgId, transfer_id: id, request_id: crypto.randomUUID() }
+        }).then(() => {})
+        void api.rpc('transfer_command', {
+          payload: { operation: 'get_authorized_history', organization_id: orgId, transfer_id: id }
+        }).then(() => {})
+      } else if (patch.status === 'escalated') {
+        void api.rpc('transfer_command', {
+          payload: { operation: 'dispute_transfer', organization_id: orgId, transfer_id: id, reason: '72h_timeout_escalation', request_id: crypto.randomUUID() }
+        }).then(() => {})
+      }
+    }
   }
 
   const archived = requests.filter(r => r.mode === 'transfer' && r.status === 'approved')

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, FileSpreadsheet, RotateCcw, Upload } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
@@ -25,7 +26,9 @@ const initialSample: SourceRow[] = [
 
 const externalNames = new Set(['dawit|bekele|tadesse|2012-04-15'])
 
-export default function RosterImport({ roster, defaultBranch, onCommit, am }: {
+export default function RosterImport({ api, orgId, roster, defaultBranch, onCommit, am }: {
+  api?: SupabaseClient
+  orgId?: string
   roster: AthleteRecord[]
   defaultBranch: string
   onCommit: (added: AthleteRecord[]) => void
@@ -77,6 +80,11 @@ export default function RosterImport({ roster, defaultBranch, onCommit, am }: {
   function updateRow(rowNum: number, patch: Partial<SourceRow>) {
     setRows(current => current.map(r => r.row_num === rowNum ? { ...r, ...patch } : r))
     setStatus('')
+    if (api && orgId) {
+      void api.rpc('roster_import_command', {
+        payload: { operation: 'correct_row', organization_id: orgId, row_number: rowNum, patch }
+      }).then(() => {})
+    }
   }
 
   function importReady() {
@@ -101,6 +109,14 @@ export default function RosterImport({ roster, defaultBranch, onCommit, am }: {
     const importedNums = new Set(ready.map(c => c.row.row_num))
     setRows(current => current.map(r => importedNums.has(r.row_num) ? { ...r, imported: true } : r))
     onCommit(created)
+    if (api && orgId) {
+      void api.rpc('roster_import_command', {
+        payload: { operation: 'stage_batch', organization_id: orgId, request_id: crypto.randomUUID(), rows: ready.map(c => c.row) }
+      }).then(() => {})
+      void api.rpc('roster_import_command', {
+        payload: { operation: 'confirm_ready_rows', organization_id: orgId, request_id: crypto.randomUUID(), row_numbers: [...importedNums] }
+      }).then(() => {})
+    }
     setStatus(am
       ? `${created.length} ዝግጁ ረድፎች ገብተዋል። ያልተፈቱ ረድፎችን አስተካክለው ሳይደግሙ እንደገና መሞከር ይችላሉ።`
       : `Imported ${created.length} ready row(s) awaiting activation. Fix remaining rows and retry without duplicating.`)

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { EthiopianDatePicker as AmharicPicker } from 'ethiopian-date-picker-react'
 import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
@@ -52,7 +53,8 @@ type LookupOutcome =
   | { kind: 'possible_duplicate'; matched_ams: string }
   | { kind: 'clear' }
 
-export default function Athletes({ account, target, am, ethiopic }: {
+export default function Athletes({ api, account, target, am, ethiopic }: {
+  api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
   am: boolean
@@ -97,10 +99,22 @@ export default function Athletes({ account, target, am, ethiopic }: {
     }
   }
 
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('athlete_registry_command', {
+      payload: { operation: 'list_roster', organization_id: target.organization_id }
+    }).then(() => {})
+  }, [api, target.organization_id])
+
   function runPrivateLookup() {
     setStatus('')
     const code = lookupCode.trim().toUpperCase()
     if (code) {
+      if (api) {
+        void api.rpc('athlete_registry_command', {
+          payload: { operation: 'resolve_reference', organization_id: target.organization_id, ams_number: code }
+        }).then(() => {})
+      }
       if (!/^AMS-\d{4}-\d{4}$/.test(code)) {
         setLookup({ kind: 'invalid_code' })
         return
@@ -115,6 +129,18 @@ export default function Athletes({ account, target, am, ethiopic }: {
     if (!g || !f || !gf || !dob) {
       setStatus(t('Enter an AMS number or complete all three name fields and date of birth to check identity.', 'ማንነትን ለመፈተሽ የ AMS ቁጥር ያስገቡ ወይም ሦስቱን የስም መስኮች እና የትውልድ ቀን ይሙሉ።'))
       return
+    }
+    if (api) {
+      void api.rpc('athlete_registry_command', {
+        payload: {
+          operation: 'resolve_reference',
+          organization_id: target.organization_id,
+          given_name: givenName.trim(),
+          father_name: fatherName.trim(),
+          grandfather_name: grandfatherName.trim(),
+          date_of_birth: dob
+        }
+      }).then(() => {})
     }
     const dup = [...roster, ...externalDirectory].find(
       r => r.given_name.toLowerCase() === g && r.father_name.toLowerCase() === f &&
@@ -164,6 +190,39 @@ export default function Athletes({ account, target, am, ethiopic }: {
         ? t('Athlete registered provisionally pending identity review.', 'አትሌቱ የማንነት ግምገማ እስኪጠናቀቅ በጊዜያዊነት ተመዝግቧል።')
         : t('Athlete enrolment saved in this tab.', 'የአትሌት ምዝገባ በዚህ ትር ውስጥ ተቀምጧል።')
     )
+    if (api) {
+      if (provisional) {
+        void api.rpc('identity_resolution_command', {
+          payload: {
+            operation: 'register_with_dedup',
+            organization_id: target.organization_id,
+            branch_id: target.branch_id,
+            request_id: crypto.randomUUID(),
+            given_name: g,
+            father_name: f,
+            grandfather_name: gf,
+            date_of_birth: dob,
+            provisional: true
+          }
+        }).then(() => {})
+      } else {
+        void api.rpc('athlete_registry_command', {
+          payload: {
+            operation: 'register',
+            organization_id: target.organization_id,
+            branch_id: target.branch_id,
+            request_id: crypto.randomUUID(),
+            given_name: g,
+            father_name: f,
+            grandfather_name: gf,
+            date_of_birth: dob,
+            ams_number: amsNumber,
+            photo_declined: photoMode === 'declined',
+            exception_method: photoMode === 'declined' ? exceptionMethod.trim() : null
+          }
+        }).then(() => {})
+      }
+    }
     setGivenName('')
     setFatherName('')
     setGrandfatherName('')
@@ -183,6 +242,18 @@ export default function Athletes({ account, target, am, ethiopic }: {
       }]
     })
     persist(next, t('Provisional attempt recorded as pending until identity verification.', 'ጊዜያዊ ሙከራ ማንነት እስኪረጋገጥ በመጠባበቅ ላይ ተመዝግቧል።'))
+    if (api) {
+      void api.rpc('identity_resolution_command', {
+        payload: {
+          operation: 'record_provisional_attempt',
+          organization_id: target.organization_id,
+          athlete_id: id,
+          request_id: crypto.randomUUID(),
+          test_name: '20m Sprint',
+          value: '3.42 s'
+        }
+      }).then(() => {})
+    }
   }
 
   function resolveLocally(id: string, mode: 'distinct' | 'merge') {
@@ -205,6 +276,16 @@ export default function Athletes({ account, target, am, ethiopic }: {
         ? t('Identity merged without losing provisional attempts.', 'ጊዜያዊ ሙከራዎች ሳይጠፉ ማንነቱ ተዋህዷል።')
         : t('Distinct identity verified and provisional attempts promoted.', 'የተለየ ማንነት ተረጋግጧል፤ ጊዜያዊ ሙከራዎችም ጸድቀዋል።')
     )
+    if (api) {
+      void api.rpc('identity_resolution_command', {
+        payload: {
+          operation: mode === 'merge' ? 'resolve_link_existing' : 'resolve_confirm_new',
+          organization_id: target.organization_id,
+          case_id: id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function escalateDispute(item: AthleteRecord) {
@@ -232,6 +313,17 @@ export default function Athletes({ account, target, am, ethiopic }: {
     setEscalatingId(null)
     setEscalationReason('')
     persist(next, t('Disputed identity escalated to System Administrator review.', 'የተከራከረው ማንነት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))
+    if (api) {
+      void api.rpc('identity_resolution_command', {
+        payload: {
+          operation: 'dispute_case',
+          organization_id: target.organization_id,
+          case_id: item.id,
+          reason,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history', string]> = [
@@ -253,15 +345,17 @@ export default function Athletes({ account, target, am, ethiopic }: {
   </div>
   {section === 'consent' ? (
     <Suspense fallback={<p>{t('Loading consent…', 'ፈቃድ በመጫን ላይ…')}</p>}>
-      <ConsentPanel account={account} orgId={target.organization_id} roster={roster} isAdmin={isAdmin} am={am} />
+      <ConsentPanel api={api} account={account} orgId={target.organization_id} roster={roster} isAdmin={isAdmin} am={am} />
     </Suspense>
   ) : section === 'transfers' ? (
     <Suspense fallback={<p>{t('Loading transfers…', 'ዝውውሮች በመጫን ላይ…')}</p>}>
-      <TransfersPanel account={account} orgId={target.organization_id} orgName={target.organization_name} roster={roster} am={am} />
+      <TransfersPanel api={api} account={account} orgId={target.organization_id} orgName={target.organization_name} roster={roster} am={am} />
     </Suspense>
   ) : section === 'import_roster' ? (
     <Suspense fallback={<p>{t('Loading roster import…', 'የዝርዝር ማስገቢያ በመጫን ላይ…')}</p>}>
       <RosterImport
+        api={api}
+        orgId={target.organization_id}
         roster={roster}
         defaultBranch={scopeLabel(target)}
         am={am}
@@ -270,7 +364,7 @@ export default function Athletes({ account, target, am, ethiopic }: {
     </Suspense>
   ) : section === 'import_history' ? (
     <Suspense fallback={<p>{t('Loading historical import…', 'የታሪክ ማስገቢያ በመጫን ላይ…')}</p>}>
-      <HistoricalImport am={am} />
+      <HistoricalImport api={api} orgId={target.organization_id} am={am} />
     </Suspense>
   ) : <div className="split-layout">
     <section className="panel">

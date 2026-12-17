@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Camera, CheckCircle2, FileCheck2, ShieldAlert, UserCheck, UserRound } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
@@ -73,7 +74,8 @@ function loadMap(key: string): Record<string, ConsentRecord> {
   } catch { return {} }
 }
 
-export default function ConsentPanel({ account, orgId, roster, isAdmin, am }: {
+export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am }: {
+  api?: SupabaseClient
   account: string
   orgId: string
   roster: AthleteRecord[]
@@ -133,6 +135,20 @@ export default function ConsentPanel({ account, orgId, roster, isAdmin, am }: {
       { ...records, [athlete.id]: { ...current, purposes: updatedPurposes } },
       t('Consent recorded by purpose in this tab.', 'ፈቃድ በዓላማ በዚህ ትር ውስጥ ተመዝግቧል።')
     )
+    if (api) {
+      void api.rpc('consent_evidence_command', {
+        payload: {
+          operation: 'record_consent',
+          organization_id: orgId,
+          athlete_id: athlete.id,
+          method: effectiveMethod,
+          decider_name: decider.trim(),
+          purposes: picked,
+          status: 'granted',
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
     setDecider('')
   }
 
@@ -151,6 +167,18 @@ export default function ConsentPanel({ account, orgId, roster, isAdmin, am }: {
       { ...records, [athlete.id]: { ...current, purposes: updatedPurposes } },
       t('Purpose withdrawn. Remaining granted purposes stay active.', 'ዓላማው ተሰርዟል። የተቀሩት የተፈቀዱ ዓላማዎች እንደነበሩ ይቆያሉ።')
     )
+    if (api) {
+      void api.rpc('consent_evidence_command', {
+        payload: {
+          operation: 'record_consent',
+          organization_id: orgId,
+          athlete_id: athlete.id,
+          purposes: [purpose],
+          status: 'withdrawn',
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function requestPhotoReplacement() {
@@ -164,6 +192,17 @@ export default function ConsentPanel({ account, orgId, roster, isAdmin, am }: {
       { ...records, [athlete.id]: { ...current, replacement } },
       t('Replacement photo submitted. Current photo remains active until confirmed.', 'የምትክ ፎቶ ጥያቄ ቀርቧል። እስኪረጋገጥ ድረስ ነባሩ ፎቶ እንደነበረ ይቆያል።')
     )
+    if (api) {
+      void api.rpc('consent_evidence_command', {
+        payload: {
+          operation: 'request_photo_replacement',
+          organization_id: orgId,
+          athlete_id: athlete.id,
+          proposed_name: proposedPhoto.trim(),
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
     setProposedPhoto('')
   }
 
@@ -182,6 +221,16 @@ export default function ConsentPanel({ account, orgId, roster, isAdmin, am }: {
         ? t('Photo replacement confirmed.', 'የፎቶ መተካት ጸድቋል።')
         : t('Previous photo held for investigation.', 'የቀድሞው ፎቶ ለምርመራ ተይዟል።')
     )
+    if (api) {
+      void api.rpc('consent_evidence_command', {
+        payload: {
+          operation: decision === 'confirmed' ? 'approve_photo_replacement' : 'place_evidence_hold',
+          organization_id: orgId,
+          athlete_id: athlete.id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   const idPhotoWithdrawn = current.purposes.id_photo.status === 'withdrawn'
