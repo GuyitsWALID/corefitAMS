@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  Archive, ArrowRight, BarChart3, Bell, BookMarked, Building2, CalendarClock,
+  Archive, BarChart3, Bell, BookMarked, Building2, CalendarClock,
   CheckCircle2, ChevronLeft, ChevronRight, Compass, Fingerprint, LayoutDashboard,
   MailPlus, ShieldCheck, SlidersHorizontal, TrendingUp, UserRoundPlus, X
 } from 'lucide-react'
@@ -593,123 +593,114 @@ export default function WalkthroughModal({
   const Icon = step.icon
   const isLast = index === steps.length - 1
 
+  useEffect(() => {
+    if (!open) return
+    if (step?.targetView) onOpenView(step.targetView)
+  }, [open, index, role])
+
+  function goTo(nextIndex: number) {
+    const clamped = Math.max(0, Math.min(steps.length - 1, nextIndex))
+    setIndex(clamped)
+    const target = steps[clamped]?.targetView
+    if (target) onOpenView(target)
+  }
+
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
-          className="walkthrough-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          onClick={onClose}
+        <motion.section
+          role="dialog"
+          aria-modal="false"
+          aria-label={t(`${roleTitle} walkthrough`, `${roleTitle} መመሪያ`)}
+          className="walkthrough-dock"
+          initial={{ opacity: 0, y: 16, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 16, scale: 0.97 }}
+          transition={spring}
         >
-          <div className="walkthrough-positioner" onClick={e => e.stopPropagation()}>
-            <motion.section
-              role="dialog"
-              aria-modal="true"
-              aria-label={t(`${roleTitle} walkthrough`, `${roleTitle} መመሪያ`)}
-              className="walkthrough-modal"
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={spring}
-            >
-            <div className="walkthrough-top">
-              <div className="walkthrough-badge">
-                <Compass aria-hidden="true" />
-                <span>{roleTitle}</span>
-              </div>
-              <div className="walkthrough-top-actions">
-                <span className="walkthrough-counter">
-                  {t(`Step ${index + 1} of ${steps.length}`, `ደረጃ ${index + 1} ከ ${steps.length}`)}
-                </span>
-                <button type="button" className="walkthrough-close" aria-label={t('Close walkthrough', 'መመሪያውን ዝጋ')} onClick={onClose}>
-                  <X aria-hidden="true" />
-                </button>
-              </div>
+          <div className="walkthrough-top">
+            <div className="walkthrough-badge">
+              <Compass aria-hidden="true" />
+              <span>{roleTitle}</span>
             </div>
+            <div className="walkthrough-top-actions">
+              <span className="walkthrough-counter">
+                {t(`Step ${index + 1} of ${steps.length}`, `ደረጃ ${index + 1} ከ ${steps.length}`)}
+              </span>
+              <button type="button" className="walkthrough-close" aria-label={t('Close walkthrough', 'መመሪያውን ዝጋ')} onClick={onClose}>
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          </div>
 
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={step.id}
-                className="walkthrough-body"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ type: 'spring', bounce: 0, duration: 0.28 }}
-              >
-                <div className="walkthrough-stage">
-                  <div className="walkthrough-stage-head">
-                    <span className="walkthrough-stage-icon"><Icon aria-hidden="true" /></span>
-                    <div>
-                      <strong>{am ? step.visualTitleAm : step.visualTitle}</strong>
-                      <small>{am ? step.targetLabelAm : step.targetLabel}</small>
-                    </div>
-                    <span className="pill pill-accent">{am ? step.visualChipAm : step.visualChip}</span>
-                  </div>
-                  <div className="walkthrough-stage-rows">
-                    {step.rows.map(row => (
-                      <div className="walkthrough-stage-row" key={row.label}>
-                        <span>{am ? row.labelAm : row.label}</span>
-                        <span className={row.accent ? 'pill pill-accent' : 'pill'}>
-                          {am ? row.badgeAm : row.badge}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={step.id}
+              className="walkthrough-body"
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -8 }}
+              transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
+            >
+              <div className="walkthrough-live-pill">
+                <span className="walkthrough-stage-icon"><Icon aria-hidden="true" /></span>
+                <div className="walkthrough-live-meta">
+                  <small>{t('Live page', 'ቀጥታ ገጽ')}</small>
+                  <strong>{am ? step.targetLabelAm : step.targetLabel}</strong>
                 </div>
+                <span className="pill pill-accent">{am ? step.visualChipAm : step.visualChip}</span>
+              </div>
 
-                <h2>{am ? step.titleAm : step.title}</h2>
-                <p>{am ? step.summaryAm : step.summary}</p>
+              <h2>{am ? step.titleAm : step.title}</h2>
+              <p>{am ? step.summaryAm : step.summary}</p>
 
-                <button
-                  type="button"
-                  className="secondary walkthrough-jump"
-                  onClick={() => { onOpenView(step.targetView); onClose() }}
-                >
-                  <span>{t(`Open ${step.targetLabel}`, `${step.targetLabelAm}ን ክፈት`)}</span>
-                  <ArrowRight aria-hidden="true" />
-                </button>
-              </motion.div>
-            </AnimatePresence>
-
-            <div className="walkthrough-footer">
-              <div className="walkthrough-dots" role="tablist" aria-label={t('Walkthrough steps', 'የመመሪያ ደረጃዎች')}>
-                {steps.map((s, i) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === index}
-                    aria-label={t(`Step ${i + 1}: ${s.title}`, `ደረጃ ${i + 1}፦ ${s.titleAm}`)}
-                    className={i === index ? 'walkthrough-dot active' : 'walkthrough-dot'}
-                    onClick={() => setIndex(i)}
-                  />
+              <div className="walkthrough-stage-rows">
+                {step.rows.map(row => (
+                  <div className="walkthrough-stage-row" key={row.label}>
+                    <span>{am ? row.labelAm : row.label}</span>
+                    <span className={row.accent ? 'pill pill-accent' : 'pill'}>
+                      {am ? row.badgeAm : row.badge}
+                    </span>
+                  </div>
                 ))}
               </div>
-              <div className="walkthrough-nav">
-                <button type="button" className="walkthrough-skip" onClick={onClose}>
-                  {t('Skip', 'ዝለል')}
-                </button>
-                {index > 0 && (
-                  <button type="button" className="secondary" onClick={() => setIndex(i => Math.max(0, i - 1))}>
-                    <ChevronLeft aria-hidden="true" />{t('Back', 'ተመለስ')}
-                  </button>
-                )}
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="walkthrough-footer">
+            <div className="walkthrough-dots" role="tablist" aria-label={t('Walkthrough steps', 'የመመሪያ ደረጃዎች')}>
+              {steps.map((s, i) => (
                 <button
+                  key={s.id}
                   type="button"
-                  className="primary"
-                  onClick={() => isLast ? onClose() : setIndex(i => Math.min(steps.length - 1, i + 1))}
-                >
-                  {isLast ? t('Done', 'ጨርስ') : t('Next', 'ቀጣይ')}
-                  {!isLast && <ChevronRight aria-hidden="true" />}
-                </button>
-              </div>
+                  role="tab"
+                  aria-selected={i === index}
+                  aria-label={t(`Step ${i + 1}: ${s.title}`, `ደረጃ ${i + 1}፦ ${s.titleAm}`)}
+                  className={i === index ? 'walkthrough-dot active' : 'walkthrough-dot'}
+                  onClick={() => goTo(i)}
+                />
+              ))}
             </div>
-            </motion.section>
+            <div className="walkthrough-nav">
+              <button type="button" className="walkthrough-skip" onClick={onClose}>
+                {t('Skip', 'ዝለል')}
+              </button>
+              {index > 0 && (
+                <button type="button" className="secondary" onClick={() => goTo(index - 1)}>
+                  <ChevronLeft aria-hidden="true" />{t('Back', 'ተመለስ')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="primary"
+                onClick={() => isLast ? onClose() : goTo(index + 1)}
+              >
+                {isLast ? t('Done', 'ጨርስ') : t('Next', 'ቀጣይ')}
+                {!isLast && <ChevronRight aria-hidden="true" />}
+              </button>
+            </div>
           </div>
-        </motion.div>
+        </motion.section>
       )}
     </AnimatePresence>
   )
