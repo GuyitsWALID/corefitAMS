@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { LogOut } from 'lucide-react'
+import { Eye, EyeOff, LogOut } from 'lucide-react'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
@@ -23,6 +23,7 @@ const client = configure()
 function SignIn({ api }: { api: SupabaseClient }) {
   const [method, setMethod] = useState<'password' | 'email' | 'verify'>('password')
   const [email, setEmail] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   async function submit(value: string, google = false) {
@@ -46,7 +47,20 @@ function SignIn({ api }: { api: SupabaseClient }) {
     <fieldset disabled={busy}>
       <label>Staff email<input type="email" autoComplete="username" required value={email}
         readOnly={method === 'verify'} onChange={e => setEmail(e.target.value)}/></label>
-      {method === 'password' && <label>Password<input required name="secret" type="password" autoComplete="current-password"/></label>}
+      {method === 'password' && <label>Password
+        <div className="password-field">
+          <input required name="secret" type={showPassword ? 'text' : 'password'} autoComplete="current-password"/>
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword(v => !v)}
+          >
+            {showPassword ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>}
       {method === 'verify' && <label>Email code<input required name="secret" inputMode="numeric" autoComplete="one-time-code"/></label>}
       {error && <p role="alert">Sign-in failed. Check your details and try again.</p>}
       <button className="primary">{method === 'password' ? 'Sign in' : method === 'email' ? 'Send email code' : 'Verify email code'}</button>
