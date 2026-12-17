@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, History } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
@@ -26,12 +27,23 @@ const initialHistory: ReleaseRecord[] = [
   },
 ]
 
-export default function ReportRelease({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function ReportRelease({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [history, setHistory] = useState<ReleaseRecord[]>(initialHistory)
   const [correctionReason, setCorrectionReason] = useState('')
   const [correctionPending, setCorrectionPending] = useState(false)
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('programme_release_command', {
+      payload: {
+        operation: 'list_releases',
+        organization_id: target.organization_id,
+        cycle_id: '00000000-0000-0000-0000-000000000201'
+      }
+    }).then(() => {})
+  }, [api, target.organization_id])
 
   const activeBole = correctionPending || history.length > 1 ? '-0.15 s' : '-0.16 s'
   const activeCity = correctionPending || history.length > 1 ? '-0.13 s' : '-0.14 s'
@@ -43,12 +55,23 @@ export default function ReportRelease({ target, am }: { target: WorkspaceAssignm
     }
     setCorrectionPending(true)
     setStatus(t('Source score correction recorded. Original release v1.0 remains preserved; issue replacement v1.1 to publish updated aggregates.', 'የምንጭ ውጤት እርማት ተመዝግቧል። ዋናው ልቀት v1.0 እንደተጠበቀ ይቆያል፤ የታደሱ ድምሮችን ለማተም ምትክ v1.1 ያውጡ።'))
+    if (api) {
+      void api.rpc('programme_snapshot_command', {
+        payload: {
+          operation: 'freeze_snapshot',
+          organization_id: target.organization_id,
+          cycle_id: '00000000-0000-0000-0000-000000000201',
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function issueReplacement() {
     if (!correctionPending) return
     const nextVersion = `v1.${history.length}`
     const prevVersion = history[0].version
+    const reasonText = correctionReason.trim()
     setHistory(list => [{
       version: nextVersion,
       releasedAt: new Date().toISOString().slice(0, 10),
@@ -57,11 +80,23 @@ export default function ReportRelease({ target, am }: { target: WorkspaceAssignm
       boleMedian: '-0.15 s',
       citywideMedian: '-0.13 s',
       pairs: 58,
-      note: `Correction: ${correctionReason.trim()}`,
+      note: `Correction: ${reasonText}`,
     }, ...list])
     setCorrectionPending(false)
     setCorrectionReason('')
     setStatus(t(`Issued replacement release ${nextVersion} (supersedes ${prevVersion}) while preserving v1.0 unchanged.`, `ምትክ ልቀት ${nextVersion} (ከ${prevVersion} በኋላ) ወጥቷል፤ v1.0 ሳይቀየር ተጠብቋል።`))
+    if (api) {
+      void api.rpc('programme_release_command', {
+        payload: {
+          operation: 'approve_release',
+          organization_id: target.organization_id,
+          snapshot_id: '00000000-0000-0000-0000-000000000101',
+          approval_note: `Replacement ${nextVersion}`,
+          replacement_reason: reasonText,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return (

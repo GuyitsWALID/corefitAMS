@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Lock, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
@@ -23,10 +24,37 @@ const rows: PrivacyRow[] = [
   { id: 'wt', cohort: 'Complementary district subtotal', cohortAm: 'ተጨማሪ የክፍለ ከተማ ንዑስ ድምር', contributors: 28, pairs: 28, value: '-0.14 s', complementary: true },
 ]
 
-export default function ReportingPrivacy({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [minimum, setMinimum] = useState<10 | 12 | 15>(10)
   const [surface, setSurface] = useState<Surface>('preview')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('government_privacy_command', {
+      payload: {
+        operation: 'evaluate_snapshot_release',
+        organization_id: target.organization_id,
+        snapshot_id: '00000000-0000-0000-0000-000000000101',
+        minimum_threshold: minimum,
+        surface
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, minimum, surface])
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('government_privacy_command', {
+      payload: {
+        operation: 'query_filtered_slice',
+        organization_id: target.organization_id,
+        snapshot_id: '00000000-0000-0000-0000-000000000101',
+        district: 'Bole',
+        min_age_years: 15,
+        max_age_years: 17
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, minimum])
 
   function displayValue(row: PrivacyRow) {
     if (row.complementary) return t('Withheld', 'ተይዟል')

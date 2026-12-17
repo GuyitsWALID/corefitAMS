@@ -279,7 +279,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <DevelopmentPlan api={api} target={target} am={am}/>
         </Suspense> :
           !help && view==='reports' && target ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
-          <ProgrammeReports target={target} am={am}/>
+          <ProgrammeReports api={api} target={target} am={am}/>
         </Suspense> :
           !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
           <StaffEditor api={api} account={account} target={target} am={am}/>

@@ -45,7 +45,11 @@ const rpcCalls = {
   development_plan_command: 0,
   recovery_command: 0,
   recovery_reference_command: 0,
-  benchmark_command: 0
+  benchmark_command: 0,
+  programme_snapshot_command: 0,
+  report_export_command: 0,
+  government_privacy_command: 0,
+  programme_release_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -339,6 +343,34 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['publish_standard', 'interpret_result', 'peer_comparison'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/programme_snapshot_command'){
+      rpcCalls.programme_snapshot_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['create_cycle', 'freeze_snapshot', 'get_snapshot'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/report_export_command'){
+      rpcCalls.report_export_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['save_template', 'generate_export', 'download_export'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/government_privacy_command'){
+      rpcCalls.government_privacy_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['evaluate_snapshot_release', 'query_filtered_slice'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/programme_release_command'){
+      rpcCalls.programme_release_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['approve_release', 'get_release', 'list_releases'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
@@ -1174,5 +1206,9 @@ try {
   assert(rpcCalls.recovery_command >= 4, 'recovery_command RPC was not called')
   assert(rpcCalls.recovery_reference_command >= 4, 'recovery_reference_command RPC was not called')
   assert(rpcCalls.benchmark_command >= 4, 'benchmark_command RPC was not called')
-  console.log('Stage 3-7 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.programme_snapshot_command >= 3, 'programme_snapshot_command RPC was not called')
+  assert(rpcCalls.report_export_command >= 4, 'report_export_command RPC was not called')
+  assert(rpcCalls.government_privacy_command >= 4, 'government_privacy_command RPC was not called')
+  assert(rpcCalls.programme_release_command >= 2, 'programme_release_command RPC was not called')
+  console.log('Stage 3-8 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

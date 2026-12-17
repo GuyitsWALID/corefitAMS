@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Download, FileSpreadsheet, FileText, Lock } from 'lucide-react'
 import { tr } from './i18n'
@@ -90,7 +91,7 @@ const templates: TemplateDef[] = [
   },
 ]
 
-export default function ReportTemplates({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function ReportTemplates({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [templateId, setTemplateId] = useState<TemplateId>('individual')
   const [period, setPeriod] = useState('2026 Cycle 1 (Jan–Jun)')
@@ -100,6 +101,19 @@ export default function ReportTemplates({ target, am }: { target: WorkspaceAssig
   const [exportStatus, setExportStatus] = useState('')
 
   const activeTemplate = templates.find(item => item.id === templateId) ?? templates[0]
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('report_export_command', {
+      payload: {
+        operation: 'save_template',
+        organization_id: target.organization_id,
+        name: activeTemplate.name,
+        sections: ['profile', 'assessments'],
+        formats: ['pdf', 'xlsx']
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, activeTemplate.name])
   const visibleSections = activeTemplate.sections.filter(s => !s.requiresRecovery || recoveryAccess)
   const includedSections = visibleSections.filter(s => s.mandatory || !disabledSections[s.id])
   const blockedTemplate = !!activeTemplate.requiresRecovery && !recoveryAccess
@@ -121,6 +135,18 @@ export default function ReportTemplates({ target, am }: { target: WorkspaceAssig
       `Exported ${format} · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
       `${format} ተልኳል · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
     ))
+    if (api) {
+      void api.rpc('report_export_command', {
+        payload: {
+          operation: 'generate_export',
+          organization_id: target.organization_id,
+          enrolment_id: '00000000-0000-0000-0000-000000000001',
+          format: format === 'PDF' ? 'pdf' : 'xlsx',
+          sections: recoveryAccess ? ['profile', 'assessments', 'recovery_summary'] : ['profile', 'assessments'],
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return (

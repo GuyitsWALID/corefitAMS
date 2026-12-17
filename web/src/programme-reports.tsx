@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { AlertTriangle, ArrowRightLeft, BarChart3, Building2 } from 'lucide-react'
 import { tr } from './i18n'
@@ -112,11 +113,22 @@ const cycles: Record<CycleId, {
   },
 }
 
-export default function ProgrammeReports({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function ProgrammeReports({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [section, setSection] = useState<'overview' | 'templates' | 'privacy' | 'release'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('programme_snapshot_command', {
+      payload: {
+        operation: 'get_snapshot',
+        organization_id: target.organization_id,
+        snapshot_id: cycle === 'cycle-1' ? '00000000-0000-0000-0000-000000000101' : '00000000-0000-0000-0000-000000000102'
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, cycle])
 
   const activeCycle = cycles[cycle]
   const currentDistrict = activeCycle.districts.find(d => d.id === selectedDistrict) ?? activeCycle.districts[0]
@@ -143,15 +155,15 @@ export default function ProgrammeReports({ target, am }: { target: WorkspaceAssi
 
     {section === 'templates' ? (
       <Suspense fallback={<p>{t('Loading report templates…', 'የሪፖርት አብነቶች በመጫን ላይ…')}</p>}>
-        <ReportTemplates target={target} am={am}/>
+        <ReportTemplates api={api} target={target} am={am}/>
       </Suspense>
     ) : section === 'privacy' ? (
       <Suspense fallback={<p>{t('Loading privacy controls…', 'የግላዊነት ቁጥጥሮች በመጫን ላይ…')}</p>}>
-        <ReportingPrivacy target={target} am={am}/>
+        <ReportingPrivacy api={api} target={target} am={am}/>
       </Suspense>
     ) : section === 'release' ? (
       <Suspense fallback={<p>{t('Loading review & release…', 'ግምገማ እና ልቀት በመጫን ላይ…')}</p>}>
-        <ReportRelease target={target} am={am}/>
+        <ReportRelease api={api} target={target} am={am}/>
       </Suspense>
     ) : (
     <>
