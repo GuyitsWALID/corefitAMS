@@ -142,24 +142,28 @@ export default function Notifications({ api, account, items, connected, read, ma
       <label className="check"><input disabled checked type="checkbox" readOnly/>{t('Security and administrative notices', 'የደህንነት እና የአስተዳደር ማሳወቂያዎች')}</label>
       <p>{t('Essential notices stay on even when optional alerts are off.', 'አማራጭ ማሳወቂያዎች ቢዘጉም አስፈላጊ ማሳወቂያዎች ክፍት ሆነው ይቆያሉ።')}</p>
     </div>
-    <fieldset disabled={requesting}>
+    <fieldset className="setup-step" disabled={requesting}>
       <legend>{t('Optional email alerts', 'አማራጭ የኢሜይል ማሳወቂያዎች')}</legend>
-      {categories.map(category=><label className="check" key={category}>
-        <input type="checkbox" checked={choices.email.includes(category)} onChange={event=>
-          change({email:event.target.checked ? [...choices.email,category] : choices.email.filter(c=>c!==category)})}/>
-        {am ? categoriesAm[category] : category}
-      </label>)}
+      <div className="notifications-checks">
+        {categories.map(category=><label className="check" key={category}>
+          <input type="checkbox" checked={choices.email.includes(category)} onChange={event=>
+            change({email:event.target.checked ? [...choices.email,category] : choices.email.filter(c=>c!==category)})}/>
+          {am ? categoriesAm[category] : category}
+        </label>)}
+      </div>
       <label>{t('Email summary', 'የኢሜይል ማጠቃለያ')}<select aria-label={t('Email summary', 'የኢሜይል ማጠቃለያ')} value={choices.summary}
         onChange={e=>change({summary:e.target.value as Schedule})}>
         {(['Off','Daily','Weekly'] as const).map(period=><option key={period} value={period}>{am ? scheduleAm[period] : period}</option>)}
       </select></label>
       {choices.summary !== 'Off' && <div className="callout">{am ? scheduleAm[choices.summary] : choices.summary} {t('summary preview', 'የማጠቃለያ ቅድመ-እይታ')} · {choices.email.length
         ? choices.email.map(c => am ? categoriesAm[c] : c).join(', ') : t('No optional alerts selected', 'ምንም አማራጭ ማሳወቂያ አልተመረጠም')}. {t('Essential notices stay separate.', 'አስፈላጊ ማሳወቂያዎች ተለይተው ይቆያሉ።')}</div>}
-      {permission==='unsupported' ? <p>{t('Browser push is unavailable.', 'የአሳሽ ማሳወቂያ አይገኝም።')}</p> :
-        permission==='denied' ? <p>{t('Push blocked. Change browser permissions to opt in.', 'ማሳወቂያ ታግዷል። ለማንቃት የአሳሽ ፈቃዶችን ይቀይሩ።')}</p> :
-        choices.push && permission==='granted' ? <button className="secondary" onClick={()=>change({push:false})}>{t('Turn off push preference', 'የፑሽ ማሳወቂያ አጥፋ')}</button>
-          : <button className="primary" onClick={optIn}>{t('Allow browser notifications', 'የአሳሽ ማሳወቂያዎችን ፍቀድ')}</button>}
+      <div className="actions">
+        {permission==='unsupported' ? <p>{t('Browser push is unavailable.', 'የአሳሽ ማሳወቂያ አይገኝም።')}</p> :
+          permission==='denied' ? <p>{t('Push blocked. Change browser permissions to opt in.', 'ማሳወቂያ ታግዷል። ለማንቃት የአሳሽ ፈቃዶችን ይቀይሩ።')}</p> :
+          choices.push && permission==='granted' ? <button type="button" className="secondary" onClick={()=>change({push:false})}>{t('Turn off push preference', 'የፑሽ ማሳወቂያ አጥፋ')}</button>
+            : <button type="button" className="primary" onClick={optIn}>{t('Allow browser notifications', 'የአሳሽ ማሳወቂያዎችን ፍቀድ')}</button>}
+      </div>
     </fieldset>
-    <p role="status">{message}</p>
+    {message && <p role="status">{message}</p>}
   </section></div>
 }
