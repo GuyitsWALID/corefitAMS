@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { tr } from './i18n'
 import type { Notice } from './notices'
 
@@ -30,6 +31,7 @@ function readChoices(key: string): Choices {
 const labelsEn = {entry:'Record attempts', finalize:'Finalize results', manage_invitations:'Staff invitations'}
 const labelsAm = {entry:'ሙከራዎችን መዝግብ', finalize:'ውጤቶችን አጠናቅቅ', manage_invitations:'የሠራተኞች ግብዣዎች'}
 interface Props {
+  api?: SupabaseClient
   account: string
   items: Notice[]
   connected: boolean
@@ -39,7 +41,15 @@ interface Props {
   am?: boolean
 }
 
-export default function Notifications({ account, items, connected, read, mark, open, am = false }: Props) {
+function toBackendSummary(s: Schedule): 'none' | 'daily' | 'weekly' {
+  return s === 'Daily' ? 'daily' : s === 'Weekly' ? 'weekly' : 'none'
+}
+
+function fromBackendSummary(s: unknown): Schedule {
+  return s === 'daily' ? 'Daily' : s === 'weekly' ? 'Weekly' : 'Off'
+}
+
+export default function Notifications({ api, account, items, connected, read, mark, open, am = false }: Props) {
   const t = tr(am)
   const labels = am ? labelsAm : labelsEn
   const key = 'ams:notifications:' + account
@@ -48,6 +58,32 @@ export default function Notifications({ account, items, connected, read, mark, o
     'Notification' in window && 'PushManager' in window ? Notification.permission : 'unsupported')
   const [requesting, setRequesting] = useState(false)
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    async function loadPrefs() {
+      const res = await api!.rpc('staff_notice_command', { payload: { operation: 'get_preferences' } })
+      if (!active || res.error || !res.data || typeof res.data !== 'object') return
+      const data = res.data as {
+        optional_categories?: unknown
+        summary?: unknown
+        push_enabled?: unknown
+      }
+      const next: Choices = {
+        email: Array.isArray(data.optional_categories)
+          ? categories.filter(c => (data.optional_categories as unknown[]).includes(c))
+          : [],
+        summary: fromBackendSummary(data.summary),
+        push: data.push_enabled === true
+      }
+      setChoices(next)
+      try { sessionStorage.setItem(key, JSON.stringify(next)) } catch { /* cache optional */ }
+    }
+    void loadPrefs()
+    return () => { active = false }
+  }, [api, key])
+
   function change(update: Partial<Choices>) {
     const next = {...choices,...update}
     setChoices(next)
@@ -55,6 +91,19 @@ export default function Notifications({ account, items, connected, read, mark, o
       sessionStorage.setItem(key,JSON.stringify(next))
       setMessage(t('Saved in this tab.', 'በዚህ ትር ውስጥ ተቀምጧል።'))
     } catch { setMessage(t('Unable to save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።')) }
+    if (api) {
+      void api.rpc('staff_notice_command', {
+        payload: {
+          operation: 'save_preferences',
+          optional_enabled: next.email.length > 0,
+          optional_categories: next.email,
+          push_enabled: next.push,
+          summary: toBackendSummary(next.summary)
+        }
+      }).then(res => {
+        if (!res.error) setMessage(t('Preferences saved to your account.', 'ምርጫዎች ወደ መለያዎ ተቀምጠዋል።'))
+      })
+    }
   }
   async function optIn() {
     setRequesting(true)
@@ -88,7 +137,7 @@ export default function Notifications({ account, items, connected, read, mark, o
   </section>
   <section className="panel">
     <h2>{t('Notification preferences', 'የማሳወቂያ ምርጫዎች')}</h2>
-    <p>{t('These settings apply to this tab. Account sync, email summaries and push delivery are not connected yet.', 'እነዚህ ቅንብሮች ለዚህ ትር ብቻ ይሠራሉ። የመለያ ማመሳሰል፣ የኢሜይል ማጠቃለያ እና የፑሽ ማሳወቂያ ገና አልተገናኙም።')}</p>
+    <p>{t('Preferences sync to your staff account. Mandatory security and administrative notices always remain active.', 'ምርጫዎች ከሠራተኛ መለያዎ ጋር ይመሳሰላሉ። አስገዳጅ የደህንነት እና የአስተዳደር ማሳወቂያዎች ሁልጊዜ ንቁ ሆነው ይቆያሉ።')}</p>
     <div className="callout">
       <label className="check"><input disabled checked type="checkbox" readOnly/>{t('Security and administrative notices', 'የደህንነት እና የአስተዳደር ማሳወቂያዎች')}</label>
       <p>{t('Essential notices stay on even when optional alerts are off.', 'አማራጭ ማሳወቂያዎች ቢዘጉም አስፈላጊ ማሳወቂያዎች ክፍት ሆነው ይቆያሉ።')}</p>

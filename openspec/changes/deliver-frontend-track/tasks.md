@@ -17,7 +17,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 2.1 Exercise all three sign-ins, authenticator enrollment, skip and reminder dismissal. (P52, P53, P54)
 - [x] 2.2 Clear stale navigation, selections and results on workspace change. (P55, P80)
 - [x] 2.3 Connect invitation status, resend, revoke and acceptance screens. (P67)
-- [ ] 2.4 Build notification preferences, summaries and browser push opt-in. (P40, P41)
+- [x] 2.4 Build notification preferences, summaries and browser push opt-in. (P40, P41)
 - [x] 2.5 Show a distinct platform workspace only after an authorized response. (P52, P53)
 - [x] 2.6 Capture recipient, role and permitted scope without exposing secret material. (P23, P67, P80)
 - [x] 2.7 Refresh assignments after uncertain acceptance and show generic denial to wrong accounts. (P67)
@@ -162,5 +162,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 9.2 npm run build and npm test passed (all 23 Playwright suites). Chrome verified 390x844 phone-width navigation drawer and station entry with <=2px horizontal overflow, saving attempts and recording offline deferrals during degraded connectivity with Saved on this device and post-reconnect sync relay, assistive landmarks (main, aria-current, role=status, accessible radio language switcher), and live English/Amharic switching. Reviewed DESIGN.md Mobile delivery and Language and calendar preferences against P07, P50, P51 and P78. Local preview; live multi-organization field soak under cellular packet loss remains integration work.
 
 - 9.3 npm run build and npm test passed (all 24 Playwright suites). Chrome verified isolated Staging vs Production environment indicators, blocking release promotion when a smoke test fails with user-safe error reference ERR-REL-409 (no stack traces or secrets), re-running smoke tests to pass, rehearsing upgrade failure (ERR-UPG-503), and restoring an isolated pre-upgrade snapshot. Reviewed DESIGN.md Release readiness against P76 and P77. Local preview; live CI/CD promotion gates and database snapshot restoration remain integration work.
+
+- 2.4 Wired `web/src/notifications.tsx` and `web/src/main.tsx` to `public.staff_notice_command(jsonb)` (`list_notices`, `mark_read`, `open_link`, `get_preferences`, `save_preferences`) introduced in `20261213004000_staff_notice_command.sql`. Verified via `npm run build`, `npm test` (43 intercepted `staff_notice_command` calls covering history, read state, revoked deep-link denial, mandatory non-opt-out checkbox, daily/weekly summaries, and denied/allowed push opt-in), `python checks/workspace.py`, and `openspec validate --all --strict`.
 
 - 10.1 npm run build and npm test passed (all 25 Playwright suites). Chrome verified Phase 2 athlete personal access request flow showing 18th birthday without automatic access, strict household sibling isolation (Hanna Tadesse Girma isolated from Samuel Tadesse Girma), submitting and rejecting a request keeping the read-only summary locked, and completing a verified identity transition unlocking one strictly read-only summary excluding editing controls, staff notes and sibling data. Reviewed deliver-phase2-athlete against P79. Local preview; server athlete account transition and identity verification APIs remain integration work.

@@ -22,6 +22,7 @@ let expired = false
 let otp
 let failLogout = false
 const rpcCalls = {
+  staff_notice_command: 0,
   submit_organization_application: 0,
   organization_provisioning_command: 0,
   organization_setup_command: 0,
@@ -31,6 +32,21 @@ const rpcCalls = {
 const applications = []
 const orgSetups = new Map()
 const workspacePrefs = new Map()
+const noticePrefs = new Map()
+const noticeRow = fixtures.get_workspace_context.assignments[0]
+const noticeSeed = [{
+  ...noticeRow,
+  id: crypto.randomUUID(),
+  occurrence_id: crypto.randomUUID(),
+  target_id: crypto.randomUUID(),
+  recipient: '10000000-0000-4000-8000-000000000001',
+  required_action: 'entry',
+  category: 'optional',
+  channel: 'in_app',
+  state: 'delivered',
+  due_at: '2026-12-10T12:00:00Z',
+  read_at: null
+}]
 const roleTemplates = [
   { role: 'organization_administrator', default_actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'], allowed_actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations', 'approve_corrections'] },
   { role: 'branch_manager', default_actions: ['entry'], allowed_actions: ['entry', 'finalize', 'register_athletes'] },
@@ -132,6 +148,56 @@ async function open(configured) {
     if(pathname==='/auth/v1/user') return reply(user)
     if(pathname==='/auth/v1/logout') return reply({},failLogout?400:200)
     if(pathname==='/rest/v1/rpc/get_workspace_context') return reply(context)
+    if(pathname==='/rest/v1/rpc/staff_notice_command'){
+      rpcCalls.staff_notice_command++
+      const { payload } = request.postDataJSON()
+      const activeFor = (n) => context.assignments.some(a =>
+        a.assignment_id === n.assignment_id && a.organization_id === n.organization_id
+        && a.actions.includes(n.required_action)
+        && (a.branch_id === null || a.branch_id === n.branch_id)
+        && (a.site_id === null || a.site_id === n.site_id)
+        && (a.team_id === null || a.team_id === n.team_id)
+      )
+      if (payload.operation === 'list_notices') {
+        const visible = noticeSeed.filter(n =>
+          n.recipient === user.id && n.channel === 'in_app' && n.state === 'delivered' && activeFor(n)
+          && (!payload.organization_id || n.organization_id === payload.organization_id)
+          && (!payload.assignment_id || n.assignment_id === payload.assignment_id)
+        )
+        return reply({ notices: visible, unread_count: visible.filter(n => !n.read_at).length })
+      }
+      if (payload.operation === 'mark_read') {
+        assert.match(payload.notice_id, /^[a-f0-9-]{36}$/)
+        const row = noticeSeed.find(n => n.id === payload.notice_id && n.recipient === user.id && activeFor(n))
+        if (!row) return reply({ message: 'forbidden' }, 403)
+        row.read_at = row.read_at ?? new Date().toISOString()
+        return reply({ notice_id: row.id, read_at: row.read_at })
+      }
+      if (payload.operation === 'open_link') {
+        assert.match(payload.notice_id, /^[a-f0-9-]{36}$/)
+        const row = noticeSeed.find(n => n.id === payload.notice_id && n.recipient === user.id && activeFor(n))
+        if (!row) return reply({ message: 'forbidden' }, 403)
+        return reply({ authorized: true, notice_id: row.id, target_id: row.target_id, organization_id: row.organization_id, assignment_id: row.assignment_id, required_action: row.required_action, category: row.category })
+      }
+      if (payload.operation === 'get_preferences') {
+        const saved = noticePrefs.get(user.id) ?? { mandatory_enabled: true, optional_enabled: true, optional_categories: [], push_enabled: false, summary: 'none' }
+        return reply(saved)
+      }
+      if (payload.operation === 'save_preferences') {
+        assert.notEqual(payload.mandatory_enabled, false)
+        assert(['none', 'daily', 'weekly'].includes(payload.summary))
+        const saved = {
+          mandatory_enabled: true,
+          optional_enabled: Boolean(payload.optional_enabled),
+          optional_categories: Array.isArray(payload.optional_categories) ? payload.optional_categories : [],
+          push_enabled: Boolean(payload.push_enabled),
+          summary: payload.summary
+        }
+        noticePrefs.set(user.id, saved)
+        return reply(saved)
+      }
+      return reply({ message: 'validation_failed' }, 422)
+    }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
       rpcCalls.submit_organization_application++
       const { payload } = request.postDataJSON()
@@ -553,6 +619,7 @@ try {
   assert(await page.getByLabel('Register athletes').isChecked())
   assert.equal(await page.getByLabel('Team',{exact:true}).inputValue(),'U16')
   await click('Reset permissions')
+  await see('Permissions reset to role defaults.')
   assert(!(await page.getByLabel('Register athletes').isChecked()))
   await click('Revoke assignment')
   await see('Assignment revoked.')
@@ -940,6 +1007,7 @@ try {
   await see('Staff sign-in')
   assert.equal(await page.locator('aside').count(),0)
   console.log('Configuration, login failure, email OTP, logout retry and expiry passed')
+  assert(rpcCalls.staff_notice_command >= 5, 'staff_notice_command RPC was not called')
   assert(rpcCalls.submit_organization_application >= 1, 'submit_organization_application RPC was not called')
   assert(rpcCalls.organization_provisioning_command >= 3, 'organization_provisioning_command RPC was not called')
   assert(rpcCalls.organization_setup_command >= 5, 'organization_setup_command RPC was not called')

@@ -1,11 +1,11 @@
 import { keyFor, loadLayout } from './layout'
 import { notices } from './notice-source'
-import { history } from './notices'
+import { history, type Notice } from './notices'
 import { Preferences, usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
-import { lazy, Suspense, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
@@ -100,8 +100,41 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const target = current ?? (scopes.length === 1 ? scopes[0] : undefined)
   const can = (action: string) => target && available(rows, target, action)
   const platform = org === 'platform'
-  const items = history(notices ?? [], account, target)
+  const [liveNotices, setLiveNotices] = useState<Notice[] | null>(null)
+  const [noticeConnected, setNoticeConnected] = useState(notices !== undefined)
+  useEffect(() => {
+    let active = true
+    async function loadNotices() {
+      const payload: Record<string, unknown> = { operation: 'list_notices' }
+      if (target?.organization_id) payload.organization_id = target.organization_id
+      if (target?.assignment_id) payload.assignment_id = target.assignment_id
+      const res = await api.rpc('staff_notice_command', { payload })
+      if (!active || res.error || !res.data || typeof res.data !== 'object') return
+      const list = (res.data as { notices?: Notice[] }).notices
+      if (Array.isArray(list)) {
+        setLiveNotices(list)
+        setNoticeConnected(true)
+      }
+    }
+    void loadNotices()
+    return () => { active = false }
+  }, [api, account, target?.organization_id, target?.assignment_id])
+  const items = history(liveNotices ?? notices ?? [], account, target)
   const unread = items.filter(item => !item.read_at && !read.has(item.id)).length
+  function markNotice(id: string) {
+    mark(id)
+    setLiveNotices(curr => curr ? curr.map(n => n.id === id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n) : curr)
+    void api.rpc('staff_notice_command', { payload: { operation: 'mark_read', notice_id: id } }).then(res => {
+      if (!res.error && res.data && typeof (res.data as { read_at?: string }).read_at === 'string') {
+        const readAt = (res.data as { read_at: string }).read_at
+        setLiveNotices(curr => curr ? curr.map(n => n.id === id ? { ...n, read_at: readAt } : n) : curr)
+      }
+    })
+  }
+  async function openNotice(item: Notice) {
+    await api.rpc('staff_notice_command', { payload: { operation: 'open_link', notice_id: item.id } })
+    refresh(item.assignment_id, item)
+  }
   const systemAdmin = platform && roles.some(role=>role.role==='system_administrator')
   const layoutKey = keyFor(account,org)
   const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
@@ -260,8 +293,8 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
           !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution am={am}/></Suspense> :
           !help && view==='notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-          <Notifications account={account} items={items} read={read} connected={notices !== undefined}
-            mark={mark} open={item=>refresh(item.assignment_id,item)} am={am}/>
+          <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
+            mark={markNotice} open={item=>{ void openNotice(item) }} am={am}/>
         </Suspense> :
           !help && view==='accept' ? <Accept api={api} finished={finish} am={am}/> :
           !help && view==='manage' && manager && target ? <Invitations api={api} target={target} am={am}/> :
