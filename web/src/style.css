@@ -998,6 +998,18 @@ dialog.admin-gate-modal form label {
 .admin-gate-actions button {
   margin-top: 0 !important;
 }
+.mfa-qr {
+  display: flex;
+  justify-content: center;
+  margin: 1rem 0;
+}
+.mfa-qr img {
+  display: block;
+  padding: 0.5rem;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
 [role="alert"] { color: var(--danger); font-weight: 500; font-size: 0.85rem; }
 
 .compact aside .nav-signout { justify-content: center; padding: 0.5625rem; }

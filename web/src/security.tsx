@@ -29,7 +29,7 @@ export function Authenticator({ api, factor, cancel }: {
   }}>
     <h1>{factor ? 'Verify identity' : 'Set up an authenticator'}</h1>
     {!factor && <p>Open your authenticator app and scan the private QR code. Enter the six digits from the app to confirm.</p>}
-    {setup && <img width="220" alt="Authenticator setup QR code" src={setup.qr}/>}
+    {setup && <div className="mfa-qr"><img width="220" alt="Authenticator setup QR code" src={setup.qr}/></div>}
     {id && <label>Authenticator code<input required name="code" inputMode="numeric" pattern="[0-9]{6}"/></label>}
     {error && <p role="alert">Verification failed. Try again.</p>}
     <button className="primary" disabled={busy}>{id ? 'Verify identity' : 'Show QR code'}</button>
