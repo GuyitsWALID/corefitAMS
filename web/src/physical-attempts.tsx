@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, GitMerge, ListOrdered, Timer } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -20,7 +21,7 @@ interface AmbiguousPair {
   second: { source: string; time: string; value: string }
 }
 
-export default function PhysicalAttempts({ am }: { am: boolean }) {
+export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; am: boolean }) {
   const t = tr(am)
   const [athlete, setAthlete] = useState('Samuel Tadesse Girma')
   const [value, setValue] = useState('3.38')
@@ -45,6 +46,11 @@ export default function PhysicalAttempts({ am }: { am: boolean }) {
     setRuns(list => [...list, entry])
     setLastRequestId(reqId)
     setStatus(t('Attempt saved directly. No disambiguation needed for an unambiguous save.', 'ሙከራው በቀጥታ ተቀምጧል። ለግልጽ ምዝገባ ማጣሪያ አያስፈልግም።'))
+    if (api && orgId) {
+      void api.rpc('attempt_capture_command', {
+        payload: { operation: 'record_capture', organization_id: orgId, event_id: eventId, athlete, value: entry.value, request_id: reqId }
+      }).then(() => {})
+    }
   }
 
   function triggerAmbiguous() {
@@ -100,10 +106,20 @@ export default function PhysicalAttempts({ am }: { am: boolean }) {
       setAmbiguous(null)
       setStatus(t('Recorded as two separate physical runs in chronological performance order.', 'በጊዜ ቅደም ተከተል እንደ ሁለት የተለያዩ ሩጫዎች ተመዝግበዋል።'))
     }
+    if (api && orgId) {
+      void api.rpc('attempt_capture_command', {
+        payload: { operation: 'resolve_collision', organization_id: orgId, event_id: eventId, resolution: choice, request_id: ambiguous.request_id }
+      }).then(() => {})
+    }
   }
 
   function retryLast() {
     if (!lastRequestId) return
+    if (api && orgId) {
+      void api.rpc('attempt_capture_command', {
+        payload: { operation: 'record_capture', organization_id: orgId, event_id: eventId, request_id: lastRequestId }
+      }).then(() => {})
+    }
     if (runs.some(r => r.request_id === lastRequestId)) {
       setStatus(t('Retry acknowledged with same request ID — no duplicate attempt created.', 'እንደገና መሞከር በተመሳሳይ መለያ ተረጋግጧል — ድግግሞሽ ሙከራ አልተፈጠረም።'))
     }

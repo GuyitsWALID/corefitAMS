@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CloudDownload, RefreshCw, ShieldAlert, Wifi, WifiOff } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -12,7 +13,7 @@ interface OfflineChange {
   state: SyncState
 }
 
-export default function OfflineCapture({ am }: { am: boolean }) {
+export default function OfflineCapture({ api, orgId, eventId, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; am: boolean }) {
   const t = tr(am)
   const [prepared, setPrepared] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
@@ -31,6 +32,11 @@ export default function OfflineCapture({ am }: { am: boolean }) {
     setRefreshedAt(now)
     setStale(false)
     setStatus(t('Assigned roster, current restrictions and protocol instructions are ready for offline use.', 'የተመደበው ዝርዝር፣ ወቅታዊ ገደቦች እና የፕሮቶኮል መመሪያዎች ከመስመር ውጭ ለመጠቀም ዝግጁ ናቸው።'))
+    if (api && orgId) {
+      void api.rpc('offline_sync_command', {
+        payload: { operation: 'prepare_offline_bundle', organization_id: orgId, event_id: eventId }
+      }).then(() => {})
+    }
   }
 
   function recordConcern() {
@@ -47,6 +53,11 @@ export default function OfflineCapture({ am }: { am: boolean }) {
     setStatus(offline
       ? t('Saved on this device. Local drafts are not visible to the lead until synced and eligibility is rechecked.', 'በዚህ መሣሪያ ላይ ተቀምጧል። ረቂቆች እስኪመሳሰሉ እና ብቁነት እንደገና እስኪረጋገጥ ለመሪው አይታዩም።')
       : t('Concern recorded and relayed to the event lead across stations.', 'ችግሩ ተመዝግቦ በሁሉም ጣቢያዎች ለክስተቱ መሪ ተላልፏል።'))
+    if (!offline && api && orgId) {
+      void api.rpc('offline_sync_command', {
+        payload: { operation: 'record_concern', organization_id: orgId, event_id: eventId, athlete, detail: entry.detail, request_id: entry.id }
+      }).then(() => {})
+    }
   }
 
   function syncPending() {
@@ -55,6 +66,11 @@ export default function OfflineCapture({ am }: { am: boolean }) {
     setRefreshedAt(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
     setStale(false)
     setStatus(t('Pending changes synced, restrictions rechecked and relayed across stations.', 'በመጠባበቅ ላይ የነበሩ ለውጦች ተመሳስለዋል፤ ገደቦችም ተረጋግጠው ለጣቢያዎች ተላልፈዋል።'))
+    if (api && orgId) {
+      void api.rpc('offline_sync_command', {
+        payload: { operation: 'sync_entry', organization_id: orgId, event_id: eventId, count: pendingCount, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   const stateLabel = (s: SyncState) => am ? ({

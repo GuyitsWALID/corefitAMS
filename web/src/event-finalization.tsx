@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, Clock, Lock, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -18,7 +19,7 @@ interface LateSubmission {
   state: 'pending_review' | 'accepted' | 'rejected'
 }
 
-export default function EventFinalization({ canFinalize, am }: { canFinalize: boolean; am: boolean }) {
+export default function EventFinalization({ api, orgId, eventId, canFinalize, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; canFinalize: boolean; am: boolean }) {
   const t = tr(am)
   const [stations, setStations] = useState<StationStatus[]>([
     { id: 's1', name: '20m Linear Sprint', coach: 'Coach Dawit', state: 'synced' },
@@ -42,6 +43,11 @@ export default function EventFinalization({ canFinalize, am }: { canFinalize: bo
   function confirmStation(id: string) {
     setStations(list => list.map(s => s.id === id && s.state === 'synced' ? { ...s, state: 'confirmed' } : s))
     setStatus(t('Station confirmed.', 'ጣቢያው ተረጋግጧል።'))
+    if (api && orgId) {
+      void api.rpc('event_finalization_command', {
+        payload: { operation: 'confirm_station', organization_id: orgId, event_id: eventId, station_id: id, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   function decideLate(id: string, next: 'accepted' | 'rejected') {
@@ -49,6 +55,11 @@ export default function EventFinalization({ canFinalize, am }: { canFinalize: bo
     setStatus(next === 'accepted'
       ? t('Late entry accepted into review record.', 'ዘግይቶ የገባው ምዝገባ ተቀባይነት አግኝቷል።')
       : t('Late entry rejected; official results unchanged.', 'ዘግይቶ የገባው ምዝገባ ውድቅ ተደርጓል፤ ኦፊሴላዊ ውጤቶች አልተቀየሩም።'))
+    if (api && orgId) {
+      void api.rpc('event_finalization_command', {
+        payload: { operation: 'review_late_sync', organization_id: orgId, event_id: eventId, submission_id: id, decision: next, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   function finalize(useOverride: boolean) {
@@ -68,11 +79,21 @@ export default function EventFinalization({ canFinalize, am }: { canFinalize: bo
     setStatus(useOverride
       ? t('Event finalized with reasoned override. Official results locked.', 'ክስተቱ በምክንያት ማለፍ ተጠናቋል። ኦፊሴላዊ ውጤቶች ተቆልፈዋል።')
       : t('Event finalized. Official results locked.', 'ክስተቱ ተጠናቋል። ኦፊሴላዊ ውጤቶች ተቆልፈዋል።'))
+    if (api && orgId) {
+      void api.rpc('event_finalization_command', {
+        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, override_reason: useOverride ? overrideReason.trim() : null, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   function simulateReconnect() {
     setReconnects(n => n + 1)
     setStatus(t('Reconnected after finalization — official results remain locked and unchanged.', 'ከተጠናቀቀ በኋላ እንደገና ተገናኝቷል — ኦፊሴላዊ ውጤቶች ተቆልፈው እንዳሉ ይቆያሉ።'))
+    if (api && orgId) {
+      void api.rpc('event_finalization_command', {
+        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, idempotent_reconnect: true, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   return <div className="split-layout">

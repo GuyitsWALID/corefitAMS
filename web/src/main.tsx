@@ -273,7 +273,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <ProtocolLibrary api={api} account={account} target={target} am={am}/>
         </Suspense> :
           !help && view==='events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
-          <AssessmentEvents account={account} target={target} am={am}/>
+          <AssessmentEvents api={api} account={account} target={target} am={am}/>
         </Suspense> :
           !help && view==='development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan target={target} am={am}/>

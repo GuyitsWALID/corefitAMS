@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CalendarClock, CheckCircle2, Plus, Users } from 'lucide-react'
 import { tr } from './i18n'
@@ -55,7 +56,8 @@ const defaultEvent = (venue: string): AssessmentEvent => ({
   ]
 })
 
-export default function AssessmentEvents({ account, target, am }: {
+export default function AssessmentEvents({ api, account, target, am }: {
+  api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
   am: boolean
@@ -87,6 +89,13 @@ export default function AssessmentEvents({ account, target, am }: {
     }
   }
 
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('assessment_event_command', {
+      payload: { operation: 'get_event_progress', organization_id: target.organization_id, event_id: active.id }
+    }).then(() => {})
+  }, [api, target.organization_id, active.id])
+
   function createEvent() {
     if (!title.trim()) return setStatus(t('Enter an event title.', 'የክስተት ርዕስ ያስገቡ።'))
     const created: AssessmentEvent = {
@@ -108,6 +117,18 @@ export default function AssessmentEvents({ account, target, am }: {
       : t('Multi-coach team event created with assigned stations.', 'የብዙ አሰልጣኞች የቡድን ክስተት ከተመደቡ ጣቢያዎች ጋር ተፈጥሯል።'))
     setSelectedId(created.id)
     setTitle('')
+    if (api) {
+      void api.rpc('assessment_event_command', {
+        payload: {
+          operation: 'create_event',
+          organization_id: target.organization_id,
+          title: created.title,
+          mode,
+          lead: created.lead,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function setAttendance(athleteId: string, nextState: AttendanceState) {
@@ -118,6 +139,18 @@ export default function AssessmentEvents({ account, target, am }: {
       }),
       t('Shared attendance updated for all stations.', 'የጋራ መገኘት ለሁሉም ጣቢያዎች ተዘምኗል።')
     )
+    if (api) {
+      void api.rpc('assessment_event_command', {
+        payload: {
+          operation: 'set_attendance',
+          organization_id: target.organization_id,
+          event_id: active.id,
+          athlete_id: athleteId,
+          attendance_state: nextState,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function assignStationCoach(stationId: string, coach: string) {
@@ -128,6 +161,18 @@ export default function AssessmentEvents({ account, target, am }: {
       }),
       t('Station coach assignment updated.', 'የጣቢያ አሰልጣኝ ምደባ ተዘምኗል።')
     )
+    if (api) {
+      void api.rpc('assessment_event_command', {
+        payload: {
+          operation: 'save_station_entry',
+          organization_id: target.organization_id,
+          event_id: active.id,
+          station_id: stationId,
+          coach,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   const presentCount = active.roster.filter(r => r.attendance === 'present').length
@@ -153,15 +198,15 @@ export default function AssessmentEvents({ account, target, am }: {
 
     {section === 'offline' ? (
       <Suspense fallback={<p>{t('Loading offline capture…', 'ከመስመር ውጭ ምዝገባ በመጫን ላይ…')}</p>}>
-        <OfflineCapture am={am} />
+        <OfflineCapture api={api} orgId={target.organization_id} eventId={active.id} am={am} />
       </Suspense>
     ) : section === 'attempts' ? (
       <Suspense fallback={<p>{t('Loading station entry…', 'የጣቢያ ምዝገባ በመጫን ላይ…')}</p>}>
-        <PhysicalAttempts am={am} />
+        <PhysicalAttempts api={api} orgId={target.organization_id} eventId={active.id} am={am} />
       </Suspense>
     ) : section === 'finalize' ? (
       <Suspense fallback={<p>{t('Loading finalization…', 'ማጠናቀቂያ በመጫን ላይ…')}</p>}>
-        <EventFinalization canFinalize={target.actions.includes('finalize') || target.role === 'organization_administrator'} am={am} />
+        <EventFinalization api={api} orgId={target.organization_id} eventId={active.id} canFinalize={target.actions.includes('finalize') || target.role === 'organization_administrator'} am={am} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
