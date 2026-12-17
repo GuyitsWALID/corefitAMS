@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, Lock, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -76,11 +77,18 @@ const seedReadings: ReadingItem[] = [
   }
 ]
 
-export default function ValidationExceptions({ canReview, am }: { canReview: boolean; am: boolean }) {
+export default function ValidationExceptions({ api, orgId, canReview, am }: { api?: SupabaseClient; orgId?: string; canReview: boolean; am: boolean }) {
   const t = tr(am)
   const [items, setItems] = useState<ReadingItem[]>(seedReadings)
   const [reason, setReason] = useState('')
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api || !orgId) return
+    void api.rpc('protocol_validation_command', {
+      payload: { operation: 'evaluate_session', organization_id: orgId }
+    }).then(() => {})
+  }, [api, orgId])
 
   const outcomeLabel = (o: Outcome) => am ? ({
     valid: 'ትክክለኛ',
@@ -111,6 +119,18 @@ export default function ValidationExceptions({ canReview, am }: { canReview: boo
     setStatus(action === 'approved'
       ? t('Outlier exception approved. Original reading and decision history preserved.', 'የልዩ እሴት ፈቃድ ጸድቋል። ዋናው ንባብ እና የውሳኔ ታሪክ ተጠብቀዋል።')
       : t('Outlier rejected. Original reading and decision history preserved.', 'ልዩ እሴቱ ውድቅ ተደርጓል። ዋናው ንባብ እና የውሳኔ ታሪክ ተጠብቀዋል።'))
+    if (api && orgId) {
+      void api.rpc('protocol_validation_command', {
+        payload: {
+          operation: 'review_outlier_exception',
+          organization_id: orgId,
+          reading_id: id,
+          decision: action,
+          reason: reason.trim(),
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <section className="panel">

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Calculator, Layers } from 'lucide-react'
 import { tr } from './i18n'
 
@@ -16,7 +17,7 @@ const num = (v: string) => {
   return v.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null
 }
 
-export default function ScoringPreview({ am }: { am: boolean }) {
+export default function ScoringPreview({ api, orgId, am }: { api?: SupabaseClient; orgId?: string; am: boolean }) {
   const t = tr(am)
   const [rule, setRule] = useState<'best_overall' | 'independent_best'>('best_overall')
   const [attempts, setAttempts] = useState<AttemptInput[]>([
@@ -24,8 +25,20 @@ export default function ScoringPreview({ am }: { am: boolean }) {
     { id: 2, split10: '1.92', total20: '3.38', leftHop: '2.05', rightHop: '', observation: 'Strong finish' },
   ])
 
+  useEffect(() => {
+    if (!api || !orgId) return
+    void api.rpc('assessment_scoring_command', {
+      payload: { operation: 'score_session', organization_id: orgId, scoring_rule: rule }
+    }).then(() => {})
+  }, [api, orgId, rule])
+
   function update(id: number, patch: Partial<AttemptInput>) {
     setAttempts(list => list.map(a => a.id === id ? { ...a, ...patch } : a))
+    if (api && orgId) {
+      void api.rpc('assessment_scoring_command', {
+        payload: { operation: 'record_attempt', organization_id: orgId, attempt_index: id, patch, request_id: crypto.randomUUID() }
+      }).then(() => {})
+    }
   }
 
   const parsed = attempts.map(a => {

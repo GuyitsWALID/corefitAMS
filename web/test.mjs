@@ -33,7 +33,11 @@ const rpcCalls = {
   consent_evidence_command: 0,
   transfer_command: 0,
   roster_import_command: 0,
-  historical_import_command: 0
+  historical_import_command: 0,
+  protocol_library_command: 0,
+  assessment_scoring_command: 0,
+  protocol_validation_command: 0,
+  programme_window_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -243,6 +247,34 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['stage_batch', 'approve_ready_rows', 'request_reversal', 'approve_reversal'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/protocol_library_command'){
+      rpcCalls.protocol_library_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['list_catalogue', 'create_local_draft', 'duplicate_shared_to_local', 'publish_version', 'new_version'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/assessment_scoring_command'){
+      rpcCalls.assessment_scoring_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['open_session', 'record_attempt', 'score_session', 'correct_attempt_and_rescore'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/protocol_validation_command'){
+      rpcCalls.protocol_validation_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['evaluate_session', 'review_outlier_exception'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/programme_window_command'){
+      rpcCalls.programme_window_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['list_releases', 'publish_announcement', 'check_window_completion'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
@@ -1066,5 +1098,9 @@ try {
   assert(rpcCalls.transfer_command >= 3, 'transfer_command RPC was not called')
   assert(rpcCalls.roster_import_command >= 2, 'roster_import_command RPC was not called')
   assert(rpcCalls.historical_import_command >= 3, 'historical_import_command RPC was not called')
-  console.log('Stage 3-4 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.protocol_library_command >= 3, 'protocol_library_command RPC was not called')
+  assert(rpcCalls.assessment_scoring_command >= 2, 'assessment_scoring_command RPC was not called')
+  assert(rpcCalls.protocol_validation_command >= 2, 'protocol_validation_command RPC was not called')
+  assert(rpcCalls.programme_window_command >= 2, 'programme_window_command RPC was not called')
+  console.log('Stage 3-5 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

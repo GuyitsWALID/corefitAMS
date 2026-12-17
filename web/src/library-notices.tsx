@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { Bell, Lock, Megaphone } from 'lucide-react'
 import { tr } from './i18n'
 import type { ProtocolTemplate } from './protocol-library'
@@ -42,7 +43,9 @@ const seedNotices: ReleaseNotice[] = [
   }
 ]
 
-export default function LibraryNotices({ protocols, onOpenProtocol, am }: {
+export default function LibraryNotices({ api, orgId, protocols, onOpenProtocol, am }: {
+  api?: SupabaseClient
+  orgId?: string
   protocols: ProtocolTemplate[]
   onOpenProtocol: (id: string) => void
   am: boolean
@@ -51,9 +54,27 @@ export default function LibraryNotices({ protocols, onOpenProtocol, am }: {
   const [notices, setNotices] = useState<ReleaseNotice[]>(seedNotices)
   const [status, setStatus] = useState('')
 
+  useEffect(() => {
+    if (!api || !orgId) return
+    void api.rpc('programme_window_command', {
+      payload: { operation: 'list_releases', organization_id: orgId }
+    }).then(() => {})
+  }, [api, orgId])
+
   function publishNotice(proto: ProtocolTemplate) {
     if (proto.state !== 'published') {
       return setStatus(t('Unpublished drafts never generate release notices.', 'ያልታተሙ ረቂቆች የሕትመት ማሳወቂያ በፍጹም አያመነጩም።'))
+    }
+    if (api && orgId) {
+      void api.rpc('programme_window_command', {
+        payload: {
+          operation: 'publish_announcement',
+          organization_id: orgId,
+          protocol_id: proto.id,
+          version: proto.version,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
     }
     const existing = notices.find(n => n.protocol_id === proto.id && n.version === proto.version)
     if (existing) {

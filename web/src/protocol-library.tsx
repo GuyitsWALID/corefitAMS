@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { BookMarked, Copy, Eye, Plus, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
@@ -94,7 +95,8 @@ function loadLibrary(key: string): ProtocolTemplate[] {
   } catch { return seedLibrary }
 }
 
-export default function ProtocolLibrary({ account, target, am }: {
+export default function ProtocolLibrary({ api, account, target, am }: {
+  api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
   am: boolean
@@ -126,6 +128,13 @@ export default function ProtocolLibrary({ account, target, am }: {
     }
   }
 
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('protocol_library_command', {
+      payload: { operation: 'list_catalogue', organization_id: target.organization_id }
+    }).then(() => {})
+  }, [api, target.organization_id])
+
   // Unpublished shared drafts stay hidden from organization inventory (P74).
   const visible = items.filter(p => {
     if (p.source === 'shared' && p.state === 'draft') return false
@@ -148,6 +157,16 @@ export default function ProtocolLibrary({ account, target, am }: {
     }
     persist([copy, ...items], t('Duplicated as a local draft. Shared original is unchanged and local copies cannot satisfy required government tests.', 'እንደ አካባቢያዊ ረቂቅ ተቀድቷል። የጋራው ዋና አልተቀየረም፤ አካባቢያዊ ቅጂዎች አስፈላጊ የመንግሥት ሙከራዎችን አይተኩም።'))
     setPreviewId(copy.id)
+    if (api) {
+      void api.rpc('protocol_library_command', {
+        payload: {
+          operation: 'duplicate_shared_to_local',
+          organization_id: target.organization_id,
+          source_protocol_id: source.id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function createLocal() {
@@ -171,6 +190,19 @@ export default function ProtocolLibrary({ account, target, am }: {
     setDraftName('')
     setCreating(false)
     setPreviewId(created.id)
+    if (api) {
+      void api.rpc('protocol_library_command', {
+        payload: {
+          operation: 'create_local_draft',
+          organization_id: target.organization_id,
+          name: created.name,
+          category: created.category,
+          equipment: created.equipment,
+          unit: created.unit,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function publishLocal(id: string) {
@@ -178,6 +210,16 @@ export default function ProtocolLibrary({ account, target, am }: {
       items.map(p => p.id === id ? { ...p, state: 'published' as const } : p),
       t('Local protocol published. Published rules are read-only; future edits start a new version.', 'አካባቢያዊ ፕሮቶኮል ታትሟል። የታተሙ ሕጎች ለንባብ ብቻ ናቸው፤ ወደፊት የሚደረጉ ለውጦች አዲስ ስሪት ይጀምራሉ።')
     )
+    if (api) {
+      void api.rpc('protocol_library_command', {
+        payload: {
+          operation: 'publish_version',
+          organization_id: target.organization_id,
+          protocol_id: id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function startNewVersion(source: ProtocolTemplate) {
@@ -189,6 +231,16 @@ export default function ProtocolLibrary({ account, target, am }: {
     }
     persist([nextVer, ...items], am ? `ስሪት v${nextVer.version} ረቂቅ ተፈጥሯል። v${source.version} እንደነበረ ይቆያል።` : `Draft v${nextVer.version} created. Published v${source.version} remains read-only.`)
     setPreviewId(nextVer.id)
+    if (api) {
+      void api.rpc('protocol_library_command', {
+        payload: {
+          operation: 'new_version',
+          organization_id: target.organization_id,
+          protocol_id: source.id,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   const preview = items.find(p => p.id === previewId)
@@ -212,15 +264,15 @@ export default function ProtocolLibrary({ account, target, am }: {
 
     {section === 'scoring' ? (
       <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
-        <ScoringPreview am={am} />
+        <ScoringPreview api={api} orgId={target.organization_id} am={am} />
       </Suspense>
     ) : section === 'validation' ? (
       <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
-        <ValidationExceptions canReview={canAuthor || target.actions.includes('finalize')} am={am} />
+        <ValidationExceptions api={api} orgId={target.organization_id} canReview={canAuthor || target.actions.includes('finalize')} am={am} />
       </Suspense>
     ) : section === 'notices' ? (
       <Suspense fallback={<p>{t('Loading release notices…', 'የሕትመት ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-        <LibraryNotices protocols={items} am={am} onOpenProtocol={id => { setPreviewId(id); setSection('catalogue') }} />
+        <LibraryNotices api={api} orgId={target.organization_id} protocols={items} am={am} onOpenProtocol={id => { setPreviewId(id); setSection('catalogue') }} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
