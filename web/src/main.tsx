@@ -288,7 +288,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <Setup api={api} organizationId={org} storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
         </Suspense> :
           !help && view==='retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
-          <RetentionDeletion target={target} am={am}/>
+          <RetentionDeletion api={api} target={target} am={am}/>
         </Suspense> :
           !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
           !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :

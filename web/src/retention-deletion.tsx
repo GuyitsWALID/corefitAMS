@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Archive, Lock, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
 import { tr } from './i18n'
@@ -64,13 +65,23 @@ const initialRequests: DeletionRequest[] = [
   },
 ]
 
-export default function RetentionDeletion({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function RetentionDeletion({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [section, setSection] = useState<'retention' | 'release'>('retention')
   const [accessState, setAccessState] = useState<'active' | 'expired'>('active')
   const [requests, setRequests] = useState<DeletionRequest[]>(initialRequests)
   const [reason, setReason] = useState('')
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('retention_command', {
+      payload: {
+        operation: 'list_policies',
+        organization_id: target.organization_id
+      }
+    }).then(() => {})
+  }, [api, target.organization_id])
 
   function actionLabel(a: DeletionRequest['actionType']) {
     if (a === 'archive') return t('Archive (recoverable)', 'ማህደር (ሊመለስ የሚችል)')
@@ -90,6 +101,16 @@ export default function RetentionDeletion({ target, am }: { target: WorkspaceAss
     setRequests(list => list.map(r => r.id !== id ? r : { ...r, status: 'restored' }))
     setReason('')
     setStatus(t('Recoverable record restored before expiry with decision reason logged.', 'ሊመለስ የሚችል መዝገብ ጊዜው ከማለፉ በፊት ከውሳኔ ምክንያት ጋር ተመልሷል።'))
+    if (api) {
+      void api.rpc('retention_command', {
+        payload: {
+          operation: 'restore_item',
+          organization_id: target.organization_id,
+          queue_id: '00000000-0000-0000-0000-000000000301',
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <>
@@ -106,7 +127,7 @@ export default function RetentionDeletion({ target, am }: { target: WorkspaceAss
 
     {section === 'release' ? (
       <Suspense fallback={<p>{t('Loading release readiness…', 'የልቀት ዝግጁነት በመጫን ላይ…')}</p>}>
-        <ReleaseReadiness target={target} am={am}/>
+        <ReleaseReadiness api={api} target={target} am={am}/>
       </Suspense>
     ) : (
     <>

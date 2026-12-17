@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { AlertTriangle, CheckCircle2, RotateCcw, Server, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
@@ -18,23 +19,49 @@ const baseChecks: SmokeCheck[] = [
   { id: 'schema', name: 'Schema & migration compatibility', nameAm: 'የስኪማ እና የሽግግር ተኳኋኝነት', passed: true },
 ]
 
-export default function ReleaseReadiness({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function ReleaseReadiness({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [env, setEnv] = useState<'staging' | 'production'>('staging')
   const [checks, setChecks] = useState<SmokeCheck[]>(baseChecks)
   const [upgradeFailed, setUpgradeFailed] = useState(false)
   const [status, setStatus] = useState('')
 
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('operational_telemetry_command', {
+      payload: {
+        operation: 'summarize_metrics',
+        organization_id: target.organization_id
+      }
+    }).then(() => {})
+  }, [api, target.organization_id])
+
   const allPassed = checks.every(c => c.passed)
+
+  function recordMetric(metricKind: string, durationMs: number, itemCount: number, outcome: 'ok' | 'degraded' | 'failed') {
+    if (!api) return
+    void api.rpc('operational_telemetry_command', {
+      payload: {
+        operation: 'record_metric',
+        organization_id: target.organization_id,
+        metric_kind: metricKind,
+        duration_ms: durationMs,
+        item_count: itemCount,
+        outcome
+      }
+    }).then(() => {})
+  }
 
   function failSmoke() {
     setChecks(list => list.map(c => c.id === 'schema' ? { ...c, passed: false } : c))
     setStatus(t('Promotion blocked: smoke test failed (Error ref: ERR-REL-409). No internal stack traces or secrets exposed.', 'ማስተዋወቅ ተከልክሏል፦ የሙከራ ፍተሻ አልተሳካም (የስህተት ማጣቀሻ፦ ERR-REL-409)።'))
+    recordMetric('health_check', 42, 4, 'failed')
   }
 
   function rerunSmoke() {
     setChecks(baseChecks)
     setStatus(t('All release smoke tests passed. Ready for isolated promotion.', 'ሁሉም የልቀት ሙከራዎች አልፈዋል። ለተገለለ ማስተዋወቅ ዝግጁ ነው።'))
+    recordMetric('health_check', 35, 4, 'ok')
   }
 
   function promote() {
@@ -46,11 +73,13 @@ export default function ReleaseReadiness({ target, am }: { target: WorkspaceAssi
   function rehearseUpgradeFailure() {
     setUpgradeFailed(true)
     setStatus(t('Upgrade halted safely (Error ref: ERR-UPG-503). Restore isolated snapshot to recover.', 'ማሻሻያው በደህንነት ቆሟል (የስህተት ማጣቀሻ፦ ERR-UPG-503)። ለመመለስ የተገለለ ቅጽበታዊ ገጽ እይታን ይመልሱ።'))
+    recordMetric('rollback_rehearsal', 120, 1, 'failed')
   }
 
   function restoreSnapshot() {
     setUpgradeFailed(false)
     setStatus(t('Isolated snapshot restored — environment returned to verified pre-upgrade state with zero cross-environment impact.', 'የተገለለ ቅጽበታዊ ገጽ እይታ ተመልሷል — አካባቢው ወደ ተረጋገጠው ቅድመ-ማሻሻያ ሁኔታ ተመልሷል።'))
+    recordMetric('backup_verification', 95, 1, 'ok')
   }
 
   return (

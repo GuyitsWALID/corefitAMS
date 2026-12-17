@@ -49,7 +49,9 @@ const rpcCalls = {
   programme_snapshot_command: 0,
   report_export_command: 0,
   government_privacy_command: 0,
-  programme_release_command: 0
+  programme_release_command: 0,
+  retention_command: 0,
+  operational_telemetry_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -371,6 +373,23 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['approve_release', 'get_release', 'list_releases'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/retention_command'){
+      rpcCalls.retention_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['list_policies', 'schedule_deletion', 'set_legal_hold', 'restore_item', 'run_cleanup'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/operational_telemetry_command'){
+      rpcCalls.operational_telemetry_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['record_metric', 'summarize_metrics'].includes(payload.operation))
+      for (const piiKey of ['given_name', 'father_name', 'email', 'date_of_birth', 'phone', 'restricted_details', 'athlete_name']) {
+        assert.equal(piiKey in payload, false, `Unexpected PII key ${piiKey} in telemetry`)
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
@@ -1210,5 +1229,7 @@ try {
   assert(rpcCalls.report_export_command >= 4, 'report_export_command RPC was not called')
   assert(rpcCalls.government_privacy_command >= 4, 'government_privacy_command RPC was not called')
   assert(rpcCalls.programme_release_command >= 2, 'programme_release_command RPC was not called')
-  console.log('Stage 3-8 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.retention_command >= 2, 'retention_command RPC was not called')
+  assert(rpcCalls.operational_telemetry_command >= 5, 'operational_telemetry_command RPC was not called')
+  console.log('Stage 3-9 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }
