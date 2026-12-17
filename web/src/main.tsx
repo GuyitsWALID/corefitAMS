@@ -5,12 +5,13 @@ import { Preferences, usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
+import WalkthroughModal, { hasSeenWalkthrough, markWalkthroughSeen, type WalkthroughRole } from './walkthrough'
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
-  ClipboardList, BookOpen, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight,
+  ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronRight, ArrowRight,
   LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
@@ -18,7 +19,7 @@ import { LanguageSwitcher } from '@/components/ui/language-switcher'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import { roleLabel } from './i18n'
 import './style.css'
-import { available, scopeLabel } from './workspace'
+import { available, scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
@@ -81,19 +82,18 @@ const Organizations = lazy(() => import('./organizations'))
 const IdentityResolution = lazy(() => import('./identity-resolution'))
 const Notifications = lazy(() => import('./notifications'))
 
-const guide = [
-  ['Request workspace access', 'Ask your organization administrator for an invitation using your staff email. If your invitation has expired, ask for a new one.'],
-  ['Prepare an event', 'Confirm the team, venue, published protocol and assigned station with the event lead. Check availability before testing.'],
-  ['Use a phone at the station', 'Open this page in your phone browser. Where supported, choose Install app or Add to Home Screen in the browser menu. Installation is optional.'],
-]
-
 function App({ account, context, signOut, leaving, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
   const prefs = usePreferences(account)
   const { t, am } = prefs
   const rows = context.assignments
   const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
   const hasSystemAdminRole = roles.some(role => role.role === 'system_administrator')
-  const platformLabel = hasSystemAdminRole ? t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ') : t('Core Fit platform', 'Core Fit መድረክ')
+  const hasProgrammeLeadRole = roles.some(role => role.role === 'programme_lead')
+  const platformLabel = hasSystemAdminRole
+    ? t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ')
+    : hasProgrammeLeadRole
+      ? t('Programme Lead Workspace', 'የፕሮግራም መሪ የሥራ ቦታ')
+      : t('Core Fit platform', 'Core Fit መድረክ')
   if (roles.length) organizations.set('platform', platformLabel)
   const current = rows.find(row => row.assignment_id === selected)
   const org = current?.organization_id ?? (selected === 'platform' && roles.length ? 'platform'
@@ -102,6 +102,20 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const target = current ?? (scopes.length === 1 ? scopes[0] : undefined)
   const can = (action: string) => target && available(rows, target, action)
   const platform = org === 'platform'
+  const systemAdmin = platform && hasSystemAdminRole
+  const programmeLead = platform && !hasSystemAdminRole && hasProgrammeLeadRole
+  const platformTarget: WorkspaceAssignment = {
+    assignment_id: 'platform',
+    organization_id: '00000000-0000-0000-0000-000000000000',
+    organization_name: platformLabel,
+    role: systemAdmin ? 'system_administrator' : 'programme_lead',
+    branch_id: null,
+    site_id: null,
+    team_id: null,
+    actions: [],
+  }
+  const activeTarget = target ?? (platform ? platformTarget : undefined)
+
   const [liveNotices, setLiveNotices] = useState<Notice[] | null>(null)
   const [noticeConnected, setNoticeConnected] = useState(notices !== undefined)
   useEffect(() => {
@@ -137,42 +151,92 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     await api.rpc('staff_notice_command', { payload: { operation: 'open_link', notice_id: item.id } })
     refresh(item.assignment_id, item)
   }
-  const systemAdmin = platform && roles.some(role=>role.role==='system_administrator')
-  const layoutKey = keyFor(account,org)
-  const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
-    ? 'manage' : destination?.required_action ?? initialPage())
+
+  const role = target?.role
+  const administrator = !platform && role === 'organization_administrator'
+  const branchManager = !platform && role === 'branch_manager'
+  const headCoach = !platform && role === 'head_coach'
+  const performanceCoach = !platform && !!target && !administrator && !branchManager && !headCoach
+  const manager = administrator && !!target?.actions.includes('manage_invitations')
+
+  const layoutKey = keyFor(account, org)
   function initialPage() {
     if (systemAdmin) return 'organizations'
+    if (programmeLead) return 'reports'
     if (!scopes.length) return ''
     const landing = loadLayout(layoutKey).landing
-    return ['dashboard','notifications'].includes(landing) ? landing : ''
+    return ['dashboard', 'notifications'].includes(landing) ? landing : ''
   }
-  const actions: Array<[string, string]> = [
-    ['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')],
-    ['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')]
-  ].filter(([action]) => can(action)) as Array<[string, string]>
-  if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')])
-  if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['development', t('Development & recovery', 'እድገት እና ማገገሚያ')])
-  if (can('entry') || can('finalize')) actions.unshift(['events', t('Events & capture', 'ክስተቶች እና ምዝገባ')])
-  if (can('entry') || can('finalize') || target?.role === 'organization_administrator') actions.unshift(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
-  if (can('register_athletes')) actions.unshift(['athletes', t('Athletes', 'አትሌቶች')])
-  if (scopes.length) actions.unshift(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
-  if (systemAdmin) actions.push(['organizations', t('Organizations', 'ድርጅቶች')], ['identity', t('Identity resolution', 'የማንነት ውሳኔ')])
-  actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
-  actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
-  const administrator = target?.role === 'organization_administrator'
-  if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
-  const manager = target?.role === 'organization_administrator' && target.actions.includes('manage_invitations')
-  if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
-  const open = (id: string) => { setView(id); show(false) }
-  const [compact, setCompact] = useState(false)
-  const [help, setHelp] = useState(false)
-  const drawer = useRef<HTMLDialogElement>(null)
-  const title = !help && view ? actions.find(([id]) => id===view)?.[1] : !help && platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : help ? t('Getting started','መጀመሪያ መመሪያ') : t('Assessments','ምዘናዎች')
-  const show = (guideOpen: boolean) => {
-    setHelp(guideOpen)
+  const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
+    ? 'manage' : destination?.required_action ?? initialPage())
+
+  const actions: Array<[string, string]> = []
+  if (systemAdmin) {
+    actions.push(
+      ['organizations', t('Organizations', 'ድርጅቶች')],
+      ['identity', t('Identity resolution', 'የማንነት ውሳኔ')],
+      ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')],
+      ['notifications', t('Notifications', 'ማሳወቂያዎች')],
+    )
+  } else if (programmeLead) {
+    actions.push(
+      ['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
+      ['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')],
+      ['notifications', t('Notifications', 'ማሳወቂያዎች')],
+    )
+  } else {
+    if (scopes.length) actions.push(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
+    if (can('register_athletes') || branchManager) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
+    if (administrator || headCoach || performanceCoach) actions.push(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
+    if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & capture', 'ክስተቶች እና ምዝገባ')])
+    if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & recovery', 'እድገት እና ማገገሚያ')])
+    if (administrator || headCoach) actions.push(['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')])
+    if (can('entry')) actions.push(['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')])
+    if (can('finalize')) actions.push(['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')])
+    if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
+    if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
+    actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
+    actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
+  }
+
+  const walkthroughRole: WalkthroughRole | null = systemAdmin
+    ? 'system_administrator'
+    : programmeLead
+      ? 'programme_lead'
+      : administrator
+        ? 'organization_administrator'
+        : branchManager
+          ? 'branch_manager'
+          : headCoach
+            ? 'head_coach'
+            : performanceCoach
+              ? 'performance_coach'
+              : null
+
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false)
+  useEffect(() => {
+    if (!walkthroughRole) {
+      setWalkthroughOpen(false)
+      return
+    }
+    if (!hasSeenWalkthrough(account, walkthroughRole)) {
+      setWalkthroughOpen(true)
+    }
+  }, [account, walkthroughRole])
+
+  function closeWalkthrough() {
+    if (walkthroughRole) markWalkthroughSeen(account, walkthroughRole)
+    setWalkthroughOpen(false)
+  }
+
+  const open = (id: string) => {
+    setView(id)
     drawer.current?.close()
   }
+  const [compact, setCompact] = useState(false)
+  const drawer = useRef<HTMLDialogElement>(null)
+  const title = view ? actions.find(([id]) => id === view)?.[1] ?? t('Assessments', 'ምዘናዎች')
+    : platform ? platformLabel : t('Assessments', 'ምዘናዎች')
   const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
   const descriptions = actionDescriptions(am)
   const navGroups = [
@@ -191,33 +255,40 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   ].filter(g => g.items.length > 0)
 
   const signOutLabel = t('Sign out everywhere', 'ከሁሉም ቦታ ውጣ')
+  const walkthroughLabel = t('Walkthrough', 'መመሪያ')
   const renderNav = (animated: boolean) => <>
     <div className="brand"><img alt="" width="30" height="30" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      <div className="nav-group-label">{t('Overview', 'አጠቃላይ')}</div>
-      {!systemAdmin && <button title={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-label={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>
-        {animated && !help && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
-        {platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')}</span>
-      </button>}
-      <button title={t('Getting started','መጀመሪያ መመሪያ')} aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}>
-        {animated && help && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
-        <BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span>
-      </button>
+      {!platform && <>
+        <div className="nav-group-label">{t('Overview', 'አጠቃላይ')}</div>
+        <button title={t('Assessments', 'ምዘናዎች')} aria-label={t('Assessments', 'ምዘናዎች')} aria-current={!view ? 'page' : undefined} onClick={() => open('')}>
+          {animated && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+          <ClipboardList/><span>{t('Assessments', 'ምዘናዎች')}</span>
+        </button>
+      </>}
       {navGroups.map(group => <div key={group.label}>
         <div className="nav-group-label">{group.label}</div>
-        {group.items.map(([action,label]) => {
+        {group.items.map(([action, label]) => {
           const Icon = actionIcons[action] ?? ClipboardList
-          const active = !help && action===view
+          const active = action === view
           return <button key={action} aria-label={label} title={label}
             aria-current={active ? 'page' : undefined} onClick={() => open(action)}>
             {animated && active && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
-            <Icon/><span>{label}</span>{action==='notifications' && unread>0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
+            <Icon/><span>{label}</span>{action === 'notifications' && unread > 0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
           </button>
         })}
       </div>)}
-      <button className="nav-signout" title={signOutLabel} aria-label={signOutLabel} disabled={leaving} onClick={signOut}>
-        <LogOut aria-hidden="true"/><span>{signOutLabel}</span>
-      </button>
+      <div className="nav-footer">
+        {walkthroughRole && (
+          <button type="button" className="nav-walkthrough" title={walkthroughLabel} aria-label={walkthroughLabel}
+            onClick={() => { drawer.current?.close(); setWalkthroughOpen(true) }}>
+            <Compass aria-hidden="true"/><span>{walkthroughLabel}</span>
+          </button>
+        )}
+        <button className="nav-signout" title={signOutLabel} aria-label={signOutLabel} disabled={leaving} onClick={signOut}>
+          <LogOut aria-hidden="true"/><span>{signOutLabel}</span>
+        </button>
+      </div>
     </nav>
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
@@ -231,19 +302,19 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
         <div className="breadcrumbs">
-          <span>{organizations.get(org) ?? t('Staff workspace','የሠራተኞች የሥራ ቦታ')}</span>
+          <span>{organizations.get(org) ?? t('Staff workspace', 'የሠራተኞች የሥራ ቦታ')}</span>
           <ChevronRight aria-hidden="true" />
           <strong>{title}</strong>
         </div>
         <div className="header-right">
-          <div className="status">{systemAdmin ? <ShieldCheck/> : <Building2/>}{organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+          <div className="status">{platform ? <ShieldCheck/> : <Building2/>}{organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked', 'ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
           <LanguageSwitcher am={prefs.am} onChange={prefs.language} />
           <ThemeSwitcher />
         </div>
       </header>
       <main>
         <div className="page-head">
-          <span className="page-eyebrow">{organizations.get(org) ?? (platform ? t('Core Fit platform', 'Core Fit መድረክ') : t('Workspace', 'የሥራ ቦታ'))}</span>
+          <span className="page-eyebrow">{organizations.get(org) ?? (platform ? platformLabel : t('Workspace', 'የሥራ ቦታ'))}</span>
           <h1>{title}</h1>
         </div>
         <div className="switchers">
@@ -252,7 +323,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
             refresh(id === 'platform' ? id : rows.find(row => row.organization_id === id)?.assignment_id)
           }}>
             <option disabled value="">{t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</option>
-            {[...organizations].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+            {[...organizations].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>}
           {scopes.length > 1 && <label>{t('Assignment scope', 'የምደባ ወሰን')}<select aria-label={t('Assignment scope', 'የምደባ ወሰን')} value={target?.assignment_id ?? ''}
             onChange={e => refresh(e.target.value)}>
@@ -265,57 +336,46 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button className="secondary" onClick={enroll}>{t('Set up authenticator', 'አረጋጋጭ ያዋቅሩ')}</button>}
         {notice && <p role="status">{notice}</p>}
-        <motion.div key={String(help) + ':' + view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-        {!help && view==='dashboard' && scopes.length>0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
+        <motion.div key={view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+        {view === 'dashboard' && scopes.length > 0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
-          !help && view==='athletes' && can('register_athletes') && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
+          view === 'athletes' && (can('register_athletes') || branchManager) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes api={api} account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
-          !help && view==='protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
-          <ProtocolLibrary api={api} account={account} target={target} am={am}/>
+          view === 'protocols' && activeTarget && !branchManager ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
+          <ProtocolLibrary api={api} account={account} target={activeTarget} am={am}/>
         </Suspense> :
-          !help && view==='events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
+          view === 'events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
           <AssessmentEvents api={api} account={account} target={target} am={am}/>
         </Suspense> :
-          !help && view==='development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
+          view === 'development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan api={api} target={target} am={am}/>
         </Suspense> :
-          !help && view==='reports' && target ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
-          <ProgrammeReports api={api} target={target} am={am}/>
+          view === 'reports' && activeTarget && (programmeLead || administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
+          <ProgrammeReports api={api} target={activeTarget} am={am}/>
         </Suspense> :
-          !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
+          view === 'staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
           <StaffEditor api={api} account={account} target={target} am={am}/>
         </Suspense> :
-          !help && view==='setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
-          <Setup api={api} organizationId={org} storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
+          view === 'setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
+          <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('')}/>
         </Suspense> :
-          !help && view==='retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
-          <RetentionDeletion api={api} target={target} am={am}/>
+          view === 'retention' && (administrator || systemAdmin) && activeTarget ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
+          <RetentionDeletion api={api} target={activeTarget} am={am}/>
         </Suspense> :
-          !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
-          !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :
-          !help && view==='notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-          <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
-            mark={markNotice} open={item=>{ void openNotice(item) }} am={am}/>
-        </Suspense> :
-          !help && view==='accept' ? <Accept api={api} finished={finish} am={am}/> :
-          !help && view==='manage' && manager && target ? <Invitations api={api} target={target} am={am}/> :
-          help ? <div className="split-layout"><Preferences prefs={prefs}/><section className="guide" aria-label="Coach guide">
-          {(prefs.am ? [
-            ['መዳረሻ ይጠይቁ','የሥራ ኢሜይልዎን በመጠቀም ከድርጅትዎ አስተዳዳሪ ግብዣ ይጠይቁ።'],
-            ['ዝግጅት ያድርጉ','ቡድኑን፣ ቦታውንና የምዘና ሂደቱን ያረጋግጡ።'],
-            ['ስልክ ይጠቀሙ','ይህንን ገጽ በስልክዎ አሳሽ ይክፈቱ። መጫን አማራጭ ነው።']
-          ] : guide).map(([label, text], i) => <details key={label} open={i === 0}>
-            <summary>{label}<ChevronDown/></summary><p>{text}</p>
-          </details>)}
-        </section></div> : platform ? <section className="panel">
-          <h2>{t('Platform access', 'የመድረክ መዳረሻ')}</h2>
-          <p>{t('Authorized roles for the Core Fit platform workspace.', 'ለ Core Fit መድረክ የሥራ ቦታ የተፈቀዱ ሚናዎች።')}</p>
-          {roles.map((role,i) => <div className="row-card" key={i}>
-            <strong>{roleLabel(role.role, am)} {role.programme_id}</strong>
-          </div>)}
-        </section> : organizations.size ? <section className="hero-card">
+          view === 'organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
+          view === 'identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :
+          view === 'notifications' ? <div className="split-layout">
+            <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
+              <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
+                mark={markNotice} open={item => { void openNotice(item) }} am={am}/>
+            </Suspense>
+            <Preferences prefs={prefs}/>
+          </div> :
+          view === 'accept' && !platform ? <Accept api={api} finished={finish} am={am}/> :
+          view === 'manage' && manager && target ? <Invitations api={api} target={target} am={am}/> :
+          organizations.size ? <section className="hero-card">
           {target ? <>
             <div className="workspace-summary">
               <div>
@@ -343,7 +403,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
               </>}
           </> : <p>{t('Choose a workspace and assignment scope to continue.', 'ለመቀጠል የሥራ ቦታ እና የምደባ ወሰን ይምረጡ።')}</p>}
         </section> : <>
-          <p>{t('Manage testing sessions and record athlete performance.','ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
+          <p>{t('Manage testing sessions and record athlete performance.', 'ምዘናዎችን ያስተዳድሩ፣ የአትሌቶችንም ውጤት ይመዝግቡ።')}</p>
           <section className="empty">
             <svg aria-hidden="true" viewBox="0 0 200 150" width="180">
               <ellipse cx="100" cy="87" rx="95" ry="48" fill="var(--surface-muted)"/>
@@ -358,14 +418,24 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
                 <circle cx="136" cy="108" r="26"/><path d="M136 93v15l11 6" fill="none"/>
               </g>
             </svg>
-            <h2>{t('Connect to your organization','ከድርጅትዎ ጋር ይገናኙ')}</h2>
-            <p>{t('Your assigned assessment events will appear here once you have workspace access.','መዳረሻ ሲያገኙ የተመደቡባቸው ምዘናዎች እዚህ ይታያሉ።')}</p>
-            <button className="primary" onClick={() => show(true)}>{t('How to get access','መዳረሻ እንዴት ይገኛል?')} <ArrowRight/></button>
+            <h2>{t('Connect to your organization', 'ከድርጅትዎ ጋር ይገናኙ')}</h2>
+            <p>{t('Your assigned assessment events will appear here once you have workspace access.', 'መዳረሻ ሲያገኙ የተመደቡባቸው ምዘናዎች እዚህ ይታያሉ።')}</p>
+            <button className="primary" onClick={() => open('accept')}>{t('How to get access', 'መዳረሻ እንዴት ይገኛል?')} <ArrowRight/></button>
           </section>
         </>}
         </motion.div>
       </main>
     </div>
+    {walkthroughRole && (
+      <WalkthroughModal
+        open={walkthroughOpen}
+        role={walkthroughRole}
+        roleTitle={roleLabel(walkthroughRole, am)}
+        am={am}
+        onClose={closeWalkthrough}
+        onOpenView={open}
+      />
+    )}
   </div>
 }
 
