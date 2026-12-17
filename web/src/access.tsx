@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { Eye, EyeOff, LogOut } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, LogOut, ShieldCheck, X } from 'lucide-react'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
@@ -20,7 +20,10 @@ function configure() {
 }
 const client = configure()
 
-function SignIn({ api }: { api: SupabaseClient }) {
+const ADMIN_ACCESS_KEY = (import.meta.env.VITE_ADMIN_ACCESS_KEY || 'COREFIT-SYSADMIN').trim()
+
+function SignIn({ api, mode = 'staff', onExitAdmin }: { api: SupabaseClient, mode?: 'staff' | 'admin', onExitAdmin?: () => void }) {
+  const admin = mode === 'admin'
   const [method, setMethod] = useState<'password' | 'email' | 'verify'>('password')
   const [email, setEmail] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -42,10 +45,16 @@ function SignIn({ api }: { api: SupabaseClient }) {
     event.preventDefault()
     void submit(String(new FormData(event.currentTarget).get('secret') ?? ''))
   }}>
-    <h1>Staff sign-in</h1>
-    <p>Use the email address on your invitation.</p>
+    {admin ? <>
+      <div className="admin-login-badge"><ShieldCheck aria-hidden="true"/><span>Platform Administration</span></div>
+      <h1>System Admin Login</h1>
+      <p>Restricted to authorized Core Fit System Administrators. Authenticator 2FA required.</p>
+    </> : <>
+      <h1>Staff sign-in</h1>
+      <p>Use the email address on your invitation.</p>
+    </>}
     <fieldset disabled={busy}>
-      <label>Staff email<input type="email" autoComplete="username" required value={email}
+      <label>{admin ? 'Administrator email' : 'Staff email'}<input type="email" autoComplete="username" required value={email}
         readOnly={method === 'verify'} onChange={e => setEmail(e.target.value)}/></label>
       {method === 'password' && <label>Password
         <div className="password-field">
@@ -63,13 +72,90 @@ function SignIn({ api }: { api: SupabaseClient }) {
       </label>}
       {method === 'verify' && <label>Email code<input required name="secret" inputMode="numeric" autoComplete="one-time-code"/></label>}
       {error && <p role="alert">Sign-in failed. Check your details and try again.</p>}
-      <button className="primary">{method === 'password' ? 'Sign in' : method === 'email' ? 'Send email code' : 'Verify email code'}</button>
+      <button className="primary">{method === 'password' ? (admin ? 'Sign in as System Admin' : 'Sign in') : method === 'email' ? 'Send email code' : 'Verify email code'}</button>
       <button type="button" onClick={() => { setError(false); setMethod(method === 'password' ? 'email' : 'password') }}>
         {method === 'password' ? 'Use an email code' : 'Use a password'}
       </button>
-      <button type="button" onClick={() => submit('', true)}>Continue with Google</button>
+      {!admin && <button type="button" onClick={() => submit('', true)}>Continue with Google</button>}
+      {admin && onExitAdmin && <button type="button" className="admin-back" onClick={onExitAdmin}><ArrowLeft aria-hidden="true"/><span>Back to staff sign-in</span></button>}
     </fieldset>
   </form>
+}
+
+function AdminKeyModal({ open, onClose, onUnlock }: { open: boolean, onClose: () => void, onUnlock: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [keyInput, setKeyInput] = useState('')
+  const [showKey, setShowKey] = useState(false)
+  const [invalid, setInvalid] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (open) {
+      setKeyInput('')
+      setShowKey(false)
+      setInvalid(false)
+      if (!el.open) el.showModal()
+      requestAnimationFrame(() => inputRef.current?.focus())
+    } else if (el.open) {
+      el.close()
+    }
+  }, [open])
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (keyInput.trim() === ADMIN_ACCESS_KEY) {
+      setInvalid(false)
+      setKeyInput('')
+      onUnlock()
+    } else {
+      setInvalid(true)
+      setKeyInput('')
+      inputRef.current?.focus()
+    }
+  }
+  return <dialog
+    ref={ref}
+    className="admin-gate-modal"
+    aria-labelledby="admin-gate-title"
+    onCancel={e => { e.preventDefault(); onClose() }}
+    onClick={e => { if (e.target === ref.current) onClose() }}
+  >
+    <div className="admin-gate-head">
+      <div className="admin-login-badge"><ShieldCheck aria-hidden="true"/><span>Restricted Portal</span></div>
+      <button type="button" className="admin-gate-close" aria-label="Close" onClick={onClose}><X aria-hidden="true"/></button>
+    </div>
+    <h2 id="admin-gate-title">System Admin Access</h2>
+    <p>Enter the platform access key to open the System Admin login.</p>
+    <form onSubmit={handleSubmit}>
+      <label>Access key
+        <div className="password-field">
+          <input
+            ref={inputRef}
+            required
+            type={showKey ? 'text' : 'password'}
+            autoComplete="off"
+            value={keyInput}
+            onChange={e => { setKeyInput(e.target.value); if (invalid) setInvalid(false) }}
+            placeholder="Enter access key"
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showKey ? 'Hide access key' : 'Show access key'}
+            aria-pressed={showKey}
+            onClick={() => setShowKey(v => !v)}
+          >
+            {showKey ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>
+      {invalid && <p role="alert">Invalid access key. Try again.</p>}
+      <div className="admin-gate-actions">
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="submit" className="primary">Continue</button>
+      </div>
+    </form>
+  </dialog>
 }
 
 export interface Staff {
@@ -178,6 +264,8 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
 
 export function Access({ children }: { children: Render }) {
   const [applying, setApplying] = useState(false)
+  const [adminGateOpen, setAdminGateOpen] = useState(false)
+  const [adminMode, setAdminMode] = useState(false)
   const [session, setSession] = useState<Session | null>()
   useEffect(() => {
     if (!client) return
@@ -189,15 +277,33 @@ export function Access({ children }: { children: Render }) {
     const timer = setTimeout(() => setSession(null), Math.max(0, (session.expires_at ?? 0) * 1000 - Date.now()))
     return () => clearTimeout(timer)
   }, [session])
+  useEffect(() => {
+    if (session) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        setApplying(false)
+        setAdminGateOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [session])
   if (client && session) return <Verified key={session.access_token} session={session} api={client}>{children}</Verified>
   if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply api={client} close={()=>setApplying(false)}/></Suspense>
-  return <main className="access">
+  return <main className={adminMode ? 'access access-admin' : 'access'}>
     <div className="access-bar">
       <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
       <ThemeSwitcher />
     </div>
     {!client ? <p role="alert">Staff sign-in is not configured. Contact your administrator.</p>
-      : session === undefined ? <p role="status">Checking session…</p> : <SignIn api={client}/>}
-    <button onClick={()=>setApplying(true)}>Apply for an organization</button>
+      : session === undefined ? <p role="status">Checking session…</p>
+      : <SignIn key={adminMode ? 'admin' : 'staff'} api={client} mode={adminMode ? 'admin' : 'staff'} onExitAdmin={() => setAdminMode(false)}/>}
+    {!adminMode && <button onClick={()=>setApplying(true)}>Apply for an organization</button>}
+    <AdminKeyModal
+      open={adminGateOpen}
+      onClose={() => setAdminGateOpen(false)}
+      onUnlock={() => { setAdminGateOpen(false); setAdminMode(true) }}
+    />
   </main>
 }
