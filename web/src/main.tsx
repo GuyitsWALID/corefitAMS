@@ -1,7 +1,7 @@
 import { keyFor, loadLayout } from './layout'
 import { notices } from './notice-source'
 import { history, type Notice } from './notices'
-import { Preferences, usePreferences } from './preferences'
+import { usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, type Staff } from './access'
@@ -12,7 +12,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -33,6 +33,7 @@ const actionIcons: Record<string, ComponentType> = {
   organizations: Building2,
   identity: Fingerprint,
   notifications: Bell,
+  settings: SettingsIcon,
   accept: KeyRound,
   setup: SlidersHorizontal,
   retention: Archive,
@@ -53,6 +54,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   manage: 'የሠራተኞች ግብዣዎችን ይላኩ፣ እንደገና ይላኩ እና ይከታተሉ።',
   staff: 'የቅርንጫፍ፣ የቦታ፣ የቡድን ወሰን እና የፈቃድ ሚናዎችን ያስተዳድሩ።',
   notifications: 'ያልተነበቡ ማሳወቂያዎችን ይመልከቱ እና ምርጫዎችን ያስተካክሉ።',
+  settings: 'መለያ፣ ደህንነት፣ ቋንቋ፣ የቀን አቆጣጠር እና የሚና ቅንብሮችን ያስተዳድሩ።',
 } : {
   dashboard: 'View widgets, metrics, and customize your workspace layout.',
   athletes: 'Run private AMS lookup, register three-part names, and manage photo exceptions.',
@@ -67,6 +69,7 @@ const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   manage: 'Issue, resend, and track staff workspace invitations.',
   staff: 'Manage branch, site, team scopes, and role permissions.',
   notifications: 'Review unread alerts and manage notification preferences.',
+  settings: 'Manage account security, language, calendar, and role-specific settings.',
 }
 
 const Dashboard = lazy(() => import('./dashboard'))
@@ -81,8 +84,9 @@ const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
 const IdentityResolution = lazy(() => import('./identity-resolution'))
 const Notifications = lazy(() => import('./notifications'))
+const Settings = lazy(() => import('./settings'))
 
-function App({ account, context, signOut, leaving, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
+function App({ account, email, context, signOut, leaving, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
   const prefs = usePreferences(account)
   const { t, am } = prefs
   const rows = context.assignments
@@ -177,12 +181,14 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
       ['identity', t('Identity resolution', 'የማንነት ውሳኔ')],
       ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')],
       ['notifications', t('Notifications', 'ማሳወቂያዎች')],
+      ['settings', t('Settings', 'ቅንብሮች')],
     )
   } else if (programmeLead) {
     actions.push(
       ['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
       ['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')],
       ['notifications', t('Notifications', 'ማሳወቂያዎች')],
+      ['settings', t('Settings', 'ቅንብሮች')],
     )
   } else {
     if (scopes.length) actions.push(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
@@ -196,6 +202,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
     if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
     actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
+    actions.push(['settings', t('Settings', 'ቅንብሮች')])
     actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
   }
 
@@ -250,7 +257,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     },
     {
       label: t('Account', 'መለያ'),
-      items: actions.filter(([id]) => ['notifications', 'accept'].includes(id))
+      items: actions.filter(([id]) => ['notifications', 'settings', 'accept'].includes(id))
     }
   ].filter(g => g.items.length > 0)
 
@@ -366,13 +373,27 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         </Suspense> :
           view === 'organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
           view === 'identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :
-          view === 'notifications' ? <div className="split-layout">
-            <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-              <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
-                mark={markNotice} open={item => { void openNotice(item) }} am={am}/>
-            </Suspense>
-            <Preferences prefs={prefs}/>
-          </div> :
+          view === 'notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
+            <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
+              mark={markNotice} open={item => { void openNotice(item) }} am={am}/>
+          </Suspense> :
+          view === 'settings' ? <Suspense fallback={<p>{t('Loading settings…', 'ቅንብሮች በመጫን ላይ…')}</p>}>
+            <Settings
+              api={api}
+              account={account}
+              email={email}
+              roles={roles}
+              target={target}
+              scopes={scopes}
+              walkthroughRole={walkthroughRole}
+              prefs={prefs}
+              enroll={enroll}
+              signOut={signOut}
+              leaving={leaving}
+              openView={open}
+              replayWalkthrough={walkthroughRole ? () => setWalkthroughOpen(true) : undefined}
+            />
+          </Suspense> :
           view === 'accept' && !platform ? <Accept api={api} finished={finish} am={am}/> :
           view === 'manage' && manager && target ? <Invitations api={api} target={target} am={am}/> :
           organizations.size ? <section className="hero-card">

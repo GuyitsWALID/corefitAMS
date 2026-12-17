@@ -115,7 +115,7 @@ export default function Notifications({ api, account, items, connected, read, ma
     finally { setRequesting(false) }
   }
   const unread = items.filter(item=>!item.read_at && !read.has(item.id))
-  return <div className="split-layout">
+  return <div className="notifications-layout">
   <section className="panel">
     <div className="row-card-head">
       <h2>{t('History', 'ታሪክ')}</h2>
@@ -135,7 +135,7 @@ export default function Notifications({ api, account, items, connected, read, ma
       </div>
     </div>)}
   </section>
-  <section className="panel">
+  <section className="panel notifications-prefs-panel">
     <h2>{t('Notification preferences', 'የማሳወቂያ ምርጫዎች')}</h2>
     <p>{t('Preferences sync to your staff account. Mandatory security and administrative notices always remain active.', 'ምርጫዎች ከሠራተኛ መለያዎ ጋር ይመሳሰላሉ። አስገዳጅ የደህንነት እና የአስተዳደር ማሳወቂያዎች ሁልጊዜ ንቁ ሆነው ይቆያሉ።')}</p>
     <div className="callout">
