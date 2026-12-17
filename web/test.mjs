@@ -51,7 +51,8 @@ const rpcCalls = {
   government_privacy_command: 0,
   programme_release_command: 0,
   retention_command: 0,
-  operational_telemetry_command: 0
+  operational_telemetry_command: 0,
+  athlete_access_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -390,6 +391,13 @@ async function open(configured) {
       for (const piiKey of ['given_name', 'father_name', 'email', 'date_of_birth', 'phone', 'restricted_details', 'athlete_name']) {
         assert.equal(piiKey in payload, false, `Unexpected PII key ${piiKey} in telemetry`)
       }
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/athlete_access_command'){
+      rpcCalls.athlete_access_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['request_binding', 'decide_request', 'revoke_binding', 'get_my_athlete_view'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
@@ -1231,5 +1239,6 @@ try {
   assert(rpcCalls.programme_release_command >= 2, 'programme_release_command RPC was not called')
   assert(rpcCalls.retention_command >= 2, 'retention_command RPC was not called')
   assert(rpcCalls.operational_telemetry_command >= 5, 'operational_telemetry_command RPC was not called')
-  console.log('Stage 3-9 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.athlete_access_command >= 4, 'athlete_access_command RPC was not called')
+  console.log('Stage 3-10 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

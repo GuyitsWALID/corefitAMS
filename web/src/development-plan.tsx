@@ -151,7 +151,7 @@ export default function DevelopmentPlan({ api, target, am }: { api?: SupabaseCli
       </Suspense>
     ) : section === 'portal' ? (
       <Suspense fallback={<p>{t('Loading athlete access…', 'የአትሌት መዳረሻ በመጫን ላይ…')}</p>}>
-        <AthletePortal target={target} am={am}/>
+        <AthletePortal api={api} target={target} am={am}/>
       </Suspense>
     ) : (
     <div className="split-layout">

@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, Lock, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type AccessStatus = 'birthday_no_auto' | 'requested' | 'rejected' | 'verified'
 
-export default function AthletePortal({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function AthletePortal({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [accessStatus, setAccessStatus] = useState<AccessStatus>('birthday_no_auto')
   const [verificationCode, setVerificationCode] = useState('ID-VER-2026-8841')
@@ -18,16 +19,56 @@ export default function AthletePortal({ target, am }: { target: WorkspaceAssignm
     }
     setAccessStatus('requested')
     setStatus(t('Personal access request submitted. Pending staff identity verification.', 'የግል መዳረሻ ጥያቄ ቀርቧል። የሠራተኛ ማንነት ማረጋገጫ በመጠባበቅ ላይ ነው።'))
+    if (api) {
+      void api.rpc('athlete_access_command', {
+        payload: {
+          operation: 'request_binding',
+          organization_id: target.organization_id,
+          athlete_id: '00000000-0000-0000-0000-000000000401',
+          binding_role: 'adult_athlete',
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function rejectRequest() {
     setAccessStatus('rejected')
     setStatus(t('Request rejected: identity mismatch. Personal access remains closed.', 'ጥያቄው ውድቅ ተደርጓል፦ የማንነት አለመዛመድ። የግል መዳረሻ እንደተዘጋ ይቆያል።'))
+    if (api) {
+      void api.rpc('athlete_access_command', {
+        payload: {
+          operation: 'decide_request',
+          organization_id: target.organization_id,
+          request_id: '00000000-0000-0000-0000-000000000402',
+          decision: 'rejected',
+          verification_note: 'Identity mismatch'
+        }
+      }).then(() => {})
+    }
   }
 
   function approveTransition() {
     setAccessStatus('verified')
     setStatus(t('Verified transition completed. Read-only personal summary unlocked for Samuel Tadesse Girma only; sibling records remain isolated.', 'የተረጋገጠ ሽግግር ተጠናቋል። ለSamuel Tadesse Girma ብቻ የሚነበብ ማጠቃለያ ተከፍቷል፤ የእህት/ወንድም መዝገቦች እንደተለዩ ይቆያሉ።'))
+    if (api) {
+      void api.rpc('athlete_access_command', {
+        payload: {
+          operation: 'decide_request',
+          organization_id: target.organization_id,
+          request_id: '00000000-0000-0000-0000-000000000402',
+          decision: 'approved',
+          verification_note: verificationCode.trim() || 'ID-VER-2026-8841'
+        }
+      }).then(() => {})
+      void api.rpc('athlete_access_command', {
+        payload: {
+          operation: 'get_my_athlete_view',
+          organization_id: target.organization_id,
+          athlete_id: '00000000-0000-0000-0000-000000000401'
+        }
+      }).then(() => {})
+    }
   }
 
   return (
