@@ -41,7 +41,11 @@ const rpcCalls = {
   assessment_event_command: 0,
   offline_sync_command: 0,
   attempt_capture_command: 0,
-  event_finalization_command: 0
+  event_finalization_command: 0,
+  development_plan_command: 0,
+  recovery_command: 0,
+  recovery_reference_command: 0,
+  benchmark_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -307,6 +311,34 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['confirm_station', 'finalize_event', 'review_late_sync', 'request_correction', 'approve_correction'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/development_plan_command'){
+      rpcCalls.development_plan_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['upsert_plan', 'create_objective', 'review_objective', 'get_athlete_progress'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/recovery_command'){
+      rpcCalls.recovery_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['create_episode', 'add_restriction', 'update_episode_review', 'record_clearance', 'get_availability', 'get_episode_details', 'compute_recovery_gap'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/recovery_reference_command'){
+      rpcCalls.recovery_reference_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['suggest_reference', 'confirm_reference', 'get_reference_history'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/benchmark_command'){
+      rpcCalls.benchmark_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert(['publish_standard', 'interpret_result', 'peer_comparison'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){
@@ -1138,5 +1170,9 @@ try {
   assert(rpcCalls.offline_sync_command >= 2, 'offline_sync_command RPC was not called')
   assert(rpcCalls.attempt_capture_command >= 3, 'attempt_capture_command RPC was not called')
   assert(rpcCalls.event_finalization_command >= 4, 'event_finalization_command RPC was not called')
-  console.log('Stage 3-6 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  assert(rpcCalls.development_plan_command >= 2, 'development_plan_command RPC was not called')
+  assert(rpcCalls.recovery_command >= 4, 'recovery_command RPC was not called')
+  assert(rpcCalls.recovery_reference_command >= 4, 'recovery_reference_command RPC was not called')
+  assert(rpcCalls.benchmark_command >= 4, 'benchmark_command RPC was not called')
+  console.log('Stage 3-7 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

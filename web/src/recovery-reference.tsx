@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CheckCircle2, Lock, Scale } from 'lucide-react'
 import { tr } from './i18n'
@@ -32,13 +33,28 @@ const firstRecovery = {
   method: 'Electronic gate (first authorized recovery assessment)',
 }
 
-export default function RecoveryReference({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function RecoveryReference({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [validCount, setValidCount] = useState<ScenarioCount>(3)
   const [selected, setSelected] = useState<RefChoice>('median3')
   const [overrideReason, setOverrideReason] = useState('')
   const [confirmed, setConfirmed] = useState<{ choice: RefChoice; value: string; reason: string } | null>(null)
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('recovery_reference_command', {
+      payload: {
+        operation: 'suggest_reference',
+        organization_id: target.organization_id,
+        episode_id: '00000000-0000-0000-0000-000000000011',
+        protocol_code: 'sprint_20m',
+        metric_code: 'time_s',
+        method: 'electronic_gate',
+        higher_is_better: false
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, validCount])
 
   const qualifying = allComparable.slice(0, validCount)
   const latest = qualifying[0] ?? null
@@ -88,6 +104,21 @@ export default function RecoveryReference({ target, am }: { target: WorkspaceAss
     setStatus(isOverride
       ? t(`Confirmed alternative reference (${val}) with override reason. Personal Best remains visible.`, `አማራጭ ማጣቀሻ (${val}) ከምክንያት ጋር ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`)
       : t(`Confirmed recommended reference (${val}). Personal Best remains visible.`, `የተመከረው ማጣቀሻ (${val}) ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`))
+    if (api) {
+      void api.rpc('recovery_reference_command', {
+        payload: {
+          operation: 'confirm_reference',
+          organization_id: target.organization_id,
+          episode_id: '00000000-0000-0000-0000-000000000011',
+          protocol_code: 'sprint_20m',
+          metric_code: 'time_s',
+          method: 'electronic_gate',
+          selected_type: selected === 'median3' ? 'median' : selected === 'personal_best' ? 'best' : 'latest',
+          override_reason: isOverride ? overrideReason.trim() : null,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <>

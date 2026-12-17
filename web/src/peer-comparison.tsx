@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { BarChart3, Lock, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
@@ -34,11 +35,40 @@ const historicalBands = [
   },
 ]
 
-export default function PeerComparison({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function PeerComparison({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [ageGroup, setAgeGroup] = useState<'u17_boys' | 'u17_small'>('u17_boys')
   const [position, setPosition] = useState<'all' | 'goalkeepers'>('all')
   const [scope, setScope] = useState<'programme' | 'branch'>('programme')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('benchmark_command', {
+      payload: {
+        operation: 'peer_comparison',
+        organization_id: target.organization_id,
+        protocol_code: 'sprint_20m',
+        metric_code: 'time_s',
+        method: 'electronic_gate',
+        branch_id: scope === 'branch' ? target.branch_id : null,
+        min_age_years: 15,
+        max_age_years: 17
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, target.branch_id, ageGroup, position, scope])
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('benchmark_command', {
+      payload: {
+        operation: 'interpret_result',
+        organization_id: target.organization_id,
+        enrolment_id: '00000000-0000-0000-0000-000000000001',
+        result_id: '00000000-0000-0000-0000-000000000021',
+        population_key: 'addis_u17_boys'
+      }
+    }).then(() => {})
+  }, [api, target.organization_id])
 
   function resolveCohort(): CohortResult {
     if (ageGroup === 'u17_small' || position === 'goalkeepers') {

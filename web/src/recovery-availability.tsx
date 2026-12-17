@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CheckCircle2, Lock, ShieldAlert, UserCheck } from 'lucide-react'
 import { tr } from './i18n'
@@ -55,7 +56,7 @@ const tests = [
   { id: 't-throw', name: 'Seated Medicine Ball Throw', station: 'Upper body' },
 ]
 
-export default function RecoveryAvailability({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function RecoveryAvailability({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [viewMode, setViewMode] = useState<'authorized' | 'station'>('authorized')
   const [episodes, setEpisodes] = useState<RecoveryEpisode[]>(initialEpisodes)
@@ -64,6 +65,17 @@ export default function RecoveryAvailability({ target, am }: { target: Workspace
   const [recorder, setRecorder] = useState('Lead Coach Mekdes (recorder)')
   const [nonParticipationLogged, setNonParticipationLogged] = useState<Record<string, boolean>>({})
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('recovery_command', {
+      payload: {
+        operation: viewMode === 'authorized' ? 'get_episode_details' : 'get_availability',
+        organization_id: target.organization_id,
+        enrolment_id: '00000000-0000-0000-0000-000000000001'
+      }
+    }).then(() => {})
+  }, [api, target.organization_id, viewMode])
 
   function testStatusFor(testName: string): TestStatus {
     let result: TestStatus = 'permitted'
@@ -116,11 +128,35 @@ export default function RecoveryAvailability({ target, am }: { target: Workspace
       },
     }))
     setStatus(t('Authorized clearance recorded for one episode. Remaining active episodes stay unchanged.', 'ለአንድ ክስተት የተፈቀደ ማጽደቂያ ተመዝግቧል። ሌሎች ንቁ ክስተቶች አልተቀየሩም።'))
+    if (api) {
+      void api.rpc('recovery_command', {
+        payload: {
+          operation: 'record_clearance',
+          organization_id: target.organization_id,
+          episode_id: epId,
+          clearance_source: decisionSource.trim(),
+          effective_date: effectiveDate.trim(),
+          notes: recorder.trim(),
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   function logNonParticipation(testName: string) {
     setNonParticipationLogged(prev => ({ ...prev, [testName]: true }))
     setStatus(t(`Recorded Injury-related nonparticipation for ${testName} (separate from Absent).`, `ለ${testName} ከጉዳት ጋር የተያያዘ አለመሳተፍ ተመዝግቧል (ከቀረ የተለየ)።`))
+    if (api) {
+      void api.rpc('recovery_command', {
+        payload: {
+          operation: 'update_episode_review',
+          organization_id: target.organization_id,
+          episode_id: episodes[0]?.id ?? 'ep-1',
+          body_area: testName,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <>

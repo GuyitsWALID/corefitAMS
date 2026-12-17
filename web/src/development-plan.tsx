@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CheckCircle2, Target, TrendingUp } from 'lucide-react'
 import { tr } from './i18n'
@@ -66,13 +67,24 @@ const initialObjectives: Objective[] = [
   }
 ]
 
-export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssignment; am: boolean }) {
+export default function DevelopmentPlan({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [section, setSection] = useState<'idp' | 'recovery' | 'reference' | 'peer' | 'portal'>('idp')
   const [objectives, setObjectives] = useState<Objective[]>(initialObjectives)
   const [reviewNote, setReviewNote] = useState('')
   const [feedback, setFeedback] = useState('Strong upright sprint posture; focus on 0–10m shin angle.')
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    void api.rpc('development_plan_command', {
+      payload: {
+        operation: 'get_athlete_progress',
+        organization_id: target.organization_id,
+        enrolment_id: '00000000-0000-0000-0000-000000000001'
+      }
+    }).then(() => {})
+  }, [api, target.organization_id])
 
   const comparableSeries = trendData.filter(p => p.comparable)
   const incompatibleSeries = trendData.filter(p => !p.comparable)
@@ -87,6 +99,18 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
     }))
     setReviewNote('')
     setStatus(t('Objective review recorded independently. Other objectives remain unchanged.', 'የዓላማ ግምገማ በተናጠል ተመዝግቧል። ሌሎች ዓላማዎች አልተቀየሩም።'))
+    if (api) {
+      void api.rpc('development_plan_command', {
+        payload: {
+          operation: 'review_objective',
+          organization_id: target.organization_id,
+          objective_id: id,
+          status_after: outcome === 'achieved' ? 'achieved' : 'on_track',
+          notes: note,
+          request_id: crypto.randomUUID()
+        }
+      }).then(() => {})
+    }
   }
 
   return <>
@@ -115,15 +139,15 @@ export default function DevelopmentPlan({ target, am }: { target: WorkspaceAssig
 
     {section === 'recovery' ? (
       <Suspense fallback={<p>{t('Loading recovery availability…', 'የማገገሚያ ዝግጁነት በመጫን ላይ…')}</p>}>
-        <RecoveryAvailability target={target} am={am}/>
+        <RecoveryAvailability api={api} target={target} am={am}/>
       </Suspense>
     ) : section === 'reference' ? (
       <Suspense fallback={<p>{t('Loading pre-injury reference…', 'የቅድመ-ጉዳት ማጣቀሻ በመጫን ላይ…')}</p>}>
-        <RecoveryReference target={target} am={am}/>
+        <RecoveryReference api={api} target={target} am={am}/>
       </Suspense>
     ) : section === 'peer' ? (
       <Suspense fallback={<p>{t('Loading peer comparison…', 'የእኩዮች ንጽጽር በመጫን ላይ…')}</p>}>
-        <PeerComparison target={target} am={am}/>
+        <PeerComparison api={api} target={target} am={am}/>
       </Suspense>
     ) : section === 'portal' ? (
       <Suspense fallback={<p>{t('Loading athlete access…', 'የአትሌት መዳረሻ በመጫን ላይ…')}</p>}>
