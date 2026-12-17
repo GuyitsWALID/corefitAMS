@@ -92,7 +92,9 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const { t, am } = prefs
   const rows = context.assignments
   const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
-  if (roles.length) organizations.set('platform', t('Core Fit platform', 'Core Fit መድረክ'))
+  const hasSystemAdminRole = roles.some(role => role.role === 'system_administrator')
+  const platformLabel = hasSystemAdminRole ? t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ') : t('Core Fit platform', 'Core Fit መድረክ')
+  if (roles.length) organizations.set('platform', platformLabel)
   const current = rows.find(row => row.assignment_id === selected)
   const org = current?.organization_id ?? (selected === 'platform' && roles.length ? 'platform'
     : !selected && organizations.size === 1 ? [...organizations.keys()][0] : '')
@@ -140,6 +142,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
   const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
     ? 'manage' : destination?.required_action ?? initialPage())
   function initialPage() {
+    if (systemAdmin) return 'organizations'
     if (!scopes.length) return ''
     const landing = loadLayout(layoutKey).landing
     return ['dashboard','notifications'].includes(landing) ? landing : ''
@@ -192,10 +195,10 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
     <div className="brand"><img alt="" width="30" height="30" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
       <div className="nav-group-label">{t('Overview', 'አጠቃላይ')}</div>
-      <button title={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-label={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>
+      {!systemAdmin && <button title={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-label={platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')} aria-current={!help && !view ? 'page' : undefined} onClick={() => open('')}>
         {animated && !help && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
         {platform ? <ShieldCheck/> : <ClipboardList/>}<span>{platform ? t('Platform workspace', 'የመድረክ የሥራ ቦታ') : t('Assessments','ምዘናዎች')}</span>
-      </button>
+      </button>}
       <button title={t('Getting started','መጀመሪያ መመሪያ')} aria-label={t('Getting started','መጀመሪያ መመሪያ')} aria-current={help ? 'page' : undefined} onClick={() => show(true)}>
         {animated && help && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
         <BookOpen/><span>{t('Getting started','መጀመሪያ መመሪያ')}</span>
@@ -233,7 +236,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <strong>{title}</strong>
         </div>
         <div className="header-right">
-          <div className="status"><Building2/>{organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+          <div className="status">{systemAdmin ? <ShieldCheck/> : <Building2/>}{organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked','ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
           <LanguageSwitcher am={prefs.am} onChange={prefs.language} />
           <ThemeSwitcher />
         </div>

@@ -1190,7 +1190,7 @@ try {
   await page.getByLabel('Authenticator code').fill('123456')
   assert.equal(await page.locator('aside').count(),0)
   await click('Verify identity')
-  await page.getByRole('heading',{name:'Platform workspace'}).waitFor()
+  await page.getByRole('heading',{name:'Organizations'}).waitFor()
   await click('Sign out everywhere')
   await see('Staff sign-in')
   user.id=crypto.randomUUID()
