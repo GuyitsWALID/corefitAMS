@@ -176,7 +176,7 @@ export function Access({ children }: { children: Render }) {
     return () => clearTimeout(timer)
   }, [session])
   if (client && session) return <Verified key={session.access_token} session={session} api={client}>{children}</Verified>
-  if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply close={()=>setApplying(false)}/></Suspense>
+  if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply api={client} close={()=>setApplying(false)}/></Suspense>
   return <main className="access">
     <div className="access-bar">
       <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>

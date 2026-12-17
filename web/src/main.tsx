@@ -231,7 +231,7 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
         {notice && <p role="status">{notice}</p>}
         <motion.div key={String(help) + ':' + view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
         {!help && view==='dashboard' && scopes.length>0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
-          <Dashboard storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
+          <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
           !help && view==='athletes' && can('register_athletes') && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
@@ -249,15 +249,15 @@ function App({ account, context, signOut, leaving, roles, api, finish, notice, d
           <ProgrammeReports target={target} am={am}/>
         </Suspense> :
           !help && view==='staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
-          <StaffEditor account={account} target={target} am={am}/>
+          <StaffEditor api={api} account={account} target={target} am={am}/>
         </Suspense> :
           !help && view==='setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
-          <Setup storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
+          <Setup api={api} organizationId={org} storageKey={'ams:setup:'+account+':'+org} name={target.organization_name} am={prefs.am} exit={()=>open('')}/>
         </Suspense> :
           !help && view==='retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
           <RetentionDeletion target={target} am={am}/>
         </Suspense> :
-          !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations am={am}/></Suspense> :
+          !help && view==='organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
           !help && view==='identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution am={am}/></Suspense> :
           !help && view==='notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
           <Notifications account={account} items={items} read={read} connected={notices !== undefined}

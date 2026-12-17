@@ -21,6 +21,49 @@ let context = {assignments:[]}
 let expired = false
 let otp
 let failLogout = false
+const rpcCalls = {
+  submit_organization_application: 0,
+  organization_provisioning_command: 0,
+  organization_setup_command: 0,
+  staff_permission_command: 0,
+  workspace_preferences_command: 0
+}
+const applications = []
+const orgSetups = new Map()
+const workspacePrefs = new Map()
+const roleTemplates = [
+  { role: 'organization_administrator', default_actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'], allowed_actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations', 'approve_corrections'] },
+  { role: 'branch_manager', default_actions: ['entry'], allowed_actions: ['entry', 'finalize', 'register_athletes'] },
+  { role: 'head_coach', default_actions: ['entry', 'finalize'], allowed_actions: ['entry', 'finalize', 'register_athletes', 'approve_corrections'] },
+  { role: 'performance_coach', default_actions: ['entry'], allowed_actions: ['entry', 'finalize', 'register_athletes'] }
+]
+const getOrgSetup = (orgId) => {
+  if (!orgSetups.has(orgId)) {
+    orgSetups.set(orgId, {
+      organization_id: orgId,
+      name: 'Gym B',
+      org_type: 'gym',
+      location: 'Addis Ababa',
+      contact_email: 'contact@example.invalid',
+      default_branch_id: crypto.randomUUID(),
+      default_branch_name: 'Main branch',
+      default_site_id: crypto.randomUUID(),
+      default_site_name: 'Main site',
+      preferences: { location_confirmed: false, individual_coaching: false, team_coaching: true },
+      sports: [
+        { code: 'football', name_en: 'Football', name_am: 'እግር ኳስ', selectable: true, status: 'available', enabled: false },
+        { code: 'basketball', name_en: 'Basketball', name_am: 'ቅርጫት ኳስ', selectable: false, status: 'coming_soon', enabled: false },
+        { code: 'athletics', name_en: 'Athletics', name_am: 'አትሌቲክስ', selectable: false, status: 'coming_soon', enabled: false },
+        { code: 'volleyball', name_en: 'Volleyball', name_am: 'መረብ ኳስ', selectable: false, status: 'coming_soon', enabled: false },
+        { code: 'swimming', name_en: 'Swimming', name_am: 'ዋና', selectable: false, status: 'coming_soon', enabled: false },
+        { code: 'general_fitness', name_en: 'General fitness', name_am: 'አጠቃላይ የአካል ብቃት', selectable: false, status: 'coming_soon', enabled: false },
+        { code: 'other', name_en: 'Other sports', name_am: 'ሌሎች ስፖርቶች', selectable: false, status: 'coming_soon', enabled: false }
+      ],
+      checklist: { location_confirmed: false, sport_configured: false, teams_count: 0, branches_count: 1, sites_count: 1, staff_invitations_count: 0, essential_complete: false }
+    })
+  }
+  return orgSetups.get(orgId)
+}
 
   const {output} = await build({
     envFile:false, logLevel:'error',
@@ -89,6 +132,161 @@ async function open(configured) {
     if(pathname==='/auth/v1/user') return reply(user)
     if(pathname==='/auth/v1/logout') return reply({},failLogout?400:200)
     if(pathname==='/rest/v1/rpc/get_workspace_context') return reply(context)
+    if(pathname==='/rest/v1/rpc/submit_organization_application'){
+      rpcCalls.submit_organization_application++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.request_id, /^[a-f0-9-]{36}$/)
+      assert(['academy','club','school','gym','federation','multi_sport_provider','other'].includes(payload.org_type))
+      const row = {
+        application_id: crypto.randomUUID(),
+        name: payload.name,
+        org_type: payload.org_type,
+        location: payload.location,
+        contact_email: payload.contact_email,
+        primary_admin_name: payload.primary_admin_name,
+        primary_admin_email: payload.primary_admin_email,
+        source: 'application',
+        decision: 'pending',
+        organization_id: null, branch_id: null, site_id: null, invitation_id: null
+      }
+      applications.unshift(row)
+      return reply({ application_id: row.application_id, decision: row.decision, source: row.source })
+    }
+    if(pathname==='/rest/v1/rpc/organization_provisioning_command'){
+      rpcCalls.organization_provisioning_command++
+      const { payload } = request.postDataJSON()
+      if (payload.operation === 'list_applications') return reply({ applications })
+      assert.match(payload.request_id, /^[a-f0-9-]{36}$/)
+      if (payload.operation === 'create_direct') {
+        assert(['academy','club','school','gym','federation','multi_sport_provider','other'].includes(payload.org_type))
+        const row = {
+          application_id: crypto.randomUUID(),
+          name: payload.name,
+          org_type: payload.org_type,
+          location: payload.location,
+          contact_email: payload.contact_email,
+          primary_admin_name: payload.primary_admin_name,
+          primary_admin_email: payload.primary_admin_email,
+          source: 'direct',
+          decision: 'approved',
+          organization_id: crypto.randomUUID(),
+          branch_id: crypto.randomUUID(),
+          site_id: crypto.randomUUID(),
+          invitation_id: crypto.randomUUID()
+        }
+        applications.unshift(row)
+        return reply({ application_id: row.application_id, organization_id: row.organization_id, branch_id: row.branch_id, site_id: row.site_id, invitation_id: row.invitation_id, decision: 'approved' })
+      }
+      if (payload.operation === 'approve_application') {
+        const row = applications.find(a => a.application_id === payload.application_id)
+        assert(row)
+        row.decision = 'approved'
+        row.organization_id = crypto.randomUUID()
+        row.branch_id = crypto.randomUUID()
+        row.site_id = crypto.randomUUID()
+        row.invitation_id = crypto.randomUUID()
+        return reply({ application_id: row.application_id, organization_id: row.organization_id, branch_id: row.branch_id, site_id: row.site_id, invitation_id: row.invitation_id, decision: 'approved' })
+      }
+      if (payload.operation === 'decline_application') {
+        const row = applications.find(a => a.application_id === payload.application_id)
+        assert(row)
+        row.decision = 'declined'
+        return reply({ application_id: row.application_id, decision: 'declined' })
+      }
+      return reply({ message: 'validation_failed' }, 422)
+    }
+    if(pathname==='/rest/v1/rpc/organization_setup_command'){
+      rpcCalls.organization_setup_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      const snap = getOrgSetup(payload.organization_id)
+      if (payload.operation === 'get_setup') return reply(snap)
+      if (payload.operation === 'confirm_default_location') {
+        snap.default_branch_name = payload.branch_name
+        snap.default_site_name = payload.site_name
+        snap.preferences.location_confirmed = true
+        snap.checklist.location_confirmed = true
+        snap.checklist.essential_complete = snap.checklist.location_confirmed && snap.checklist.sport_configured
+        return reply(snap)
+      }
+      if (payload.operation === 'set_sports') {
+        assert(Array.isArray(payload.sports))
+        for (const s of snap.sports) s.enabled = payload.sports.includes(s.code)
+        snap.checklist.sport_configured = payload.sports.length > 0
+        snap.checklist.essential_complete = snap.checklist.location_confirmed && snap.checklist.sport_configured
+        return reply(snap)
+      }
+      if (payload.operation === 'update_preferences') {
+        snap.preferences.individual_coaching = Boolean(payload.individual_coaching)
+        snap.preferences.team_coaching = payload.team_coaching !== false
+        return reply(snap)
+      }
+      if (payload.operation === 'add_branch') {
+        snap.checklist.branches_count++
+        return reply({ branch_id: crypto.randomUUID(), name: payload.name, setup: snap })
+      }
+      if (payload.operation === 'add_site') {
+        assert.match(payload.branch_id, /^[a-f0-9-]{36}$/)
+        snap.checklist.sites_count++
+        return reply({ site_id: crypto.randomUUID(), branch_id: payload.branch_id, name: payload.name, setup: snap })
+      }
+      if (payload.operation === 'add_team') {
+        snap.checklist.teams_count++
+        return reply({ team_id: crypto.randomUUID(), name: payload.name, setup: snap })
+      }
+      return reply({ message: 'validation_failed' }, 422)
+    }
+    if(pathname==='/rest/v1/rpc/staff_permission_command'){
+      rpcCalls.staff_permission_command++
+      const { payload } = request.postDataJSON()
+      if (payload.operation === 'list_templates') return reply({ templates: roleTemplates })
+      assert.match(payload.assignment_id, /^[a-f0-9-]{36}$/)
+      if (payload.operation === 'set_actions') {
+        assert(Array.isArray(payload.actions))
+        return reply({ assignment_id: payload.assignment_id, role: 'performance_coach', actions: payload.actions })
+      }
+      if (payload.operation === 'reset_to_default') {
+        return reply({ assignment_id: payload.assignment_id, role: 'performance_coach', actions: ['entry'] })
+      }
+      if (payload.operation === 'revoke_assignment') {
+        return reply({ assignment_id: payload.assignment_id, revoked: true })
+      }
+      return reply({ message: 'validation_failed' }, 422)
+    }
+    if(pathname==='/rest/v1/rpc/workspace_preferences_command'){
+      rpcCalls.workspace_preferences_command++
+      const { payload } = request.postDataJSON()
+      const ws = payload.workspace_key
+      assert(typeof ws === 'string' && ws.length > 0)
+      if (payload.operation === 'reset_preferences') {
+        workspacePrefs.delete(ws)
+        return reply({ workspace_key: ws, permitted_widgets: ['calendar','coverage','activity','shortcuts'], widget_order: ['calendar','coverage','activity','shortcuts'], hidden_widgets: [], wide_widgets: [], preferred_branch_id: null, preferred_team_id: null, reporting_period: '30 days', landing_page: 'dashboard', scope_selection_required: false })
+      }
+      if (payload.operation === 'save_preferences') {
+        const saved = {
+          workspace_key: ws,
+          permitted_widgets: payload.widget_order,
+          widget_order: payload.widget_order,
+          hidden_widgets: payload.hidden_widgets,
+          wide_widgets: payload.wide_widgets,
+          preferred_branch_id: payload.preferred_branch_id ?? null,
+          preferred_team_id: payload.preferred_team_id ?? null,
+          reporting_period: payload.reporting_period,
+          landing_page: payload.landing_page,
+          scope_selection_required: false
+        }
+        workspacePrefs.set(ws, saved)
+        return reply(saved)
+      }
+      if (payload.operation === 'get_preferences') {
+        const saved = workspacePrefs.get(ws)
+        return reply(saved ?? { workspace_key: ws, permitted_widgets: [], widget_order: [], hidden_widgets: [], wide_widgets: [], preferred_branch_id: null, preferred_team_id: null, reporting_period: '30 days', landing_page: 'dashboard', scope_selection_required: false })
+      }
+      if (payload.operation === 'query_widget') {
+        return reply({ workspace_key: ws, widget: payload.widget, branch_id: payload.branch_id ?? null, team_id: payload.team_id ?? null, active_enrolments: 0 })
+      }
+      return reply({ message: 'validation_failed' }, 422)
+    }
     return route.abort()
   })
   await page.goto('https://ams.test/')
@@ -742,4 +940,10 @@ try {
   await see('Staff sign-in')
   assert.equal(await page.locator('aside').count(),0)
   console.log('Configuration, login failure, email OTP, logout retry and expiry passed')
+  assert(rpcCalls.submit_organization_application >= 1, 'submit_organization_application RPC was not called')
+  assert(rpcCalls.organization_provisioning_command >= 3, 'organization_provisioning_command RPC was not called')
+  assert(rpcCalls.organization_setup_command >= 5, 'organization_setup_command RPC was not called')
+  assert(rpcCalls.staff_permission_command >= 4, 'staff_permission_command RPC was not called')
+  assert(rpcCalls.workspace_preferences_command >= 4, 'workspace_preferences_command RPC was not called')
+  console.log('Stage 3 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }
