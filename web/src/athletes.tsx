@@ -13,6 +13,7 @@ const ConsentPanel = lazy(() => import('./consent'))
 const TransfersPanel = lazy(() => import('./transfers'))
 const RosterImport = lazy(() => import('./roster-import'))
 const HistoricalImport = lazy(() => import('./historical-import'))
+const AthleteProfile = lazy(() => import('./athlete-profile'))
 
 export interface AthleteRecord {
   id: string
@@ -75,7 +76,9 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
   const [status, setStatus] = useState('')
   const [escalatingId, setEscalatingId] = useState<string | null>(null)
   const [escalationReason, setEscalationReason] = useState('')
+  const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null)
   const [section, setSection] = useState<'roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history'>('roster')
+  const selectedAthlete = selectedAthleteId ? roster.find(r => r.id === selectedAthleteId) ?? null : null
 
   const Picker = am ? AmharicPicker : EnglishPicker
   const ethiopicSupported = 'showPopover' in HTMLElement.prototype &&
@@ -366,6 +369,16 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
     <Suspense fallback={<p>{t('Loading historical import…', 'የታሪክ ማስገቢያ በመጫን ላይ…')}</p>}>
       <HistoricalImport api={api} orgId={target.organization_id} am={am} />
     </Suspense>
+  ) : selectedAthlete ? (
+    <Suspense fallback={<p>{t('Loading athlete profile…', 'የአትሌት መገለጫ በመጫን ላይ…')}</p>}>
+      <AthleteProfile
+        api={api}
+        orgId={target.organization_id}
+        athlete={selectedAthlete}
+        am={am}
+        onBack={() => setSelectedAthleteId(null)}
+      />
+    </Suspense>
   ) : <div className="split-layout">
     <section className="panel">
       <div className="row-card-head">
@@ -496,6 +509,9 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
         )}
 
         <div className="actions">
+          <button type="button" className="secondary" onClick={() => setSelectedAthleteId(item.id)}>
+            <UserRound aria-hidden="true"/>{t('Open profile', 'መገለጫ ክፈት')}
+          </button>
           {item.status === 'provisional' && (
             <button type="button" className="secondary" onClick={() => addProvisionalAttempt(item.id)}>
               {t('Record provisional attempt', 'ጊዜያዊ ሙከራ መዝግብ')}

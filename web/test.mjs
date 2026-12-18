@@ -29,6 +29,7 @@ const rpcCalls = {
   staff_permission_command: 0,
   workspace_preferences_command: 0,
   athlete_registry_command: 0,
+  athlete_profile_command: 0,
   identity_resolution_command: 0,
   consent_evidence_command: 0,
   transfer_command: 0,
@@ -228,6 +229,27 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_roster', 'resolve_reference', 'register'].includes(payload.operation))
+      return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/athlete_profile_command'){
+      rpcCalls.athlete_profile_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      assert.match(payload.athlete_id, /^[a-f0-9-]{36}$/)
+      assert(['get_profile', 'upsert_guardian', 'remove_guardian', 'upsert_health_context', 'record_initial_baseline', 'remove_initial_baseline'].includes(payload.operation))
+      if (payload.operation === 'get_profile') {
+        return reply({ athlete_id: payload.athlete_id, guardians: [], health_context: null, initial_baselines: [] })
+      }
+      if (payload.operation === 'upsert_guardian') {
+        assert.ok(payload.full_name && payload.phone)
+        assert(['mother', 'father', 'legal_guardian', 'other'].includes(payload.relationship))
+        return reply({ guardian: { id: payload.id ?? crypto.randomUUID(), ...payload } })
+      }
+      if (payload.operation === 'record_initial_baseline') {
+        assert(['speed', 'power', 'agility', 'endurance', 'strength', 'mobility', 'anthropometry'].includes(payload.category))
+        assert(['manual_stopwatch', 'timing_gate', 'tape_measure', 'force_plate', 'jump_mat', 'optical_sensor', 'other'].includes(payload.method))
+        return reply({ baseline: { id: crypto.randomUUID(), ...payload } })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/identity_resolution_command'){
@@ -898,6 +920,37 @@ try {
   await page.getByLabel('Profile photo filename').fill('abebe.jpg')
   await click('Create athlete enrolment')
   await see('Abebe Tilahun Kebede')
+  await page.getByRole('button',{name:'Open profile',exact:true}).first().click()
+  await page.getByRole('button',{name:'Parent & Guardian',exact:true}).waitFor()
+  await click('Parent & Guardian')
+  await page.getByLabel('Guardian full name').fill('Tigist Kebede')
+  await page.getByLabel('Primary phone').fill('+251 911 223 344')
+  await page.getByLabel('Sub-city / Woreda address').fill('Bole Sub-city, Woreda 03')
+  await click('Save guardian')
+  await see('Tigist Kebede')
+  await see('Primary guardian')
+  await click('Health, Diet & Context')
+  await page.getByLabel('Height (cm)').fill('166')
+  await page.getByLabel('Weight (kg)').fill('54')
+  await page.getByLabel('Primary position').fill('Central Midfielder')
+  await page.getByLabel('Dietary notes').fill('High hydration on match days')
+  await click('Save health & diet context')
+  await page.getByText(/Health, diet and context saved/).waitFor()
+  await click('Initial Baseline Tests')
+  await page.getByLabel('Value').fill('3.38')
+  await page.getByLabel('Measurement method').selectOption('timing_gate')
+  await click('Record baseline')
+  await see('20m Sprint · 3.38 s')
+  await page.locator('article .pill',{hasText:'Timing gate'}).waitFor()
+  await page.getByLabel('Value').fill('3.50')
+  await page.getByLabel('Measurement method').selectOption('manual_stopwatch')
+  await click('Record baseline')
+  await page.locator('article .pill',{hasText:'Manual stopwatch'}).waitFor()
+  await page.getByRole('radio',{name:'Switch to Amharic'}).click()
+  await see('ወላጅ እና አሳዳጊ')
+  await page.getByRole('radio',{name:'Switch to English'}).click()
+  await click('Back to roster')
+  console.log('Athlete Profile (Identity, Parent & Guardian, Health/Diet Context, Initial Baselines + method badges + Amharic) passed')
   await click('Escalate dispute')
   await page.getByLabel('Escalation reason').fill('Conflicting birth year in district record')
   await click('Submit escalation')
@@ -1284,6 +1337,7 @@ try {
   assert(rpcCalls.staff_permission_command >= 4, 'staff_permission_command RPC was not called')
   assert(rpcCalls.workspace_preferences_command >= 4, 'workspace_preferences_command RPC was not called')
   assert(rpcCalls.athlete_registry_command >= 3, 'athlete_registry_command RPC was not called')
+  assert(rpcCalls.athlete_profile_command >= 4, 'athlete_profile_command RPC was not called')
   assert(rpcCalls.identity_resolution_command >= 4, 'identity_resolution_command RPC was not called')
   assert(rpcCalls.consent_evidence_command >= 3, 'consent_evidence_command RPC was not called')
   assert(rpcCalls.transfer_command >= 3, 'transfer_command RPC was not called')
