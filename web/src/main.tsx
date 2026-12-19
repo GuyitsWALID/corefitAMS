@@ -4,14 +4,14 @@ import { history, type Notice } from './notices'
 import { usePreferences } from './preferences'
 import { Invitations, Accept } from './invitations'
 import { Reminder } from './security'
-import { Access, type Staff } from './access'
+import { Access, ADMIN_ACCESS_KEY, type Staff } from './access'
 import WalkthroughModal, { hasSeenWalkthrough, markWalkthroughSeen, type WalkthroughRole } from './walkthrough'
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MotionConfig, motion } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
-  ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronRight, ArrowRight,
+  ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight, Check, Eye, EyeOff, Lock,
   LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon,
   Sparkles, ArrowRightLeft, FileText, HeartPulse, Layers
 } from 'lucide-react'
@@ -107,31 +107,299 @@ const PlatformUsers = lazy(() => import('./platform-ops').then(m => ({ default: 
 const AuditLogs = lazy(() => import('./platform-ops').then(m => ({ default: m.AuditLogs })))
 const SystemHealth = lazy(() => import('./platform-ops').then(m => ({ default: m.SystemHealth })))
 
-function App({ account, email, context, signOut, leaving, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
+type WorkspaceKind = 'system_admin' | 'programme_lead' | 'organization'
+interface WorkspaceOption {
+  id: string
+  kind: WorkspaceKind
+  label: string
+  sublabel?: string
+  assignmentId?: string
+}
+
+function StepUpModal({
+  target,
+  requireAdminKey,
+  totpFactorId,
+  api,
+  am,
+  onClose,
+  onVerified
+}: {
+  target: WorkspaceOption | null
+  requireAdminKey: boolean
+  totpFactorId?: string
+  api: Staff['api']
+  am: boolean
+  onClose: () => void
+  onVerified: (target: WorkspaceOption, keyVerified: boolean) => void
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const keyInputRef = useRef<HTMLInputElement>(null)
+  const otpInputRef = useRef<HTMLInputElement>(null)
+  const [keyInput, setKeyInput] = useState('')
+  const [showKey, setShowKey] = useState(false)
+  const [code, setCode] = useState('')
+  const [focused, setFocused] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const [resolvedFactorId, setResolvedFactorId] = useState<string | undefined>(totpFactorId)
+  const [setup, setSetup] = useState<{ id: string, qr: string }>()
+  const t = (en: string, amText: string) => am ? amText : en
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (target) {
+      setKeyInput('')
+      setShowKey(false)
+      setCode('')
+      setError(undefined)
+      setSetup(undefined)
+      setResolvedFactorId(totpFactorId)
+      if (!el.open) el.showModal()
+      requestAnimationFrame(() => {
+        if (requireAdminKey) keyInputRef.current?.focus()
+        else otpInputRef.current?.focus()
+      })
+      if (!totpFactorId) {
+        void api.auth.getUser().then(({ data }) => {
+          const verified = data.user?.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified')
+          if (verified) setResolvedFactorId(verified.id)
+        })
+      }
+    } else if (el.open) {
+      el.close()
+    }
+  }, [target, requireAdminKey, totpFactorId, api])
+
+  const activeFactorId = resolvedFactorId ?? setup?.id
+  const activeIndex = Math.min(code.length, 5)
+
+  async function handleEnroll() {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const res = await api.auth.mfa.enroll({ factorType: 'totp' })
+      if (res.error) throw res.error
+      setSetup({ id: res.data.id, qr: res.data.totp.qr_code })
+      requestAnimationFrame(() => otpInputRef.current?.focus())
+    } catch {
+      setError(t('Could not start authenticator setup. Try again.', 'የአረጋጋጭ ማዋቀር መጀመር አልተቻለም። እንደገና ይሞክሩ።'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!target) return
+    setError(undefined)
+    if (requireAdminKey && keyInput.trim() !== ADMIN_ACCESS_KEY) {
+      setError(t('Invalid access key. Try again.', 'የተሳሳተ የመዳረሻ ቁልፍ። እንደገና ይሞክሩ።'))
+      setKeyInput('')
+      keyInputRef.current?.focus()
+      return
+    }
+    if (!activeFactorId) {
+      await handleEnroll()
+      return
+    }
+    if (code.length !== 6) {
+      setError(t('Enter the 6-digit code from your authenticator app.', 'ከአረጋጋጭ መተግበሪያዎ ባለ 6-አሃዝ ኮድ ያስገቡ።'))
+      otpInputRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await api.auth.mfa.challengeAndVerify({ factorId: activeFactorId, code })
+      if (res.error) throw res.error
+      onVerified(target, requireAdminKey)
+    } catch {
+      setCode('')
+      setError(t(
+        'Wait for the next 6-digit code in your authenticator app and try again.',
+        'በአረጋጋጭ መተግበሪያዎ ውስጥ የሚቀጥለውን ባለ 6-አሃዝ ኮድ ይጠብቁ እና እንደገና ይሞክሩ።'
+      ))
+      otpInputRef.current?.focus()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const isSysAdmin = target?.kind === 'system_admin'
+  return <dialog
+    ref={ref}
+    className="admin-gate-modal step-up-modal"
+    aria-labelledby="step-up-title"
+    onCancel={e => { e.preventDefault(); if (!busy) onClose() }}
+    onClick={e => { if (e.target === ref.current && !busy) onClose() }}
+  >
+    <div className="admin-gate-head">
+      <div className="admin-login-badge"><ShieldCheck aria-hidden="true"/><span>{t('Step-Up Verification', 'የፈቃድ ማረጋገጫ')}</span></div>
+      <button type="button" className="admin-gate-close" aria-label={t('Close', 'ዝጋ')} disabled={busy} onClick={onClose}><X aria-hidden="true"/></button>
+    </div>
+    <h2 id="step-up-title">
+      {isSysAdmin
+        ? t('Verify System Admin Access', 'የሲስተም አስተዳዳሪ መዳረሻን ያረጋግጡ')
+        : t('Verify Programme Lead Access', 'የፕሮግራም መሪ መዳረሻን ያረጋግጡ')}
+    </h2>
+    <p>
+      {requireAdminKey
+        ? t('Enter the Admin Access Key and a fresh 6-digit code from your authenticator app.', 'የአስተዳዳሪ መዳረሻ ቁልፉን እና ከአረጋጋጭ መተግበሪያዎ አዲስ ባለ 6-አሃዝ ኮድ ያስገቡ።')
+        : t('Enter a fresh 6-digit code from your authenticator app to switch workspaces.', 'የሥራ ቦታ ለመቀየር ከአረጋጋጭ መተግበሪያዎ አዲስ ባለ 6-አሃዝ ኮድ ያስገቡ።')}
+    </p>
+    <form onSubmit={e => { void handleSubmit(e) }}>
+      {requireAdminKey && (
+        <label>{t('Admin access key', 'የአስተዳዳሪ መዳረሻ ቁልፍ')}
+          <div className="password-field">
+            <input
+              ref={keyInputRef}
+              required
+              type={showKey ? 'text' : 'password'}
+              autoComplete="off"
+              value={keyInput}
+              disabled={busy}
+              onChange={e => { setKeyInput(e.target.value); if (error) setError(undefined) }}
+              placeholder={t('Enter access key', 'የመዳረሻ ቁልፍ ያስገቡ')}
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              aria-label={showKey ? t('Hide access key', 'ቁልፍ ደብቅ') : t('Show access key', 'ቁልፍ አሳይ')}
+              aria-pressed={showKey}
+              onClick={() => setShowKey(v => !v)}
+            >
+              {showKey ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+            </button>
+          </div>
+        </label>
+      )}
+      {setup && <div className="mfa-qr"><img width="180" alt="Authenticator setup QR code" src={setup.qr}/></div>}
+      {activeFactorId ? (
+        <label className="otp-field" style={{ marginTop: requireAdminKey ? '0.75rem' : 0 }}>
+          <span>{t('Authenticator code', 'የአረጋጋጭ ኮድ')}</span>
+          <div className="otp-wrap">
+            <div className="otp-slots" aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5].map(i => (
+                <span
+                  key={i}
+                  className={
+                    'otp-slot' +
+                    (code[i] ? ' filled' : '') +
+                    (focused && i === activeIndex ? ' active' : '')
+                  }
+                >
+                  {code[i] ?? ''}
+                </span>
+              ))}
+            </div>
+            <input
+              ref={otpInputRef}
+              className="otp-input"
+              required
+              name="stepup-code"
+              value={code}
+              maxLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              disabled={busy}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onChange={e => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); if (error) setError(undefined) }}
+            />
+          </div>
+        </label>
+      ) : (
+        <p style={{ marginTop: '0.5rem' }}>
+          {t('No verified authenticator app found. Enroll one to continue.', 'የተረጋገጠ አረጋጋጭ መተግበሪያ አልተገኘም። ለመቀጠል አንድ ያዋቅሩ።')}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="admin-gate-actions">
+        <button type="button" disabled={busy} onClick={onClose}>{t('Cancel', 'ሰርዝ')}</button>
+        <button type="submit" className="primary" disabled={busy}>
+          {activeFactorId ? t('Verify & switch', 'አረጋግጥና ቀይር') : t('Show QR code', 'QR ኮድ አሳይ')}
+        </button>
+      </div>
+    </form>
+  </dialog>
+}
+
+function App({ account, email, context, signOut, leaving, roles, portalMode, adminKeyVerified, markAdminKeyVerified, totpFactorId, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
   const prefs = usePreferences(account)
   const { t, am } = prefs
   const rows = context.assignments
-  const organizations = new Map(rows.map(row => [row.organization_id, row.organization_name]))
   const hasSystemAdminRole = roles.some(role => role.role === 'system_administrator')
   const hasProgrammeLeadRole = roles.some(role => role.role === 'programme_lead')
-  const platformLabel = hasSystemAdminRole
+
+  const workspaceOptions: WorkspaceOption[] = []
+  if (hasSystemAdminRole) {
+    workspaceOptions.push({
+      id: 'platform:system_admin',
+      kind: 'system_admin',
+      label: t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ'),
+      sublabel: t('Platform Administration', 'የመድረክ አስተዳደር'),
+    })
+  }
+  if (hasProgrammeLeadRole) {
+    workspaceOptions.push({
+      id: 'platform:programme_lead',
+      kind: 'programme_lead',
+      label: t('Programme Lead Workspace', 'የፕሮግራም መሪ የሥራ ቦታ'),
+      sublabel: t('Programme Oversight', 'የፕሮግራም ክትትል'),
+    })
+  }
+  const seenOrgs = new Set<string>()
+  for (const row of rows) {
+    if (seenOrgs.has(row.organization_id)) continue
+    seenOrgs.add(row.organization_id)
+    workspaceOptions.push({
+      id: row.organization_id,
+      kind: 'organization',
+      label: row.organization_name,
+      sublabel: roleLabel(row.role, am),
+      assignmentId: row.assignment_id,
+    })
+  }
+  const organizations = new Map(workspaceOptions.map(opt => [opt.id, opt.label]))
+
+  const current = rows.find(row => row.assignment_id === selected)
+  const org = (() => {
+    if (selected === 'platform:system_admin' && hasSystemAdminRole) return 'platform:system_admin'
+    if (selected === 'platform:programme_lead' && hasProgrammeLeadRole) return 'platform:programme_lead'
+    if (selected === 'platform') {
+      if (portalMode === 'admin' && hasSystemAdminRole) return 'platform:system_admin'
+      if (hasProgrammeLeadRole) return 'platform:programme_lead'
+    }
+    if (current) return current.organization_id
+    if (!selected) {
+      if (portalMode === 'admin' && hasSystemAdminRole) return 'platform:system_admin'
+      if (hasSystemAdminRole) {
+        // Strict Staff portal isolation: never auto-land in System Admin Workspace
+        if (hasProgrammeLeadRole) return 'platform:programme_lead'
+        if (rows.length > 0) return rows[0].organization_id
+        return ''
+      }
+      if (workspaceOptions.length === 1) return workspaceOptions[0].id
+    }
+    return ''
+  })()
+
+  const systemAdmin = org === 'platform:system_admin'
+  const programmeLead = org === 'platform:programme_lead'
+  const platform = systemAdmin || programmeLead
+  const platformLabel = systemAdmin
     ? t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ')
-    : hasProgrammeLeadRole
+    : programmeLead
       ? t('Programme Lead Workspace', 'የፕሮግራም መሪ የሥራ ቦታ')
       : t('Core Fit platform', 'Core Fit መድረክ')
-  if (roles.length) organizations.set('platform', platformLabel)
-  const current = rows.find(row => row.assignment_id === selected)
-  const org = current?.organization_id ?? (selected === 'platform' && roles.length ? 'platform'
-    : !selected && organizations.size === 1 ? [...organizations.keys()][0] : '')
-  const scopes = rows.filter(row => row.organization_id === org)
-  const target = current ?? (scopes.length === 1 ? scopes[0] : undefined)
+  const scopes = platform ? [] : rows.filter(row => row.organization_id === org)
+  const target = platform ? undefined : (current ?? (scopes.length === 1 ? scopes[0] : undefined))
   const can = (action: string) => target && available(rows, target, action)
-  const platform = org === 'platform'
-  const systemAdmin = platform && hasSystemAdminRole
-  const programmeLead = platform && !hasSystemAdminRole && hasProgrammeLeadRole
   const programmeId = roles.find(role => role.role === 'programme_lead')?.programme_id ?? null
   const platformTarget: WorkspaceAssignment = {
-    assignment_id: 'platform',
+    assignment_id: org || 'platform',
     organization_id: '00000000-0000-0000-0000-000000000000',
     organization_name: platformLabel,
     role: systemAdmin ? 'system_administrator' : 'programme_lead',
@@ -141,6 +409,46 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     actions: [],
   }
   const activeTarget = target ?? (platform ? platformTarget : undefined)
+
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const switcherRef = useRef<HTMLDivElement>(null)
+  const [stepUpTarget, setStepUpTarget] = useState<WorkspaceOption | null>(null)
+  useEffect(() => {
+    if (!switcherOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwitcherOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [switcherOpen])
+
+  function commitWorkspaceSwitch(option: WorkspaceOption) {
+    setSwitcherOpen(false)
+    setStepUpTarget(null)
+    setLiveNotices(null)
+    setWalkthroughOpen(false)
+    const nextSelected = option.kind === 'organization' ? option.assignmentId : option.id
+    refresh(nextSelected)
+  }
+
+  function requestWorkspaceSwitch(option: WorkspaceOption) {
+    setSwitcherOpen(false)
+    if (option.id === org) return
+    if (option.kind === 'system_admin' || option.kind === 'programme_lead') {
+      setStepUpTarget(option)
+      return
+    }
+    commitWorkspaceSwitch(option)
+  }
 
   const [liveNotices, setLiveNotices] = useState<Notice[] | null>(null)
   const [noticeConnected, setNoticeConnected] = useState(notices !== undefined)
@@ -377,7 +685,71 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
           <strong>{title}</strong>
         </div>
         <div className="header-right">
-          <div className="status">{platform ? <ShieldCheck/> : <Building2/>}{organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked', 'ድርጅት አልተገናኘም')}{target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}</div>
+          {workspaceOptions.length > 1 ? (
+            <div className="workspace-switcher" ref={switcherRef}>
+              <button
+                type="button"
+                className="status status-trigger"
+                aria-haspopup="menu"
+                aria-expanded={switcherOpen}
+                aria-label={t('Switch workspace', 'የሥራ ቦታ ቀይር')}
+                onClick={() => setSwitcherOpen(v => !v)}
+              >
+                {platform ? <ShieldCheck aria-hidden="true"/> : <Building2 aria-hidden="true"/>}
+                <span className="status-name">{organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</span>
+                {target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}
+                <ChevronDown className={switcherOpen ? 'switcher-chevron open' : 'switcher-chevron'} aria-hidden="true"/>
+              </button>
+              <AnimatePresence>
+                {switcherOpen && (
+                  <motion.div
+                    className="workspace-menu"
+                    role="menu"
+                    aria-label={t('Active workspaces', 'ንቁ የሥራ ቦታዎች')}
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  >
+                    <div className="workspace-menu-head">{t('Workspaces', 'የሥራ ቦታዎች')}</div>
+                    {workspaceOptions.map(opt => {
+                      const active = opt.id === org
+                      const requiresStepUp = !active && (opt.kind === 'system_admin' || opt.kind === 'programme_lead')
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          className={active ? 'workspace-menu-item active' : 'workspace-menu-item'}
+                          onClick={() => requestWorkspaceSwitch(opt)}
+                        >
+                          <span className="workspace-menu-icon">
+                            {opt.kind === 'organization' ? <Building2 aria-hidden="true"/> : <ShieldCheck aria-hidden="true"/>}
+                          </span>
+                          <span className="workspace-menu-text">
+                            <strong>{opt.label}</strong>
+                            {opt.sublabel && <small>{opt.sublabel}</small>}
+                          </span>
+                          {active
+                            ? <Check className="workspace-menu-check" aria-hidden="true"/>
+                            : requiresStepUp
+                              ? <Lock className="workspace-menu-lock" aria-hidden="true"/>
+                              : null}
+                        </button>
+                      )
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ) : (
+            <div className="status">
+              {platform ? <ShieldCheck aria-hidden="true"/> : <Building2 aria-hidden="true"/>}
+              {organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked', 'ድርጅት አልተገናኘም')}
+              {target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}
+            </div>
+          )}
           <LanguageSwitcher am={prefs.am} onChange={prefs.language} />
           <ThemeSwitcher />
         </div>
@@ -389,11 +761,11 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
         </div>
         <div className="switchers">
           {organizations.size > 1 && <label>{t('Workspace', 'የሥራ ቦታ')}<select aria-label={t('Workspace', 'የሥራ ቦታ')} value={org} onChange={event => {
-            const id = event.target.value
-            refresh(id === 'platform' ? id : rows.find(row => row.organization_id === id)?.assignment_id)
+            const opt = workspaceOptions.find(o => o.id === event.target.value)
+            if (opt) requestWorkspaceSwitch(opt)
           }}>
             <option disabled value="">{t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</option>
-            {[...organizations].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            {workspaceOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
           </select></label>}
           {scopes.length > 1 && <label>{t('Assignment scope', 'የምደባ ወሰን')}<select aria-label={t('Assignment scope', 'የምደባ ወሰን')} value={target?.assignment_id ?? ''}
             onChange={e => refresh(e.target.value)}>
@@ -546,6 +918,18 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
         </motion.div>
       </main>
     </div>
+    <StepUpModal
+      target={stepUpTarget}
+      requireAdminKey={stepUpTarget?.kind === 'system_admin' && !adminKeyVerified}
+      totpFactorId={totpFactorId}
+      api={api}
+      am={am}
+      onClose={() => setStepUpTarget(null)}
+      onVerified={(opt, keyVerified) => {
+        if (keyVerified) markAdminKeyVerified()
+        commitWorkspaceSwitch(opt)
+      }}
+    />
     {walkthroughRole && (
       <WalkthroughModal
         open={walkthroughOpen}

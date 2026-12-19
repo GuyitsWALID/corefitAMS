@@ -166,6 +166,7 @@ async function open(configured) {
     if(pathname==='/auth/v1/factors') return reply({id:'factor',type:'totp',totp:{qr_code:'<svg xmlns="http://www.w3.org/2000/svg"/>'}})
     if(pathname.endsWith('/challenge')) return reply({id:'challenge'})
     if(pathname.endsWith('/factor/verify')) {
+      if(request.postDataJSON().code==='000000') return reply({message:'Invalid TOTP code'},422)
       verified=true
       user.factors=[{id:'factor',status:'verified',factor_type:'totp'}]
     }
@@ -1400,11 +1401,59 @@ try {
   assert.equal(await page.getByRole('button',{name:'Organizations',exact:true}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Athletes',exact:true}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Join workspace',exact:true}).count(),0)
-  console.log('Programme Lead Dashboard, Programme Outlook & Talent ID, Enrolled Organizations, and clean Notifications passed')
+  assert.equal(await page.locator('.status-trigger').count(),0)
+  assert.equal(await page.locator('.status').count(),1)
+  console.log('Programme Lead Dashboard, Programme Outlook & Talent ID, Enrolled Organizations, clean Notifications, and single-role static pill passed')
+
+  // Strict portal isolation: admin-only account on Staff sign-in is denied cleanly without hinting at admin portal
   platform={roles:[{role:'system_administrator',programme_id:null}]}
   await page.reload()
+  await see('Staff sign-in')
+  await see('No staff workspace is assigned to this account.')
+  const deniedBody = await page.locator('body').innerText()
+  assert(!/Ctrl\+Shift\+M|System Admin/i.test(deniedBody), 'Denied staff sign-in leaked admin portal hint')
+
+  // Strict portal isolation: non-admin denied on System Admin Login (Ctrl+Shift+M)
+  platform=fixtures.get_platform_context
+  await page.keyboard.press('Control+Shift+M')
+  await see('System Admin Access')
+  await page.getByPlaceholder('Enter access key').fill('COREFIT-SYSADMIN')
+  await click('Continue')
+  await see('System Admin Login')
+  await page.getByLabel('Administrator email').fill('lead@example.invalid')
+  await page.locator('input[name="secret"]').fill('synthetic')
+  await click('Sign in as System Admin')
+  await see('This account does not have System Administrator access.')
+  await click('Back to staff sign-in')
+  await see('Staff sign-in')
+
+  // Dual-role user (system_administrator + programme_lead) signing in via Staff sign-in lands in Programme Lead, never System Admin
+  platform={roles:[{role:'system_administrator',programme_id:null},{role:'programme_lead',programme_id:'11111111-1111-1111-1111-111111111111'}]}
+  await signIn('synthetic')
+  await see('Programme Lead Workspace')
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  assert.equal(await page.locator('.status-trigger').count(),1)
+  await page.locator('.status-trigger').click()
+  await page.locator('.workspace-menu').waitFor()
+  assert.equal(await page.locator('.workspace-menu [role="menuitemradio"]').count(),2)
+  assert.equal(await page.locator('.workspace-menu').getByText('Add workspace').count(),0)
+
+  // Step-up modal requires Admin Access Key + fresh 6-digit TOTP when escalating from Staff session to System Admin
+  await page.locator('.workspace-menu [role="menuitemradio"]', { hasText: 'System Admin Workspace' }).click()
+  await see('Verify System Admin Access')
+  await page.locator('.step-up-modal').getByPlaceholder('Enter access key').fill('WRONG-KEY')
+  await page.locator('.step-up-modal input[name="stepup-code"]').fill('123456')
+  await click('Verify & switch')
+  await see('Invalid access key. Try again.')
+  await page.locator('.step-up-modal').getByPlaceholder('Enter access key').fill('COREFIT-SYSADMIN')
+  await page.locator('.step-up-modal input[name="stepup-code"]').fill('000000')
+  await click('Verify & switch')
+  await see('Wait for the next 6-digit code in your authenticator app and try again.')
+  await page.locator('.step-up-modal input[name="stepup-code"]').fill('123456')
+  await click('Verify & switch')
   await page.locator('.walkthrough-dock').waitFor()
   await see('Step 1 of 4')
+  console.log('Strict portal isolation, dual-role Workspace Switcher, and privilege step-up verification passed')
   await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
   await click('Next')
   await page.getByRole('heading',{name:'System Outlook & Talent ID',level:1}).waitFor()

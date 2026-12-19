@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { ArrowLeft, Eye, EyeOff, LogOut, ShieldCheck, X } from 'lucide-react'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
@@ -20,9 +20,41 @@ function configure() {
 }
 const client = configure()
 
-const ADMIN_ACCESS_KEY = (import.meta.env.VITE_ADMIN_ACCESS_KEY || 'COREFIT-SYSADMIN').trim()
+export const ADMIN_ACCESS_KEY = (import.meta.env.VITE_ADMIN_ACCESS_KEY || 'COREFIT-SYSADMIN').trim()
+export const PORTAL_MODE_KEY = 'ams:portal_mode'
+export const ADMIN_KEY_VERIFIED_KEY = 'ams:admin_key_verified'
+export type PortalMode = 'staff' | 'admin'
 
-function SignIn({ api, mode = 'staff', onExitAdmin }: { api: SupabaseClient, mode?: 'staff' | 'admin', onExitAdmin?: () => void }) {
+export function getPortalMode(): PortalMode {
+  try {
+    return sessionStorage.getItem(PORTAL_MODE_KEY) === 'admin' ? 'admin' : 'staff'
+  } catch { return 'staff' }
+}
+
+export function isAdminKeyVerified(): boolean {
+  try {
+    return sessionStorage.getItem(ADMIN_KEY_VERIFIED_KEY) === '1' || getPortalMode() === 'admin'
+  } catch { return false }
+}
+
+export function setAdminKeyVerified(): void {
+  try { sessionStorage.setItem(ADMIN_KEY_VERIFIED_KEY, '1') } catch {}
+}
+
+export function clearPortalSession(): void {
+  try {
+    sessionStorage.removeItem(PORTAL_MODE_KEY)
+    sessionStorage.removeItem(ADMIN_KEY_VERIFIED_KEY)
+  } catch {}
+}
+
+function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }: {
+  api: SupabaseClient
+  mode?: PortalMode
+  portalAlert?: string
+  onClearAlert?: () => void
+  onExitAdmin?: () => void
+}) {
   const admin = mode === 'admin'
   const [method, setMethod] = useState<'password' | 'email' | 'verify'>('password')
   const [email, setEmail] = useState('')
@@ -32,6 +64,12 @@ function SignIn({ api, mode = 'staff', onExitAdmin }: { api: SupabaseClient, mod
   async function submit(value: string, google = false) {
     setBusy(true)
     setError(false)
+    onClearAlert?.()
+    try {
+      sessionStorage.setItem(PORTAL_MODE_KEY, mode)
+      if (admin) sessionStorage.setItem(ADMIN_KEY_VERIFIED_KEY, '1')
+      else sessionStorage.removeItem(ADMIN_KEY_VERIFIED_KEY)
+    } catch {}
     try {
       const result = google ? await api.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
         : method === 'password' ? await api.auth.signInWithPassword({ email, password: value })
@@ -71,6 +109,7 @@ function SignIn({ api, mode = 'staff', onExitAdmin }: { api: SupabaseClient, mod
         </div>
       </label>}
       {method === 'verify' && <label>Email code<input required name="secret" inputMode="numeric" autoComplete="one-time-code"/></label>}
+      {portalAlert && !error && <p role="alert">{portalAlert}</p>}
       {error && <p role="alert">Sign-in failed. Check your details and try again.</p>}
       <button className="primary">{method === 'password' ? (admin ? 'Sign in as System Admin' : 'Sign in') : method === 'email' ? 'Send email code' : 'Verify email code'}</button>
       <button type="button" onClick={() => { setError(false); setMethod(method === 'password' ? 'email' : 'password') }}>
@@ -163,6 +202,10 @@ export interface Staff {
   email?: string
   context: WorkspaceContext
   roles: PlatformRole[]
+  portalMode: PortalMode
+  adminKeyVerified: boolean
+  markAdminKeyVerified: () => void
+  totpFactorId?: string
   controls: ReactNode
   signOut: () => void
   leaving: boolean
@@ -176,15 +219,22 @@ export interface Staff {
   mark: (id:string) => void
   enroll?: () => void
 }
-type Screen = { context: WorkspaceContext, roles: PlatformRole[], verified: boolean }
+type Screen = { context: WorkspaceContext, roles: PlatformRole[], verified: boolean, totpFactorId?: string }
   | { factor?: string, optional?: boolean } | 'loading' | 'retry' | 'locked' | 'leaving'
 type Render = (staff: Staff) => ReactNode
 
-function Verified({ api, session, children }: { api: SupabaseClient, session: Session, children: Render }) {
+function Verified({ api, session, onPortalDeny, children }: {
+  api: SupabaseClient
+  session: Session
+  onPortalDeny: (message: string, returnToAdmin: boolean) => void
+  children: Render
+}) {
   const [screen, setScreen] = useState<Screen>('loading')
   const [revision, setRevision] = useState(0)
   const [notice, notify] = useState<string>()
   const [selected, select] = useState<string>()
+  const [adminKeyVerified, setAdminKeyVerifiedState] = useState(() => isAdminKeyVerified())
+  const portalMode = getPortalMode()
   const leaving = screen === 'leaving' || screen === 'locked'
   const [read, setRead] = useState(new Set<string>())
   const [destination, setDestination] = useState<Notice>()
@@ -195,18 +245,22 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
     setScreen('loading')
     setRevision(n => n + 1)
   }
+  function markAdminKeyVerified() {
+    setAdminKeyVerified()
+    setAdminKeyVerifiedState(true)
+  }
   useEffect(() => {
     if (leaving) return
     let current = true
     async function load() {
       const { data, error } = await api.auth.getUser()
       if (error || data.user.id !== session.user.id) throw Error()
+      const verifiedFactor = data.user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified')
       const assurance = await api.auth.mfa.getAuthenticatorAssuranceLevel()
       if (assurance.error) throw assurance.error
       if (assurance.data.currentLevel !== 'aal2' && assurance.data.nextLevel === 'aal2') {
-        const factor = data.user.factors?.find(f => f.factor_type === 'totp' && f.status === 'verified')
-        if (!factor) throw Error()
-        if (current) setScreen({ factor: factor.id })
+        if (!verifiedFactor) throw Error()
+        if (current) setScreen({ factor: verifiedFactor.id })
         return
       }
       const [response, platform] = await Promise.all([
@@ -223,16 +277,34 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
       const context = parseWorkspace(response.data)
       const roles = parsePlatform(platform.data)
       if (roles.length && !verified) throw Error()
+
+      // Strict portal isolation
+      const hasSystemAdmin = roles.some(r => r.role === 'system_administrator')
+      const hasNonAdminRole = roles.some(r => r.role !== 'system_administrator') || context.assignments.length > 0
+      const activePortalMode = getPortalMode()
+      if (activePortalMode === 'staff' && hasSystemAdmin && !hasNonAdminRole) {
+        clearPortalSession()
+        await api.auth.signOut({ scope: 'local' })
+        if (current) onPortalDeny('No staff workspace is assigned to this account.', false)
+        return
+      }
+      if (activePortalMode === 'admin' && !hasSystemAdmin) {
+        clearPortalSession()
+        await api.auth.signOut({ scope: 'local' })
+        if (current) onPortalDeny('This account does not have System Administrator access.', true)
+        return
+      }
+
       if (destination && (destination.recipient !== session.user.id ||
           !context.assignments.some(row => coversNotice(row,destination)))) {
         setDestination(undefined)
         select(undefined)
         notify('This task is no longer available. Choose an authorized workspace.')
       }
-      setScreen({ context, roles, verified })
+      setScreen({ context, roles, verified, totpFactorId: verifiedFactor?.id })
     }
     void load().catch(() => { if (current) setScreen('retry') })
-  }, [revision, leaving, session, api])
+  }, [revision, leaving, session, api, onPortalDeny])
   useEffect(() => {
     if (typeof screen !== 'object' || !('context' in screen)) return
     const recheck = () => refresh(selected)
@@ -241,6 +313,7 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   }, [screen, selected])
   async function signOut() {
     setScreen('leaving')
+    clearPortalSession()
     try {
       const { error } = await api.auth.signOut({ scope: 'global' })
       if (error) setScreen('locked')
@@ -248,7 +321,9 @@ function Verified({ api, session, children }: { api: SupabaseClient, session: Se
   }
   const controls = <button className="nav-signout" title="Sign out everywhere" aria-label="Sign out everywhere" disabled={screen === 'leaving'} onClick={signOut}><LogOut aria-hidden="true"/><span>Sign out everywhere</span></button>
   if (typeof screen === 'object' && 'context' in screen) return children({
-    account: session.user.id, email: session.user.email, context: screen.context, roles: screen.roles, controls, signOut, leaving, api, selected, refresh, destination,
+    account: session.user.id, email: session.user.email, context: screen.context, roles: screen.roles,
+    portalMode, adminKeyVerified, markAdminKeyVerified, totpFactorId: screen.totpFactorId,
+    controls, signOut, leaving, api, selected, refresh, destination,
     read, mark: id => setRead(current => new Set(current).add(id)),
     notice, finish: message => { refresh(); notify(message) },
     enroll: screen.verified ? undefined : () => setScreen({ optional: true })
@@ -267,15 +342,19 @@ export function Access({ children }: { children: Render }) {
   const [applying, setApplying] = useState(false)
   const [adminGateOpen, setAdminGateOpen] = useState(false)
   const [adminMode, setAdminMode] = useState(false)
+  const [portalAlert, setPortalAlert] = useState<string>()
   const [session, setSession] = useState<Session | null>()
   useEffect(() => {
     if (!client) return
-    const { data } = client.auth.onAuthStateChange((_, value) => setSession(value))
+    const { data } = client.auth.onAuthStateChange((_, value) => {
+      if (!value) clearPortalSession()
+      setSession(value)
+    })
     return () => data.subscription.unsubscribe()
   }, [])
   useEffect(() => {
     if (!session) return
-    const timer = setTimeout(() => setSession(null), Math.max(0, (session.expires_at ?? 0) * 1000 - Date.now()))
+    const timer = setTimeout(() => { clearPortalSession(); setSession(null) }, Math.max(0, (session.expires_at ?? 0) * 1000 - Date.now()))
     return () => clearTimeout(timer)
   }, [session])
   useEffect(() => {
@@ -284,13 +363,19 @@ export function Access({ children }: { children: Render }) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
         e.preventDefault()
         setApplying(false)
+        setPortalAlert(undefined)
         setAdminGateOpen(true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [session])
-  if (client && session) return <Verified key={session.access_token} session={session} api={client}>{children}</Verified>
+  const handlePortalDeny = useCallback((message: string, returnToAdmin: boolean) => {
+    setAdminMode(returnToAdmin)
+    setPortalAlert(message)
+    setSession(null)
+  }, [])
+  if (client && session) return <Verified key={session.user.id} session={session} api={client} onPortalDeny={handlePortalDeny}>{children}</Verified>
   if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply api={client} close={()=>setApplying(false)}/></Suspense>
   return <main className={adminMode ? 'access access-admin' : 'access'}>
     <div className="access-bar">
@@ -299,12 +384,19 @@ export function Access({ children }: { children: Render }) {
     </div>
     {!client ? <p role="alert">Staff sign-in is not configured. Contact your administrator.</p>
       : session === undefined ? <p role="status">Checking session…</p>
-      : <SignIn key={adminMode ? 'admin' : 'staff'} api={client} mode={adminMode ? 'admin' : 'staff'} onExitAdmin={() => setAdminMode(false)}/>}
+      : <SignIn
+          key={adminMode ? 'admin' : 'staff'}
+          api={client}
+          mode={adminMode ? 'admin' : 'staff'}
+          portalAlert={portalAlert}
+          onClearAlert={() => setPortalAlert(undefined)}
+          onExitAdmin={() => { setPortalAlert(undefined); setAdminMode(false) }}
+        />}
     {!adminMode && <button onClick={()=>setApplying(true)}>Apply for an organization</button>}
     <AdminKeyModal
       open={adminGateOpen}
       onClose={() => setAdminGateOpen(false)}
-      onUnlock={() => { setAdminGateOpen(false); setAdminMode(true) }}
+      onUnlock={() => { setAdminGateOpen(false); setPortalAlert(undefined); setAdminMode(true) }}
     />
   </main>
 }
