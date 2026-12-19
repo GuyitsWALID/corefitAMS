@@ -231,9 +231,29 @@ interface PlatformDirectoryUser {
   email: string
   display_name?: string
   organization_name?: string
-  roles: string[]
-  mfa_enabled: boolean
-  active: boolean
+  roles?: string[]
+  platform_roles?: Array<{ assignment_id?: string; role: string; programme_id?: string | null }>
+  org_assignments?: Array<{ organization_name?: string; role: string }>
+  mfa_enabled?: boolean
+  mfa_enrolled?: boolean
+  active?: boolean
+}
+
+function userRoles(u: PlatformDirectoryUser): string[] {
+  if (Array.isArray(u.roles) && u.roles.length) return u.roles
+  const p = Array.isArray(u.platform_roles) ? u.platform_roles.map(r => r.role) : []
+  const o = Array.isArray(u.org_assignments) ? u.org_assignments.map(r => r.role) : []
+  return [...new Set([...p, ...o])]
+}
+
+function userMfa(u: PlatformDirectoryUser): boolean {
+  return Boolean(u.mfa_enrolled ?? u.mfa_enabled)
+}
+
+function userOrgName(u: PlatformDirectoryUser, fallback: string): string {
+  if (u.organization_name) return u.organization_name
+  const firstOrg = u.org_assignments?.find(a => a.organization_name)?.organization_name
+  return firstOrg ?? fallback
 }
 
 export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }) {
@@ -275,10 +295,13 @@ export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }
 
   const filtered = users.filter(u => {
     const q = query.trim().toLowerCase()
-    if (q && !`${u.display_name ?? ''} ${u.email} ${u.organization_name ?? ''}`.toLowerCase().includes(q)) return false
-    if (roleFilter !== 'all' && !u.roles.includes(roleFilter)) return false
-    if (mfaFilter === 'verified' && !u.mfa_enabled) return false
-    if (mfaFilter === 'not_enabled' && u.mfa_enabled) return false
+    const org = userOrgName(u, '')
+    const roles = userRoles(u)
+    const mfa = userMfa(u)
+    if (q && !`${u.display_name ?? ''} ${u.email} ${org}`.toLowerCase().includes(q)) return false
+    if (roleFilter !== 'all' && !roles.includes(roleFilter)) return false
+    if (mfaFilter === 'verified' && !mfa) return false
+    if (mfaFilter === 'not_enabled' && mfa) return false
     return true
   })
 
@@ -314,48 +337,58 @@ export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }
       {status && <p role="status">{status}</p>}
       {!loading && !filtered.length ? (
         <p>{t('No matching users returned from the live platform directory.', 'ከቀጥታ የመድረክ ማውጫ የሚዛመዱ ተጠቃሚዎች አልተገኙም።')}</p>
-      ) : filtered.map(u => (
-        <article className="row-card" key={u.user_id}>
-          <div className="row-card-head">
-            <strong>{u.display_name ? `${u.display_name} · ${u.email}` : u.email}</strong>
-            <span className={u.mfa_enabled ? 'pill pill-accent' : 'pill'}>
-              {u.mfa_enabled ? t('2FA Verified', '2FA ተረጋግጧል') : t('2FA Off', '2FA ዝግ')}
-            </span>
-          </div>
-          <p>{u.organization_name ?? t('Platform', 'መድረክ')} · {u.roles.map(r => roleLabel(r, am)).join(', ') || t('No active roles', 'ንቁ ሚና የለም')}</p>
-          <div className="actions">
-            {u.roles.includes('programme_lead') ? (
-              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'programme_lead')}>
-                {t('Revoke Programme Lead', 'የፕሮግራም መሪን ሰርዝ')}
-              </button>
-            ) : (
-              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'programme_lead')}>
-                {t('Grant Programme Lead', 'የፕሮግራም መሪ ስጥ')}
-              </button>
-            )}
-            {u.roles.includes('system_administrator') ? (
-              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'system_administrator')}>
-                {t('Revoke System Admin', 'ሲስተም አስተዳዳሪን ሰርዝ')}
-              </button>
-            ) : (
-              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'system_administrator')}>
-                {t('Grant System Admin', 'ሲስተም አስተዳዳሪ ስጥ')}
-              </button>
-            )}
-          </div>
-        </article>
-      ))}
+      ) : filtered.map(u => {
+        const roles = userRoles(u)
+        const mfa = userMfa(u)
+        const orgName = userOrgName(u, t('Platform', 'መድረክ'))
+        return (
+          <article className="row-card" key={u.user_id}>
+            <div className="row-card-head">
+              <strong>{u.display_name ? `${u.display_name} · ${u.email}` : u.email}</strong>
+              <span className={mfa ? 'pill pill-accent' : 'pill'}>
+                {mfa ? t('2FA Verified', '2FA ተረጋግጧል') : t('2FA Off', '2FA ዝግ')}
+              </span>
+            </div>
+            <p>{orgName} · {roles.map(r => roleLabel(r, am)).join(', ') || t('No active roles', 'ንቁ ሚና የለም')}</p>
+            <div className="actions">
+              {roles.includes('programme_lead') ? (
+                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'programme_lead')}>
+                  {t('Revoke Programme Lead', 'የፕሮግራም መሪን ሰርዝ')}
+                </button>
+              ) : (
+                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'programme_lead')}>
+                  {t('Grant Programme Lead', 'የፕሮግራም መሪ ስጥ')}
+                </button>
+              )}
+              {roles.includes('system_administrator') ? (
+                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'system_administrator')}>
+                  {t('Revoke System Admin', 'ሲስተም አስተዳዳሪን ሰርዝ')}
+                </button>
+              ) : (
+                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'system_administrator')}>
+                  {t('Grant System Admin', 'ሲስተም አስተዳዳሪ ስጥ')}
+                </button>
+              )}
+            </div>
+          </article>
+        )
+      })}
     </section>
   )
 }
 
 interface AuditEventRow {
   id: string
-  occurred_at: string
-  action: string
-  actor_label: string
+  occurred_at?: string
+  created_at?: string
+  action?: string
+  event_type?: string
+  actor_label?: string
+  actor_email?: string
   scope_label?: string
+  organization_name?: string
   severity?: 'info' | 'privileged' | 'warning' | string
+  category?: string
   summary: string
 }
 
@@ -383,9 +416,9 @@ export function AuditLogs({ api, organizationId, am }: { api?: SupabaseClient; o
         if (Array.isArray(list)) setEvents(list)
       }
       if (!pulseRes.error && pulseRes.data && typeof pulseRes.data === 'object') {
-        const p = pulseRes.data as { count_24h?: number; count_7d?: number }
-        setPulse24h(p.count_24h ?? 0)
-        setPulse7d(p.count_7d ?? 0)
+        const p = pulseRes.data as { total_24h?: number; total_7d?: number; count_24h?: number; count_7d?: number }
+        setPulse24h(p.total_24h ?? p.count_24h ?? 0)
+        setPulse7d(p.total_7d ?? p.count_7d ?? 0)
       }
     })
     return () => { active = false }
@@ -394,7 +427,10 @@ export function AuditLogs({ api, organizationId, am }: { api?: SupabaseClient; o
   const filtered = events.filter(ev => {
     const q = actionFilter.trim().toLowerCase()
     if (!q) return true
-    return `${ev.action} ${ev.actor_label} ${ev.summary} ${ev.scope_label ?? ''}`.toLowerCase().includes(q)
+    const act = ev.event_type ?? ev.action ?? ''
+    const actor = ev.actor_email ?? ev.actor_label ?? ''
+    const scope = ev.organization_name ?? ev.scope_label ?? ''
+    return `${act} ${actor} ${ev.summary} ${scope}`.toLowerCase().includes(q)
   })
 
   return (
@@ -412,30 +448,61 @@ export function AuditLogs({ api, organizationId, am }: { api?: SupabaseClient; o
       {loading && <p role="status">{t('Loading audit events…', 'የኦዲት መዝገቦችን በመጫን ላይ…')}</p>}
       {!loading && !filtered.length ? (
         <p>{t('No audit events recorded for this scope yet.', 'ለዚህ ወሰን የኦዲት ክስተቶች ገና አልተመዘገቡም።')}</p>
-      ) : filtered.map(ev => (
-        <article className="row-card" key={ev.id}>
-          <div className="row-card-head">
-            <strong>{ev.action}</strong>
-            <span className={ev.severity === 'privileged' ? 'pill pill-accent' : 'pill'}>
-              {new Date(ev.occurred_at).toLocaleString()}
-            </span>
-          </div>
-          <p>{ev.summary}</p>
-          <p>{t('Actor', 'ፈጻሚ')}: {ev.actor_label}{ev.scope_label ? ` · ${ev.scope_label}` : ''}</p>
-        </article>
-      ))}
+      ) : filtered.map((ev, idx) => {
+        const ts = ev.created_at ?? ev.occurred_at
+        const act = ev.event_type ?? ev.action ?? 'event'
+        const actor = ev.actor_email ?? ev.actor_label ?? t('System', 'ሲስተም')
+        const scope = ev.organization_name ?? ev.scope_label
+        return (
+          <article className="row-card" key={ev.id ?? `ev-${idx}`}>
+            <div className="row-card-head">
+              <strong>{act}</strong>
+              <span className={ev.severity === 'privileged' || ev.category === 'governance' ? 'pill pill-accent' : 'pill'}>
+                {ts ? new Date(ts).toLocaleString() : '—'}
+              </span>
+            </div>
+            <p>{ev.summary}</p>
+            <p>{t('Actor', 'ፈጻሚ')}: {actor}{scope ? ` · ${scope}` : ''}</p>
+          </article>
+        )
+      })}
     </section>
   )
 }
 
 interface HealthOverview {
+  status?: string
+  database?: {
+    rls_coverage_pct?: number
+    latest_migration?: string
+    rls_enabled_tables?: number
+    total_private_tables?: number
+    migration_count?: number
+  }
+  delivery_queue?: {
+    pending?: number
+    sent_24h?: number
+    failed_24h?: number
+    oldest_pending_minutes?: number
+  }
+  auth_security?: {
+    total_active_staff?: number
+    mfa_enrolled_staff?: number
+    mfa_adoption_pct?: number
+  }
+  telemetry?: {
+    error_rate_24h?: number
+    p95_latency_ms?: number
+    latency_sparkline?: number[]
+    error_sparkline?: number[]
+  }
   rls_coverage_pct?: number
   latest_migration?: string
   notification_queue_pending?: number
   staff_2fa_adoption_pct?: number
   latency_ms_series?: number[]
   error_rate_series?: number[]
-  recent_privileged_events?: Array<{ id: string; action: string; occurred_at: string; summary: string }>
+  recent_privileged_events?: Array<{ id: string; action?: string; event_type?: string; occurred_at?: string; created_at?: string; actor_email?: string; summary: string }>
 }
 
 export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean }) {
@@ -457,9 +524,12 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
     return () => { active = false }
   }, [api])
 
-  const rlsPct = health.rls_coverage_pct ?? 100
-  const mfaPct = health.staff_2fa_adoption_pct ?? 0
-  const queuePending = health.notification_queue_pending ?? 0
+  const rlsPct = health.database?.rls_coverage_pct ?? health.rls_coverage_pct ?? 100
+  const latestMigration = health.database?.latest_migration ?? health.latest_migration ?? '—'
+  const mfaPct = health.auth_security?.mfa_adoption_pct ?? health.staff_2fa_adoption_pct ?? 0
+  const queuePending = health.delivery_queue?.pending ?? health.notification_queue_pending ?? 0
+  const latencySeries = health.telemetry?.latency_sparkline ?? health.latency_ms_series ?? []
+  const errorSeries = health.telemetry?.error_sparkline ?? health.error_rate_series ?? []
 
   return (
     <div className="exec-dash">
@@ -478,7 +548,7 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
             <span>{t('Latest Migration', 'የቅርብ ጊዜ ማይግሬሽን')}</span>
             <span className="traffic-dot green" aria-label="status" />
           </div>
-          <strong>{health.latest_migration ?? '—'}</strong>
+          <strong>{latestMigration}</strong>
         </div>
         <div className="kpi-tile health-tile">
           <div className="exec-kpi-top">
@@ -505,13 +575,13 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
           <div className="row-card">
             <div className="row-card-head">
               <strong>{t('RPC Latency (ms)', 'የRPC ፍጥነት (ms)')}</strong>
-              {health.latency_ms_series?.length ? <Sparkline values={health.latency_ms_series} /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
+              {latencySeries.length > 1 ? <Sparkline values={latencySeries} /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
             </div>
           </div>
           <div className="row-card">
             <div className="row-card-head">
               <strong>{t('Error Rate (%)', 'የስህተት መጠን (%)')}</strong>
-              {health.error_rate_series?.length ? <Sparkline values={health.error_rate_series} color="var(--danger)" /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
+              {errorSeries.length > 1 ? <Sparkline values={errorSeries} color="var(--danger)" /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
             </div>
           </div>
         </section>
@@ -524,15 +594,18 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
             <div className="callout">
               <AlertTriangle aria-hidden="true" /> {t('No privileged audit events recorded yet.', 'ልዩ የኦዲት ክስተቶች ገና አልተመዘገቡም።')}
             </div>
-          ) : health.recent_privileged_events.map(ev => (
-            <div className="row-card" key={ev.id}>
-              <div className="row-card-head">
-                <strong>{ev.action}</strong>
-                <span className="pill">{new Date(ev.occurred_at).toLocaleString()}</span>
+          ) : health.recent_privileged_events.map((ev, idx) => {
+            const ts = ev.created_at ?? ev.occurred_at
+            return (
+              <div className="row-card" key={ev.id ?? `priv-${idx}`}>
+                <div className="row-card-head">
+                  <strong>{ev.event_type ?? ev.action ?? 'event'}</strong>
+                  <span className="pill">{ts ? new Date(ts).toLocaleString() : '—'}</span>
+                </div>
+                <p>{ev.summary}</p>
               </div>
-              <p>{ev.summary}</p>
-            </div>
-          ))}
+            )
+          })}
         </section>
       </div>
     </div>

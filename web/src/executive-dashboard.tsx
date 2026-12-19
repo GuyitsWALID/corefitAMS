@@ -5,26 +5,36 @@ import { ActivityAreaChart, Sparkline, type ActivityPoint } from './analytics-ch
 import { tr } from './i18n'
 
 export interface ExecutiveKpi {
-  id: string
+  id?: string
+  key?: string
   label: string
   value: string | number
+  sublabel?: string
   delta?: string
+  trend_pct?: number
   sparkline?: number[]
 }
 
 export interface ActionQueueItem {
-  id: string
-  kind: 'transfer_escalation' | 'org_approval' | 'identity_conflict' | 'pending_deletion' | string
+  id?: string
+  type?: string
+  kind?: string
   label: string
   count: number
   target_view?: string
+  route_hint?: string
+  severity?: string
 }
 
-function defaultTargetView(kind: string, isOrg: boolean): string {
-  if (kind === 'transfer_escalation') return isOrg ? 'athletes' : 'escalations'
-  if (kind === 'org_approval') return 'organizations'
-  if (kind === 'identity_conflict') return isOrg ? 'athletes' : 'identity'
-  if (kind === 'pending_deletion') return 'retention'
+function defaultTargetView(item: ActionQueueItem, isOrg: boolean): string {
+  if (item.target_view) return item.target_view
+  const kind = item.kind ?? item.type ?? ''
+  if (kind === 'transfer_escalation' || kind === 'overdue_transfers') return isOrg ? 'athletes' : 'escalations'
+  if (kind === 'org_approval' || kind === 'pending_applications') return 'organizations'
+  if (kind === 'identity_conflict' || kind === 'identity_conflicts') return isOrg ? 'athletes' : 'identity'
+  if (kind === 'pending_deletion' || kind === 'pending_deletions') return 'retention'
+  if (kind === 'unfinalized_events') return 'events'
+  if (kind === 'missing_baseline') return 'athletes'
   return isOrg ? 'org_outlook' : 'outlook'
 }
 
@@ -83,16 +93,17 @@ export default function ExecutiveDashboard({
       {loading && <p role="status">{t('Loading live executive metrics…', 'ቀጥታ የአፈጻጸም መለኪያዎችን በመጫን ላይ…')}</p>}
 
       <div className="kpi-strip exec-kpi-strip">
-        {displayKpis.slice(0, 4).map(item => (
-          <div className="kpi-tile exec-kpi-tile" key={item.id}>
+        {displayKpis.slice(0, 4).map((item, idx) => (
+          <div className="kpi-tile exec-kpi-tile" key={item.id ?? item.key ?? `kpi-${idx}`}>
             <div className="exec-kpi-top">
               <span>{item.label}</span>
               {item.delta && <small className="exec-kpi-delta">{item.delta}</small>}
             </div>
             <div className="exec-kpi-bottom">
-              <strong>{item.value}</strong>
+              <strong>{item.value ?? 0}</strong>
               {Array.isArray(item.sparkline) && item.sparkline.length > 1 && <Sparkline values={item.sparkline} />}
             </div>
+            {item.sublabel && <p className="exec-kpi-sublabel">{item.sublabel}</p>}
           </div>
         ))}
       </div>
@@ -118,24 +129,24 @@ export default function ExecutiveDashboard({
           </div>
           <p>{t('Items requiring governance review or timely approval.', 'የአስተዳደር ግምገማ ወይም ወቅታዊ ማጽደቂያ የሚያስፈልጋቸው ጉዳዮች።')}</p>
 
-          {!queue.length || queue.every(q => q.count === 0) ? (
+          {!queue.length || queue.every(q => (Number(q.count) || 0) === 0) ? (
             <div className="callout">
               <CheckCircle2 aria-hidden="true" /> {t('All governance queues are clear right now.', 'ሁሉም የአስተዳደር ወረፋዎች በአሁኑ ጊዜ ንጹህ ናቸው።')}
             </div>
           ) : (
-            queue.map(item => (
+            queue.map((item, idx) => (
               <button
-                key={item.id}
+                key={item.id ?? item.type ?? item.kind ?? `queue-${idx}`}
                 type="button"
                 className="action-queue-row"
-                onClick={() => onNavigate(item.target_view || defaultTargetView(item.kind, isOrg))}
+                onClick={() => onNavigate(defaultTargetView(item, isOrg))}
               >
                 <div className="action-queue-left">
                   <AlertCircle aria-hidden="true" />
                   <span>{item.label}</span>
                 </div>
                 <div className="action-queue-right">
-                  <span className={item.count > 0 ? 'pill pill-accent' : 'pill'}>{item.count}</span>
+                  <span className={item.count > 0 ? 'pill pill-accent' : 'pill'}>{item.count ?? 0}</span>
                   <ArrowRight aria-hidden="true" />
                 </div>
               </button>

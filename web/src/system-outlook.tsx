@@ -78,6 +78,7 @@ export default function SystemOutlook({
 
   const basePayload = useMemo(() => ({
     ...(organizationId ? { organization_id: organizationId } : {}),
+    protocol_code: protocol,
     protocol_key: protocol,
     method,
     age_band: ageBand === 'all' ? null : ageBand,
@@ -115,7 +116,7 @@ export default function SystemOutlook({
         }
       })
     } else {
-      const talentPayload = { ...basePayload, reveal_names: revealNames }
+      const talentPayload = { ...basePayload, include_identities: revealNames, reveal_names: revealNames }
       void Promise.all([
         api.rpc('system_outlook_command', { p_action: 'talent_quadrant', p_payload: talentPayload }),
         api.rpc('system_outlook_command', { p_action: 'talent_shortlist', p_payload: talentPayload }),
@@ -150,6 +151,7 @@ export default function SystemOutlook({
       p_payload: {
         ...(organizationId ? { organization_id: organizationId } : {}),
         athlete_id: pt.athlete_id,
+        include_identities: revealNames,
         reveal_names: revealNames,
       },
     }).then(res => {

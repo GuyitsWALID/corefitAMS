@@ -5,7 +5,9 @@ import { tr } from './i18n'
 
 export interface ActivityPoint {
   month: string
-  count: number
+  count?: number
+  assessments_count?: number
+  unique_athletes_count?: number
 }
 
 export interface BenchmarkRow {
@@ -83,14 +85,15 @@ const QUARTER_COLORS: Record<string, string> = {
 const DISTRICT_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4']
 
 export function Sparkline({ values, color = 'var(--tint)', height = 28 }: { values: number[]; color?: string; height?: number }) {
-  if (!values.length) return null
+  const clean = values.map(v => Number(v)).filter(v => Number.isFinite(v))
+  if (clean.length < 2) return null
   const w = 96
   const h = height
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+  const min = Math.min(...clean)
+  const max = Math.max(...clean)
   const span = max - min || 1
-  const pts = values.map((v, i) => {
-    const x = values.length === 1 ? w / 2 : (i / (values.length - 1)) * (w - 4) + 2
+  const pts = clean.map((v, i) => {
+    const x = (i / (clean.length - 1)) * (w - 4) + 2
     const y = h - 3 - ((v - min) / span) * (h - 6)
     return `${x.toFixed(1)},${y.toFixed(1)}`
   }).join(' ')
@@ -106,22 +109,32 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
   const t = tr(am)
   const [hovered, setHovered] = useState<number | null>(null)
 
-  if (!data.length) {
+  const normalized = data.map((d, idx) => {
+    const raw = d.assessments_count ?? d.count ?? 0
+    const count = Number.isFinite(Number(raw)) ? Number(raw) : 0
+    return {
+      month: d.month || `M${idx + 1}`,
+      count,
+      athletes: Number.isFinite(Number(d.unique_athletes_count)) ? Number(d.unique_athletes_count) : undefined,
+    }
+  })
+
+  if (!normalized.length) {
     return <p className="chart-empty">{t('No monthly activity recorded yet.', 'ወርሃዊ እንቅስቃሴ ገና አልተመዘገበም።')}</p>
   }
 
   const w = 640
-  const h = 190
-  const padL = 36
-  const padR = 16
-  const padT = 16
-  const padB = 28
+  const h = 196
+  const padL = 40
+  const padR = 18
+  const padT = 18
+  const padB = 30
   const innerW = w - padL - padR
   const innerH = h - padT - padB
-  const maxVal = Math.max(...data.map(d => d.count), 1)
+  const maxVal = Math.max(...normalized.map(d => d.count), 1)
 
-  const coords = data.map((d, i) => {
-    const x = data.length === 1 ? padL + innerW / 2 : padL + (i / (data.length - 1)) * innerW
+  const coords = normalized.map((d, i) => {
+    const x = normalized.length === 1 ? padL + innerW / 2 : padL + (i / (normalized.length - 1)) * innerW
     const y = padT + innerH - (d.count / maxVal) * innerH
     return { ...d, x, y }
   })
@@ -144,7 +157,7 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
             <g key={ratio}>
               <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="var(--line)" strokeDasharray="3 3" />
               <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="var(--ink-subtle)">
-                {Math.round(maxVal * ratio)}
+                {String(Math.round(maxVal * ratio))}
               </text>
             </g>
           )
@@ -153,7 +166,7 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
         <motion.path d={linePath} fill="none" stroke="var(--tint)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
           initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ type: 'spring', bounce: 0, duration: 0.55 }} />
         {coords.map((p, i) => (
-          <g key={p.month} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} style={{ cursor: 'pointer' }}>
+          <g key={`${p.month}-${i}`} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} style={{ cursor: 'pointer' }}>
             <circle cx={p.x} cy={p.y} r={hovered === i ? 5.5 : 3.5} fill="var(--surface)" stroke="var(--tint)" strokeWidth="2.2" />
             <text x={p.x} y={h - 8} textAnchor="middle" fontSize="10" fill="var(--ink-muted)">{p.month}</text>
           </g>
@@ -162,6 +175,7 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
       {hovered !== null && coords[hovered] && (
         <div className="chart-tooltip">
           <strong>{coords[hovered].month}</strong> · {coords[hovered].count} {t('assessments', 'ምዘናዎች')}
+          {coords[hovered].athletes != null ? ` · ${coords[hovered].athletes} ${t('athletes', 'አትሌቶች')}` : ''}
         </div>
       )}
     </div>
