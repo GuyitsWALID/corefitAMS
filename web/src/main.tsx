@@ -937,6 +937,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
         open={walkthroughOpen}
         role={walkthroughRole}
         roleTitle={roleLabel(walkthroughRole, am)}
+        availableViews={actions.map(([id]) => id)}
         am={am}
         onClose={closeWalkthrough}
         onOpenView={open}
