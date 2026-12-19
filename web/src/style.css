@@ -319,7 +319,7 @@
 /* Inset macOS-style App Shell */
 .shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: minmax(248px, max-content) minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--frame-bg);
 }
@@ -335,6 +335,9 @@ aside, dialog {
   color: inherit;
   border: 0;
   min-height: 100dvh;
+}
+aside {
+  max-width: 312px;
 }
 aside, dialog[open] {
   display: flex;
@@ -393,12 +396,19 @@ nav button {
   color: var(--ink-muted);
   width: 100%;
   justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
   font-size: 0.85rem;
   position: relative;
   z-index: 1;
   min-height: 36px;
-  padding: 0.4375rem 0.6875rem;
+  padding: 0.4375rem 0.75rem;
   border-radius: 9px;
+}
+nav button > span:not(.nav-pill):not(.nav-badge) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 nav button:hover {
   color: var(--ink);
@@ -972,7 +982,7 @@ strong svg.lucide {
 }
 .secondary:hover { background: var(--surface-muted); }
 
-dialog { margin: 0; width: min(296px, 92vw); }
+dialog { margin: 0; width: min(312px, 92vw); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); }
 .close { position: absolute; top: 0.75rem; right: 0.625rem; }
 
