@@ -146,9 +146,9 @@ export default function EnrolledOrganizations({
             {filtered.map(org => (
               <article className="benchmark-row" key={org.id}>
                 <div className="benchmark-row-head">
-                  <div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0.25rem 0.5rem', minWidth: 0 }}>
                     <strong>{org.name}</strong>
-                    <span style={{ marginLeft: '0.5rem', color: 'var(--ink-muted)', fontSize: '0.8rem' }}>
+                    <span style={{ color: 'var(--ink-muted)', fontSize: '0.8rem' }}>
                       {org.district} · {org.branches} {t('branches', 'ቅርንጫፎች')}
                     </span>
                   </div>

@@ -166,9 +166,16 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
         <motion.path d={linePath} fill="none" stroke="var(--tint)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
           initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ type: 'spring', bounce: 0, duration: 0.55 }} />
         {coords.map((p, i) => (
-          <g key={`${p.month}-${i}`} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} style={{ cursor: 'pointer' }}>
+          <g
+            key={`${p.month}-${i}`}
+            onMouseEnter={() => setHovered(i)}
+            onMouseLeave={() => setHovered(null)}
+            onClick={() => setHovered(curr => curr === i ? null : i)}
+            style={{ cursor: 'pointer' }}
+          >
+            <circle cx={p.x} cy={p.y} r={16} fill="transparent" />
             <circle cx={p.x} cy={p.y} r={hovered === i ? 5.5 : 3.5} fill="var(--surface)" stroke="var(--tint)" strokeWidth="2.2" />
-            <text x={p.x} y={h - 8} textAnchor="middle" fontSize="10" fill="var(--ink-muted)">{p.month}</text>
+            <text x={p.x} y={h - 8} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">{p.month}</text>
           </g>
         ))}
       </svg>
@@ -423,32 +430,36 @@ export function TalentQuadrantPlot({
         <line x1={mx} x2={mx} y1={pad} y2={h - pad} stroke="var(--line-strong)" strokeDasharray="4 4" />
         <line x1={pad} x2={w - pad} y1={my} y2={my} stroke="var(--line-strong)" strokeDasharray="4 4" />
 
-        <text x={w - pad - 8} y={pad + 16} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--tint)">{t('High-Level Improvers', 'ከፍተኛ ደረጃ ተሻሻዮች')}</text>
-        <text x={pad + 8} y={pad + 16} textAnchor="start" fontSize="10" fontWeight="600" fill="var(--ink-muted)">{t('Emerging Risers', 'በፍጥነት የሚያድጉ')}</text>
-        <text x={w - pad - 8} y={h - pad - 8} textAnchor="end" fontSize="10" fontWeight="600" fill="var(--ink-muted)">{t('Consistent Performers', 'ቋሚ አፈጻጸም ያላቸው')}</text>
-        <text x={pad + 8} y={h - pad - 8} textAnchor="start" fontSize="10" fontWeight="600" fill="var(--ink-subtle)">{t('Needs Support', 'ድጋፍ የሚያስፈልጋቸው')}</text>
+        <text x={w - pad - 8} y={pad + 17} textAnchor="end" fontSize="11" fontWeight="600" fill="var(--tint)">{t('High-Level Improvers', 'ከፍተኛ ደረጃ ተሻሻዮች')}</text>
+        <text x={pad + 8} y={pad + 17} textAnchor="start" fontSize="11" fontWeight="600" fill="var(--ink-muted)">{t('Emerging Risers', 'በፍጥነት የሚያድጉ')}</text>
+        <text x={w - pad - 8} y={h - pad - 8} textAnchor="end" fontSize="11" fontWeight="600" fill="var(--ink-muted)">{t('Consistent Performers', 'ቋሚ አፈጻጸም ያላቸው')}</text>
+        <text x={pad + 8} y={h - pad - 8} textAnchor="start" fontSize="11" fontWeight="600" fill="var(--ink-subtle)">{t('Needs Support', 'ድጋፍ የሚያስፈልጋቸው')}</text>
 
-        <text x={w / 2} y={h - 10} textAnchor="middle" fontSize="10" fill="var(--ink-subtle)">{t('Current Age-Matched Z-Score (Right = Better)', 'የወቅቱ የዕድሜ Z-Score (ቀኝ = የተሻለ)')}</text>
-        <text x={14} y={h / 2} textAnchor="middle" fontSize="10" fill="var(--ink-subtle)" transform={`rotate(-90 14 ${h / 2})`}>{t('Longitudinal Delta', 'የእድገት ለውጥ')}</text>
+        <text x={w / 2} y={h - 10} textAnchor="middle" fontSize="11" fill="var(--ink-subtle)">{t('Current Age-Matched Z-Score (Right = Better)', 'የወቅቱ የዕድሜ Z-Score (ቀኝ = የተሻለ)')}</text>
+        <text x={14} y={h / 2} textAnchor="middle" fontSize="11" fill="var(--ink-subtle)" transform={`rotate(-90 14 ${h / 2})`}>{t('Longitudinal Delta', 'የእድገት ለውጥ')}</text>
 
         {points.map(pt => {
           const cx = sx(pt.x_zscore)
           const cy = sy(pt.y_delta)
           const active = selectedId === pt.athlete_id
           return (
-            <circle
+            <g
               key={pt.athlete_id}
-              cx={cx}
-              cy={cy}
-              r={active ? 8 : hovered?.athlete_id === pt.athlete_id ? 7 : 5.5}
-              fill={colorFor(pt)}
-              stroke={active ? 'var(--ink)' : 'var(--surface)'}
-              strokeWidth={active ? 2.5 : 1.5}
               style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHovered(pt)}
               onMouseLeave={() => setHovered(null)}
-              onClick={() => onSelect(pt)}
-            />
+              onClick={() => { setHovered(pt); onSelect(pt) }}
+            >
+              <circle cx={cx} cy={cy} r={16} fill="transparent" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={active ? 8 : hovered?.athlete_id === pt.athlete_id ? 7 : 5.5}
+                fill={colorFor(pt)}
+                stroke={active ? 'var(--ink)' : 'var(--surface)'}
+                strokeWidth={active ? 2.5 : 1.5}
+              />
+            </g>
           )
         })}
       </svg>

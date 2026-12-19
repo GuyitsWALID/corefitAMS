@@ -590,7 +590,14 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     setView(resolved.page)
     drawer.current?.close()
   }
-  const [compact, setCompact] = useState(false)
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 1024)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 1024px)')
+    const onChange = (e: MediaQueryListEvent) => setCompact(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const drawer = useRef<HTMLDialogElement>(null)
   const title = view === 'accept'
     ? t('Join workspace', 'የሥራ ቦታ ተቀላቀል')

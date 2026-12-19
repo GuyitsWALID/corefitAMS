@@ -154,7 +154,7 @@ function AdminKeyModal({ open, onClose, onUnlock }: { open: boolean, onClose: ()
   }
   return <dialog
     ref={ref}
-    className="admin-gate-modal"
+    className="modal-dialog admin-gate-modal"
     aria-labelledby="admin-gate-title"
     onCancel={e => { e.preventDefault(); onClose() }}
     onClick={e => { if (e.target === ref.current) onClose() }}

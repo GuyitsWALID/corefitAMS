@@ -1649,7 +1649,11 @@ try {
   assert(otpCheck.modalRight <= otpCheck.iw + 1 && otpCheck.allSlotsInside, 'OTP 6-box slots overflowed 320px Step-Up modal')
   await respPage.locator('.step-up-modal').getByPlaceholder('Enter access key').fill('COREFIT-SYSADMIN')
   await respPage.locator('.step-up-modal input[name="stepup-code"]').fill('123456')
-  await respPage.getByRole('button', { name: 'Verify & switch', exact: true }).click()
+  await Promise.all([
+    respPage.waitForResponse(r => r.url().endsWith('get_workspace_context')),
+    respPage.getByRole('button', { name: 'Verify & switch', exact: true }).click(),
+  ])
+  await respPage.locator('.page-eyebrow', { hasText: 'System Admin Workspace' }).waitFor()
   await respPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
   if (await respPage.locator('.walkthrough-dock').count()) {
     await respPage.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -1676,9 +1680,28 @@ try {
         cols,
       }
     })
-    assert(layoutCheck.headerFits, `Header overflowed at ${vp.width}px`)
+    assert(layoutCheck.headerFits, `Header overflowed at ${vp.width}px: ${JSON.stringify(layoutCheck)}`)
     assert.equal(layoutCheck.cols, vp.expectedCols, `Expected ${vp.expectedCols} KPI cols at ${vp.width}px, got ${layoutCheck.cols}`)
   }
+
+  // Tablet / compact desktop (900px): sidebar defaults to collapsed, and opening it keeps header controls 100% inside header bounds
+  await respPage.setViewportSize({ width: 900, height: 800 })
+  await respPage.locator('.shell.compact').waitFor()
+  const headerClosedCheck = await respPage.evaluate(() => {
+    const h = document.querySelector('header')?.getBoundingClientRect()
+    const r = document.querySelector('.header-right')?.getBoundingClientRect()
+    return Boolean(h && r && r.right <= h.right + 1)
+  })
+  assert(headerClosedCheck, 'Header clipped at 900px with sidebar collapsed')
+  await respPage.getByRole('button', { name: 'Toggle sidebar' }).click()
+  await respPage.locator('.shell:not(.compact)').waitFor()
+  const headerOpenCheck = await respPage.evaluate(() => {
+    const h = document.querySelector('header')?.getBoundingClientRect()
+    const r = document.querySelector('.header-right')?.getBoundingClientRect()
+    return { ok: Boolean(h && r && r.right <= h.right + 1), headerRight: h?.right, rightEdge: r?.right }
+  })
+  assert(headerOpenCheck.ok, `Header clipped at 900px with sidebar open: ${JSON.stringify(headerOpenCheck)}`)
+  await respPage.getByRole('button', { name: 'Toggle sidebar' }).click()
 
   // Mobile nav drawer touch target >=44px check + System Outlook segmented/table overflow check at 375px & 320px
   await respPage.setViewportSize({ width: 375, height: 812 })

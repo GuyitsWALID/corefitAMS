@@ -348,7 +348,7 @@ export default function SystemOutlook({
           <section className="panel" style={{ marginTop: '1rem' }}>
             <div className="row-card-head">
               <h2>{t('Objective Shortlist Table', 'ተጨባጭ የአትሌቶች ዝርዝር')}</h2>
-              <label style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <label style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
                 <span>{t('Sort by', 'ደርድር በ')}</span>
                 <select value={sortBy} onChange={e => setSortBy(e.target.value as 'z_score' | 'raw_value' | 'delta')}>
                   <option value="z_score">{t('Age-Matched Z-Score', 'የዕድሜ Z-Score')}</option>

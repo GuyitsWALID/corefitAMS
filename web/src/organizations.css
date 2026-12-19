@@ -1,4 +1,4 @@
-.org-public { max-width: 820px; padding-top: 4vh; }
+.org-public { max-width: 820px; padding: max(3vh, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom)); }
 .panel .org-form { max-width: 860px; }
 .org-toolbar {
   display: flex;
