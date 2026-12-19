@@ -95,10 +95,11 @@ function loadLibrary(key: string): ProtocolTemplate[] {
   } catch { return seedLibrary }
 }
 
-export default function ProtocolLibrary({ api, account, target, am }: {
+export default function ProtocolLibrary({ api, account, target, readOnly = false, am }: {
   api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
+  readOnly?: boolean
   am: boolean
 }) {
   const t = tr(am)
@@ -116,7 +117,7 @@ export default function ProtocolLibrary({ api, account, target, am }: {
   const [status, setStatus] = useState('')
   const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation' | 'notices'>('catalogue')
 
-  const canAuthor = target.role === 'organization_administrator' || target.role === 'head_coach'
+  const canAuthor = !readOnly && (target.role === 'organization_administrator' || target.role === 'head_coach')
 
   function persist(next: ProtocolTemplate[], msg: string) {
     setItems(next)
@@ -276,6 +277,20 @@ export default function ProtocolLibrary({ api, account, target, am }: {
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
+        {readOnly && (
+          <div className="callout" style={{ marginBottom: '1rem' }}>
+            <div className="row-card-head" style={{ marginBottom: '0.25rem' }}>
+              <strong><BookMarked aria-hidden="true" style={{ width: 15, height: 15, marginRight: 6, verticalAlign: 'text-bottom' }} />{t('Branch Testing Reference (Read-Only)', 'የቅርንጫፍ የምዘና ማጣቀሻ (የሚነበብ ብቻ)')}</strong>
+              <span className="pill">{t('Read-only', 'የሚነበብ ብቻ')}</span>
+            </div>
+            <p style={{ margin: 0 }}>
+              {t(
+                'Use this reference to verify required programme protocols, equipment checklists, and station setup instructions for your branch. Creating or editing protocols is managed by Organization Administrators and Head Coaches.',
+                'በቅርንጫፍዎ ውስጥ የሚያስፈልጉ የፕሮግራም ፕሮቶኮሎችን፣ የመሣሪያ ዝርዝሮችን እና የጣቢያ ዝግጅት መመሪያዎችን ለማረጋገጥ ይህንን ማጣቀሻ ይጠቀሙ። ፕሮቶኮሎችን መፍጠር ወይም ማስተካከል በድርጅት አስተዳዳሪዎች እና ዋና አሰልጣኞች ይከናወናል።'
+              )}
+            </p>
+          </div>
+        )}
         <div className="row-card-head">
           <h2>{t('Shared and local protocols', 'የጋራ እና አካባቢያዊ ፕሮቶኮሎች')}</h2>
           {canAuthor && (

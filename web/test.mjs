@@ -635,6 +635,14 @@ async function open(configured) {
       rpcCalls.staff_permission_command++
       const { payload } = request.postDataJSON()
       if (payload.operation === 'list_templates') return reply({ templates: roleTemplates })
+      if (payload.operation === 'list_assignments') {
+        return reply({
+          assignments: [
+            { assignment_id: crypto.randomUUID(), staff_name: 'Coach Selamawit', email: 'selam@bole.et', role: 'head_coach', scope_label: 'Bole Branch', status: 'active' },
+            { assignment_id: crypto.randomUUID(), staff_name: 'Coach Robel', email: 'robel@bole.et', role: 'performance_coach', scope_label: 'Bole Branch', status: 'active' }
+          ]
+        })
+      }
       assert.match(payload.assignment_id, /^[a-f0-9-]{36}$/)
       if (payload.operation === 'set_actions') {
         assert(Array.isArray(payload.actions))
@@ -1379,6 +1387,35 @@ try {
   await see('Organization Audit Logs')
   await see('24h: 7')
   console.log('Org Admin Executive Outlook, Talent ID (blinded + audited reveal + Z-score) and Org Audit Logs passed')
+
+  // Branch Manager locked workspace upgrade: Dashboard, Branch Outlook, Read-Only Protocol Library, Read-Only Branch Staff
+  context={assignments:[{...yeka,branch_id:'33333333-3333-3333-3333-333333333333',role:'branch_manager',actions:['entry','register_athletes']}]}
+  await page.reload()
+  await page.locator('.walkthrough-dock').waitFor()
+  await see('Step 1 of 9')
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  await click('Next')
+  await page.getByRole('heading',{name:'Branch Outlook',level:1}).waitFor()
+  await click('Skip')
+  await page.locator('.walkthrough-dock').waitFor({state:'detached'})
+  await see('Cohort / Age Band Benchmark')
+  await see('Branch Talent Identification')
+  assert.equal(await page.locator('aside').getByRole('button',{name:'Staff & Invitations',exact:true}).count(),0)
+  assert.equal(await page.locator('aside').getByRole('button',{name:'Organization Setup',exact:true}).count(),0)
+  assert.equal(await page.locator('aside').getByRole('button',{name:'Audit Logs',exact:true}).count(),0)
+  await page.locator('aside').getByRole('button',{name:'Protocol Library'}).click()
+  await page.getByRole('heading',{name:'Protocol Library',level:1}).waitFor()
+  await see('Branch Testing Reference (Read-Only)')
+  assert.equal(await page.getByRole('button',{name:'Create local test',exact:true}).count(),0)
+  await page.locator('aside').getByRole('button',{name:'Branch Staff'}).click()
+  await page.getByRole('heading',{name:'Branch Staff',level:1}).waitFor()
+  await see('Branch Staff Directory')
+  await see('Coach Selamawit')
+  await see('selam@bole.et')
+  assert.equal(await page.getByRole('button',{name:'Issue invitation',exact:true}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Revoke',exact:true}).count(),0)
+  console.log('Branch Manager Dashboard, Branch Outlook (cohort mode), read-only Protocol Library and read-only Branch Staff passed')
+
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context

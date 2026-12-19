@@ -35,6 +35,8 @@ export default function SystemOutlook({
   api,
   organizationId,
   organizationName,
+  branchId,
+  branchName,
   programmeId,
   programmeMode = false,
   am,
@@ -42,13 +44,17 @@ export default function SystemOutlook({
   api?: SupabaseClient
   organizationId?: string
   organizationName?: string
+  branchId?: string | null
+  branchName?: string
   programmeId?: string | null
   programmeMode?: boolean
   am: boolean
 }) {
   const t = tr(am)
+  const isBranch = Boolean(branchId)
   const isOrg = Boolean(organizationId)
   const [tab, setTab] = useState<'benchmark' | 'talent'>('benchmark')
+  const [groupType, setGroupType] = useState<string | null>(isBranch ? 'cohort' : null)
 
   // Shared filter bar
   const [protocol, setProtocol] = useState('20m_sprint')
@@ -82,13 +88,14 @@ export default function SystemOutlook({
 
   const basePayload = useMemo(() => ({
     ...(organizationId ? { organization_id: organizationId } : {}),
+    ...(branchId ? { branch_id: branchId } : {}),
     ...(programmeId ? { programme_id: programmeId } : {}),
     protocol_code: protocol,
     protocol_key: protocol,
     method,
     age_band: ageBand === 'all' ? null : ageBand,
     sex: sex === 'all' ? null : sex,
-  }), [organizationId, programmeId, protocol, method, ageBand, sex])
+  }), [organizationId, branchId, programmeId, protocol, method, ageBand, sex])
 
   useEffect(() => {
     if (!api) return
@@ -104,11 +111,12 @@ export default function SystemOutlook({
         if (!active) return
         setLoading(false)
         if (!bRes.error && bRes.data && typeof bRes.data === 'object') {
-          const b = bRes.data as { benchmark_median?: number | null; unit?: string; direction?: string; method_label?: string; rows?: BenchmarkRow[] }
+          const b = bRes.data as { benchmark_median?: number | null; unit?: string; direction?: string; method_label?: string; group_type?: string; rows?: BenchmarkRow[] }
           setBenchMedian(b.benchmark_median ?? null)
           if (b.unit) setUnit(b.unit)
           if (b.direction) setDirection(b.direction)
           if (b.method_label) setMethodLabel(b.method_label)
+          if (b.group_type) setGroupType(b.group_type)
           setBenchRows(Array.isArray(b.rows) ? b.rows : [])
         }
         if (!dRes.error && dRes.data && typeof dRes.data === 'object') {
@@ -155,6 +163,8 @@ export default function SystemOutlook({
       p_action: 'athlete_zscore_profile',
       p_payload: {
         ...(organizationId ? { organization_id: organizationId } : {}),
+        ...(branchId ? { branch_id: branchId } : {}),
+        ...(programmeId ? { programme_id: programmeId } : {}),
         athlete_id: pt.athlete_id,
         include_identities: revealNames,
         reveal_names: revealNames,
@@ -185,11 +195,19 @@ export default function SystemOutlook({
       <div className="segmented" role="group" aria-label={t('Outlook and talent views', 'የአፈጻጸም እና ተሰጥኦ ክፍሎች')} style={{ marginBottom: '1rem' }}>
         <button type="button" aria-pressed={tab === 'benchmark'} onClick={() => setTab('benchmark')}>
           {tab === 'benchmark' && <motion.span layoutId="outlook-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {isOrg ? t('Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ንጽጽር') : t('District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ንጽጽር')}
+          {isBranch || groupType === 'cohort'
+            ? t('Cohort / Age Band Benchmark', 'የዕድሜ ቡድን ንጽጽር')
+            : isOrg
+              ? t('Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ንጽጽር')
+              : t('District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ንጽጽር')}
         </button>
         <button type="button" aria-pressed={tab === 'talent'} onClick={() => setTab('talent')}>
           {tab === 'talent' && <motion.span layoutId="outlook-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {isOrg ? t('Org Talent Identification', 'የድርጅት ተሰጥኦ መለያ') : t('Talent Identification', 'የተሰጥኦ መለያ')}
+          {isBranch
+            ? t('Branch Talent Identification', 'የቅርንጫፍ ተሰጥኦ መለያ')
+            : isOrg
+              ? t('Org Talent Identification', 'የድርጅት ተሰጥኦ መለያ')
+              : t('Talent Identification', 'የተሰጥኦ መለያ')}
         </button>
       </div>
 
@@ -197,7 +215,7 @@ export default function SystemOutlook({
         <div className="row-card-head">
           <h3><SlidersHorizontal aria-hidden="true" /> {t('Compatible Protocol Filters', 'ተነጻጻሪ የፕሮቶኮል ማጣሪያዎች')}</h3>
           <span className="pill pill-accent">
-            {isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
+            {isBranch ? (branchName ?? t('Branch scope', 'የቅርንጫፍ ወሰን')) : isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
           </span>
         </div>
         <div className="org-grid">
@@ -241,7 +259,7 @@ export default function SystemOutlook({
         <div className="split-layout">
           <section className="panel">
             <div className="row-card-head">
-              <h2><BarChart3 aria-hidden="true" /> {isOrg ? t('Ranked Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ደረጃ ንጽጽር') : t('Ranked District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ደረጃ ንጽጽር')}</h2>
+              <h2><BarChart3 aria-hidden="true" /> {isBranch || groupType === 'cohort' ? t('Ranked Cohort / Age Band Benchmark', 'የዕድሜ ቡድን ደረጃ ንጽጽር') : isOrg ? t('Ranked Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ደረጃ ንጽጽር') : t('Ranked District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ደረጃ ንጽጽር')}</h2>
               <span className="pill">{t('≥10 floor', '≥10 ገደብ')}</span>
             </div>
             <p>{t('Vertical line marks the comparable median. Cohorts below disclosure thresholds are suppressed or flagged.', 'ቀጥ ያለው መስመር ተነጻጻሪ መካከለኛውን ያሳያል። ከገደብ በታች ያሉ ቡድኖች ይደበቃሉ።')}</p>
@@ -303,7 +321,7 @@ export default function SystemOutlook({
                     {t('Birth Quarter (Q1–Q4)', 'የትውልድ ሩብ ዓመት (Q1–Q4)')}
                   </button>
                   <button type="button" aria-pressed={colorBy === 'district'} onClick={() => setColorBy('district')}>
-                    {isOrg ? t('Branch', 'ቅርንጫፍ') : t('District', 'ክፍለ ከተማ')}
+                    {isBranch || groupType === 'cohort' ? t('Cohort / Age Band', 'የዕድሜ ቡድን') : isOrg ? t('Branch', 'ቅርንጫፍ') : t('District', 'ክፍለ ከተማ')}
                   </button>
                 </div>
               </div>

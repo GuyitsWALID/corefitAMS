@@ -29,6 +29,8 @@ const actionIcons: Record<string, ComponentType> = {
   outlook: Sparkles,
   pl_outlook: Sparkles,
   org_outlook: Sparkles,
+  branch_outlook: Sparkles,
+  branch_staff: Users,
   enrolled_orgs: Building2,
   athletes: UserRoundPlus,
   protocols: BookMarked,
@@ -98,6 +100,7 @@ const Settings = lazy(() => import('./settings'))
 const ExecutiveDashboard = lazy(() => import('./executive-dashboard'))
 const SystemOutlook = lazy(() => import('./system-outlook'))
 const EnrolledOrganizations = lazy(() => import('./enrolled-organizations'))
+const BranchStaff = lazy(() => import('./branch-staff'))
 const ProgrammesLeads = lazy(() => import('./platform-ops').then(m => ({ default: m.ProgrammesLeads })))
 const TransferEscalations = lazy(() => import('./platform-ops').then(m => ({ default: m.TransferEscalations })))
 const PlatformUsers = lazy(() => import('./platform-ops').then(m => ({ default: m.PlatformUsers })))
@@ -542,10 +545,12 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   } else {
     if (scopes.length) actions.push(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
     if (administrator) actions.push(['org_outlook', t('Org Outlook & Talent ID', 'የድርጅት ዕይታ እና ተሰጥኦ')])
+    if (branchManager) actions.push(['branch_outlook', t('Branch Outlook', 'የቅርንጫፍ ዕይታ')])
     if (can('register_athletes') || branchManager) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
     if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & Capture', 'ክስተቶች እና ምዝገባ')])
     if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & Recovery', 'እድገት እና ማገገሚያ')])
-    if (administrator || headCoach || performanceCoach) actions.push(['protocols', t('Protocol Library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
+    if (administrator || branchManager || headCoach || performanceCoach) actions.push(['protocols', t('Protocol Library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
+    if (branchManager) actions.push(['branch_staff', t('Branch Staff', 'የቅርንጫፍ ሠራተኞች')])
     if (administrator || headCoach) actions.push(['reports', t('Programme Reports', 'የፕሮግራም ሪፖርቶች')])
     if (manager) actions.push(['staff_invites', t('Staff & Invitations', 'ሠራተኞች እና ግብዣዎች')])
     if (administrator) actions.push(['setup', t('Organization Setup', 'የድርጅት ማዋቀር')], ['org_audit', t('Audit Logs', 'የኦዲት መዝገቦች')], ['retention', t('Retention & Deletion', 'ማቆየት እና ስረዛ')])
@@ -638,11 +643,11 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   ].filter(g => g.items.length > 0) : [
     {
       label: t('Overview', 'አጠቃላይ'),
-      items: actions.filter(([id]) => ['dashboard', 'org_outlook'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'org_outlook', 'branch_outlook'].includes(id))
     },
     {
       label: t('Operations', 'ሥራዎች'),
-      items: actions.filter(([id]) => ['athletes', 'events', 'development', 'protocols', 'reports'].includes(id))
+      items: actions.filter(([id]) => ['athletes', 'events', 'development', 'protocols', 'branch_staff', 'reports'].includes(id))
     },
     {
       label: t('Organization', 'ድርጅት'),
@@ -803,6 +808,12 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'org_outlook' && administrator && target ? <Suspense fallback={<p>{t('Loading organization outlook…', 'የድርጅት ዕይታ በመጫን ላይ…')}</p>}>
           <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} am={am}/>
         </Suspense> :
+          view === 'branch_outlook' && branchManager && target ? <Suspense fallback={<p>{t('Loading branch outlook…', 'የቅርንጫፍ ዕይታ በመጫን ላይ…')}</p>}>
+          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} branchId={target.branch_id} branchName={scopeLabel(target)} am={am}/>
+        </Suspense> :
+          view === 'branch_staff' && branchManager && target ? <Suspense fallback={<p>{t('Loading branch staff…', 'የቅርንጫፍ ሠራተኞችን በመጫን ላይ…')}</p>}>
+          <BranchStaff api={api} target={target} am={am}/>
+        </Suspense> :
           view === 'programmes' && systemAdmin ? <Suspense fallback={<p>{t('Loading programmes…', 'ፕሮግራሞችን በመጫን ላይ…')}</p>}>
           <ProgrammesLeads api={api} onNavigate={open} am={am}/>
         </Suspense> :
@@ -827,8 +838,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'athletes' && (can('register_athletes') || branchManager) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes api={api} account={account} target={target} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
-          view === 'protocols' && activeTarget && !branchManager ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
-          <ProtocolLibrary api={api} account={account} target={activeTarget} am={am}/>
+          view === 'protocols' && activeTarget ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
+          <ProtocolLibrary api={api} account={account} target={activeTarget} readOnly={branchManager} am={am}/>
         </Suspense> :
           view === 'events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
           <AssessmentEvents api={api} account={account} target={target} am={am}/>
