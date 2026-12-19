@@ -190,6 +190,9 @@ rollback to stage3_review;
 \ir staff_notice_command.sql
 \ir ../migrations/20261213004100_athlete_profile_details.sql
 \ir athlete_profile_details.sql
+\ir ../migrations/20261213004200_governance_audit_and_health.sql
+\ir ../migrations/20261213004300_system_outlook_analytics.sql
+\ir analytics_governance_suite.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
