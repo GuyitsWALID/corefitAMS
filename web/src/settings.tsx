@@ -240,6 +240,18 @@ export default function Settings({
             </div>
           </div>
 
+          {!isPlatformRole && (
+            <div className="setup-step">
+              <h3><KeyRound aria-hidden="true"/> {t('Join another workspace', 'ሌላ የሥራ ቦታ ይቀላቀሉ')}</h3>
+              <p>{t('Have an invitation code from another academy or club? Accept it to link that workspace to your account.', 'ከሌላ አካዳሚ ወይም ክለብ የግብዣ ኮድ አለዎት? የሥራ ቦታውን ከመለያዎ ጋር ለማገናኘት ይቀበሉት።')}</p>
+              <div className="actions">
+                <button type="button" className="secondary" onClick={() => openView('accept')}>
+                  <KeyRound aria-hidden="true"/>{t('Join workspace', 'የሥራ ቦታ ተቀላቀል')}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="setup-step">
             <h3>{t('Active sessions', 'ንቁ ክፍለ ጊዜዎች')}</h3>
             <p>{t('Sign out from all browsers and field devices immediately.', 'ከሁሉም አሳሾች እና የሜዳ መሣሪያዎች ወዲያውኑ ይውጡ።')}</p>

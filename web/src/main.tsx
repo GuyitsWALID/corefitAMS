@@ -2,7 +2,7 @@ import { keyFor, loadLayout } from './layout'
 import { notices } from './notice-source'
 import { history, type Notice } from './notices'
 import { usePreferences } from './preferences'
-import { Invitations, Accept } from './invitations'
+import { Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, ADMIN_ACCESS_KEY, type Staff } from './access'
 import WalkthroughModal, { hasSeenWalkthrough, markWalkthroughSeen, type WalkthroughRole } from './walkthrough'
@@ -12,7 +12,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight, Check, Eye, EyeOff, Lock,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon,
+  LayoutDashboard, Bell, KeyRound, SlidersHorizontal, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon,
   Sparkles, ArrowRightLeft, FileText, HeartPulse, Layers
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
@@ -35,8 +35,6 @@ const actionIcons: Record<string, ComponentType> = {
   events: CalendarClock,
   development: TrendingUp,
   reports: BarChart3,
-  entry: Timer,
-  finalize: ClipboardCheck,
   organizations: Building2,
   programmes: Layers,
   escalations: ArrowRightLeft,
@@ -50,8 +48,7 @@ const actionIcons: Record<string, ComponentType> = {
   accept: KeyRound,
   setup: SlidersHorizontal,
   retention: Archive,
-  manage: MailPlus,
-  staff: Users,
+  staff_invites: Users,
 }
 const actionDescriptions = (am: boolean): Record<string, string> => am ? {
   dashboard: 'ዊጀቶችን፣ መለኪያዎችን ይመልከቱ እና የሥራ ቦታዎን ያስተካክሉ።',
@@ -92,7 +89,7 @@ const AssessmentEvents = lazy(() => import('./assessment-events'))
 const DevelopmentPlan = lazy(() => import('./development-plan'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
 const RetentionDeletion = lazy(() => import('./retention-deletion'))
-const StaffEditor = lazy(() => import('./staff'))
+const StaffInvitations = lazy(() => import('./staff-invitations'))
 const Setup = lazy(() => import('./setup'))
 const Organizations = lazy(() => import('./organizations'))
 const IdentityResolution = lazy(() => import('./identity-resolution'))
@@ -499,10 +496,17 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     if (programmeLead) return 'pl_dashboard'
     if (!scopes.length) return ''
     const landing = loadLayout(layoutKey).landing
-    return ['dashboard', 'notifications'].includes(landing) ? landing : ''
+    return landing === 'notifications' ? 'notifications' : 'dashboard'
   }
-  const [view, setView] = useState<string>(destination?.required_action === 'manage_invitations'
-    ? 'manage' : destination?.required_action ?? initialPage())
+  function resolveRoute(raw?: string): { page: string; staffTab?: 'staff' | 'invitations' } {
+    if (raw === 'entry' || raw === 'finalize') return { page: 'events' }
+    if (raw === 'manage_invitations' || raw === 'manage') return { page: 'staff_invites', staffTab: 'invitations' }
+    if (raw === 'staff' || raw === 'staff_invites') return { page: 'staff_invites', staffTab: 'staff' }
+    return { page: raw ?? initialPage() }
+  }
+  const initialRoute = resolveRoute(destination?.required_action)
+  const [view, setView] = useState<string>(initialRoute.page)
+  const [staffTab, setStaffTab] = useState<'staff' | 'invitations'>(initialRoute.staffTab ?? 'staff')
 
   const actions: Array<[string, string]> = []
   if (systemAdmin) {
@@ -534,17 +538,15 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     if (scopes.length) actions.push(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
     if (administrator) actions.push(['org_outlook', t('Org Outlook & Talent ID', 'የድርጅት ዕይታ እና ተሰጥኦ')])
     if (can('register_athletes') || branchManager) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
-    if (administrator || headCoach || performanceCoach) actions.push(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
-    if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & capture', 'ክስተቶች እና ምዝገባ')])
-    if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & recovery', 'እድገት እና ማገገሚያ')])
-    if (administrator || headCoach) actions.push(['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')])
-    if (can('entry')) actions.push(['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')])
-    if (can('finalize')) actions.push(['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')])
-    if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['org_audit', t('Audit Logs', 'የኦዲት መዝገቦች')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
-    if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
+    if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & Capture', 'ክስተቶች እና ምዝገባ')])
+    if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & Recovery', 'እድገት እና ማገገሚያ')])
+    if (administrator || headCoach || performanceCoach) actions.push(['protocols', t('Protocol Library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
+    if (administrator || headCoach) actions.push(['reports', t('Programme Reports', 'የፕሮግራም ሪፖርቶች')])
+    if (manager) actions.push(['staff_invites', t('Staff & Invitations', 'ሠራተኞች እና ግብዣዎች')])
+    if (administrator) actions.push(['setup', t('Organization Setup', 'የድርጅት ማዋቀር')], ['org_audit', t('Audit Logs', 'የኦዲት መዝገቦች')], ['retention', t('Retention & Deletion', 'ማቆየት እና ስረዛ')])
     actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
     actions.push(['settings', t('Settings', 'ቅንብሮች')])
-    actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
+    if (workspaceOptions.length === 0) actions.push(['accept', t('Join workspace', 'የሥራ ቦታ ተቀላቀል')])
   }
 
   const walkthroughRole: WalkthroughRole | null = systemAdmin
@@ -578,12 +580,16 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   }
 
   const open = (id: string) => {
-    setView(id)
+    const resolved = resolveRoute(id)
+    if (resolved.staffTab) setStaffTab(resolved.staffTab)
+    setView(resolved.page)
     drawer.current?.close()
   }
   const [compact, setCompact] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
-  const title = view ? actions.find(([id]) => id === view)?.[1] ?? t('Assessments', 'ምዘናዎች')
+  const title = view === 'accept'
+    ? t('Join workspace', 'የሥራ ቦታ ተቀላቀል')
+    : view ? actions.find(([id]) => id === view)?.[1] ?? t('Dashboard', 'ዳሽቦርድ')
     : platform ? platformLabel : t('Assessments', 'ምዘናዎች')
   const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
   const descriptions = actionDescriptions(am)
@@ -619,12 +625,16 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     }
   ].filter(g => g.items.length > 0) : [
     {
-      label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'org_outlook', 'athletes', 'protocols', 'events', 'development', 'reports', 'entry', 'finalize'].includes(id))
+      label: t('Overview', 'አጠቃላይ'),
+      items: actions.filter(([id]) => ['dashboard', 'org_outlook'].includes(id))
     },
     {
-      label: t('Management', 'አስተዳደር'),
-      items: actions.filter(([id]) => ['setup', 'org_audit', 'retention', 'manage', 'staff'].includes(id))
+      label: t('Operations', 'ሥራዎች'),
+      items: actions.filter(([id]) => ['athletes', 'events', 'development', 'protocols', 'reports'].includes(id))
+    },
+    {
+      label: t('Organization', 'ድርጅት'),
+      items: actions.filter(([id]) => ['staff_invites', 'setup', 'org_audit', 'retention'].includes(id))
     },
     {
       label: t('Account', 'መለያ'),
@@ -637,13 +647,6 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   const renderNav = (animated: boolean) => <>
     <div className="brand"><img alt="" width="30" height="30" src="/corefit-192.png" /><span>Core Fit <small>AMS</small></span></div>
     <nav aria-label="Staff">
-      {!platform && <>
-        <div className="nav-group-label">{t('Overview', 'አጠቃላይ')}</div>
-        <button title={t('Assessments', 'ምዘናዎች')} aria-label={t('Assessments', 'ምዘናዎች')} aria-current={!view ? 'page' : undefined} onClick={() => open('')}>
-          {animated && !view && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
-          <ClipboardList/><span>{t('Assessments', 'ምዘናዎች')}</span>
-        </button>
-      </>}
       {navGroups.map(group => <div key={group.label}>
         <div className="nav-group-label">{group.label}</div>
         {group.items.map(([action, label]) => {
@@ -833,11 +836,11 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'reports' && activeTarget && (systemAdmin || programmeLead || administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
           <ProgrammeReports api={api} target={activeTarget} am={am}/>
         </Suspense> :
-          view === 'staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>
-          <StaffEditor api={api} account={account} target={target} am={am}/>
+          view === 'staff_invites' && manager && target ? <Suspense fallback={<p>{t('Loading staff & invitations…', 'ሠራተኞች እና ግብዣዎች በመጫን ላይ…')}</p>}>
+          <StaffInvitations api={api} account={account} target={target} am={am} initialTab={staffTab}/>
         </Suspense> :
           view === 'setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
-          <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('')}/>
+          <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('dashboard')}/>
         </Suspense> :
           view === 'retention' && (administrator || systemAdmin) && activeTarget ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
           <RetentionDeletion api={api} target={activeTarget} am={am}/>
@@ -866,7 +869,6 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
             />
           </Suspense> :
           view === 'accept' && !platform ? <Accept api={api} finished={finish} am={am}/> :
-          view === 'manage' && manager && target ? <Invitations api={api} target={target} am={am}/> :
           organizations.size ? <section className="hero-card">
           {target ? <>
             <div className="workspace-summary">
