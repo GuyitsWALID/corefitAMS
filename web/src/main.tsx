@@ -25,8 +25,11 @@ import { available, scopeLabel, type WorkspaceAssignment } from './workspace'
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
   sys_dashboard: LayoutDashboard,
+  pl_dashboard: LayoutDashboard,
   outlook: Sparkles,
+  pl_outlook: Sparkles,
   org_outlook: Sparkles,
+  enrolled_orgs: Building2,
   athletes: UserRoundPlus,
   protocols: BookMarked,
   events: CalendarClock,
@@ -97,6 +100,7 @@ const Notifications = lazy(() => import('./notifications'))
 const Settings = lazy(() => import('./settings'))
 const ExecutiveDashboard = lazy(() => import('./executive-dashboard'))
 const SystemOutlook = lazy(() => import('./system-outlook'))
+const EnrolledOrganizations = lazy(() => import('./enrolled-organizations'))
 const ProgrammesLeads = lazy(() => import('./platform-ops').then(m => ({ default: m.ProgrammesLeads })))
 const TransferEscalations = lazy(() => import('./platform-ops').then(m => ({ default: m.TransferEscalations })))
 const PlatformUsers = lazy(() => import('./platform-ops').then(m => ({ default: m.PlatformUsers })))
@@ -125,6 +129,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
   const platform = org === 'platform'
   const systemAdmin = platform && hasSystemAdminRole
   const programmeLead = platform && !hasSystemAdminRole && hasProgrammeLeadRole
+  const programmeId = roles.find(role => role.role === 'programme_lead')?.programme_id ?? null
   const platformTarget: WorkspaceAssignment = {
     assignment_id: 'platform',
     organization_id: '00000000-0000-0000-0000-000000000000',
@@ -183,7 +188,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
   const layoutKey = keyFor(account, org)
   function initialPage() {
     if (systemAdmin) return 'sys_dashboard'
-    if (programmeLead) return 'reports'
+    if (programmeLead) return 'pl_dashboard'
     if (!scopes.length) return ''
     const landing = loadLayout(layoutKey).landing
     return ['dashboard', 'notifications'].includes(landing) ? landing : ''
@@ -209,8 +214,11 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     )
   } else if (programmeLead) {
     actions.push(
+      ['pl_dashboard', t('Dashboard', 'ዳሽቦርድ')],
+      ['pl_outlook', t('Programme Outlook & Talent ID', 'የፕሮግራም ዕይታ እና ተሰጥኦ')],
       ['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
       ['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')],
+      ['enrolled_orgs', t('Enrolled Organizations', 'የተመዘገቡ ድርጅቶች')],
       ['notifications', t('Notifications', 'ማሳወቂያዎች')],
       ['settings', t('Settings', 'ቅንብሮች')],
     )
@@ -283,6 +291,19 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     {
       label: t('Governance & Ops', 'አስተዳደር እና ቁጥጥር'),
       items: actions.filter(([id]) => ['users', 'audit', 'retention', 'health'].includes(id))
+    },
+    {
+      label: t('Account', 'መለያ'),
+      items: actions.filter(([id]) => ['notifications', 'settings'].includes(id))
+    }
+  ].filter(g => g.items.length > 0) : programmeLead ? [
+    {
+      label: t('Overview', 'አጠቃላይ'),
+      items: actions.filter(([id]) => ['pl_dashboard', 'pl_outlook'].includes(id))
+    },
+    {
+      label: t('Programme Management', 'የፕሮግራም አስተዳደር'),
+      items: actions.filter(([id]) => ['protocols', 'reports', 'enrolled_orgs'].includes(id))
     },
     {
       label: t('Account', 'መለያ'),
@@ -389,8 +410,17 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
         {view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
         </Suspense> :
+          view === 'pl_dashboard' && programmeLead ? <Suspense fallback={<p>{t('Loading programme dashboard…', 'የፕሮግራም ዳሽቦርድ በመጫን ላይ…')}</p>}>
+          <ExecutiveDashboard api={api} programmeId={programmeId} programmeMode onNavigate={open} am={am}/>
+        </Suspense> :
           view === 'outlook' && systemAdmin ? <Suspense fallback={<p>{t('Loading system outlook…', 'የሲስተም ዕይታ በመጫን ላይ…')}</p>}>
           <SystemOutlook api={api} am={am}/>
+        </Suspense> :
+          view === 'pl_outlook' && programmeLead ? <Suspense fallback={<p>{t('Loading programme outlook…', 'የፕሮግራም ዕይታ በመጫን ላይ…')}</p>}>
+          <SystemOutlook api={api} programmeId={programmeId} programmeMode am={am}/>
+        </Suspense> :
+          view === 'enrolled_orgs' && programmeLead ? <Suspense fallback={<p>{t('Loading enrolled organizations…', 'የተመዘገቡ ድርጅቶችን በመጫን ላይ…')}</p>}>
+          <EnrolledOrganizations api={api} programmeId={programmeId} am={am}/>
         </Suspense> :
           view === 'org_outlook' && administrator && target ? <Suspense fallback={<p>{t('Loading organization outlook…', 'የድርጅት ዕይታ በመጫን ላይ…')}</p>}>
           <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} am={am}/>

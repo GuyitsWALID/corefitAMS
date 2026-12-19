@@ -35,11 +35,15 @@ export default function SystemOutlook({
   api,
   organizationId,
   organizationName,
+  programmeId,
+  programmeMode = false,
   am,
 }: {
   api?: SupabaseClient
   organizationId?: string
   organizationName?: string
+  programmeId?: string | null
+  programmeMode?: boolean
   am: boolean
 }) {
   const t = tr(am)
@@ -78,12 +82,13 @@ export default function SystemOutlook({
 
   const basePayload = useMemo(() => ({
     ...(organizationId ? { organization_id: organizationId } : {}),
+    ...(programmeId ? { programme_id: programmeId } : {}),
     protocol_code: protocol,
     protocol_key: protocol,
     method,
     age_band: ageBand === 'all' ? null : ageBand,
     sex: sex === 'all' ? null : sex,
-  }), [organizationId, protocol, method, ageBand, sex])
+  }), [organizationId, programmeId, protocol, method, ageBand, sex])
 
   useEffect(() => {
     if (!api) return
@@ -192,7 +197,7 @@ export default function SystemOutlook({
         <div className="row-card-head">
           <h3><SlidersHorizontal aria-hidden="true" /> {t('Compatible Protocol Filters', 'ተነጻጻሪ የፕሮቶኮል ማጣሪያዎች')}</h3>
           <span className="pill pill-accent">
-            {isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
+            {isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
           </span>
         </div>
         <div className="org-grid">

@@ -282,7 +282,15 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/system_outlook_command'){
       rpcCalls.system_outlook_command++
       const { p_action, p_payload } = request.postDataJSON()
-      assert(['executive_kpis', 'benchmark_ranking', 'paired_dumbbell', 'coverage_funnel', 'talent_quadrant', 'athlete_zscore_profile', 'talent_shortlist'].includes(p_action))
+      assert(['executive_kpis', 'benchmark_ranking', 'paired_dumbbell', 'coverage_funnel', 'talent_quadrant', 'athlete_zscore_profile', 'talent_shortlist', 'enrolled_organizations'].includes(p_action))
+      if (p_action === 'enrolled_organizations') {
+        return reply({
+          organizations: [
+            { organization_id: '44444444-4444-4444-4444-444444444444', organization_name: 'Bole Youth Academy', district: 'Bole', branches_count: 2, eligible_count: 30, baseline_count: 28, retest_count: 24, baseline_pct: 93, retest_pct: 80, last_activity_at: new Date().toISOString(), status: 'on_track' },
+            { organization_id: '55555555-5555-5555-5555-555555555555', organization_name: 'Yeka FC', district: 'Yeka', branches_count: 1, eligible_count: 20, baseline_count: 8, retest_count: 2, baseline_pct: 40, retest_pct: 10, last_activity_at: null, status: 'behind' }
+          ]
+        })
+      }
       if (p_action === 'executive_kpis') {
         return reply({
           kpis: [
@@ -965,12 +973,14 @@ try {
   await page.getByLabel('Staff name').fill('Coach A')
   await page.getByLabel('Register athletes').check()
   await click('Save assignment')
+  await see('Coach A · Bole')
   await click('New assignment')
   await page.getByLabel('Staff name').fill('Coach B')
   await addUnit('branch','Yeka')
   await addUnit('site','Pitch B')
   assert(!(await page.getByLabel('Register athletes').isChecked()))
   await click('Save assignment')
+  await see('Coach B · Yeka')
   await click('Coach A · Bole')
   assert(await page.getByLabel('Register athletes').isChecked())
   assert.equal(await page.getByLabel('Team',{exact:true}).inputValue(),'U16')
@@ -1360,16 +1370,37 @@ try {
   await page.getByLabel('Authenticator code').fill('123456')
   await click('Verify identity')
   await page.locator('.walkthrough-dock').waitFor()
+  await see('Step 1 of 5')
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  await click('Next')
+  await page.getByRole('heading',{name:'Programme Outlook & Talent ID',level:1}).waitFor()
+  await click('Next')
   await page.getByRole('heading',{name:'Protocol library',level:1}).waitFor()
   await click('Next')
   await page.getByRole('heading',{name:'Programme reports',level:1}).waitFor()
+  await click('Next')
+  await page.getByRole('heading',{name:'Enrolled Organizations',level:1}).waitFor()
   await click('Skip')
   await page.locator('.walkthrough-dock').waitFor({state:'detached'})
   await see('Programme Lead Workspace')
-  await page.getByRole('heading',{name:'Programme reports',level:1}).waitFor()
-  assert.equal(await page.getByRole('button',{name:'Organizations'}).count(),0)
-  assert.equal(await page.getByRole('button',{name:'Athletes'}).count(),0)
-  assert.equal(await page.getByRole('button',{name:'Join workspace'}).count(),0)
+  await see('Bole Youth Academy')
+  await page.locator('.chart-list').getByText('On track',{exact:true}).waitFor()
+  await see('Yeka FC')
+  await page.locator('.chart-list').getByText('Behind',{exact:true}).waitFor()
+  await page.locator('aside').getByRole('button',{name:'Programme Outlook & Talent ID'}).click()
+  await page.getByRole('heading',{name:'Programme Outlook & Talent ID',level:1}).waitFor()
+  await see('Insufficient sample')
+  await click('Talent Identification')
+  await see('ATH-0412')
+  await click('Reveal Athlete Names (Audited)')
+  await see('Samuel Tadesse')
+  await page.locator('aside').getByRole('button',{name:'Notifications'}).click()
+  await page.getByRole('heading',{name:'Notifications',level:1}).waitFor()
+  assert.equal(await page.locator('.preferences').count(),0)
+  assert.equal(await page.getByRole('button',{name:'Organizations',exact:true}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Athletes',exact:true}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Join workspace',exact:true}).count(),0)
+  console.log('Programme Lead Dashboard, Programme Outlook & Talent ID, Enrolled Organizations, and clean Notifications passed')
   platform={roles:[{role:'system_administrator',programme_id:null}]}
   await page.reload()
   await page.locator('.walkthrough-dock').waitFor()

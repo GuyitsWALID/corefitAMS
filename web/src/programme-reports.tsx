@@ -118,20 +118,29 @@ export default function ProgrammeReports({ api, target, am }: { api?: SupabaseCl
   const [section, setSection] = useState<'overview' | 'templates' | 'privacy' | 'release'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
+  const [liveDistricts, setLiveDistricts] = useState<DistrictMetric[] | null>(null)
 
   useEffect(() => {
     if (!api) return
+    let active = true
     void api.rpc('programme_snapshot_command', {
       payload: {
         operation: 'get_snapshot',
         organization_id: target.organization_id,
         snapshot_id: cycle === 'cycle-1' ? '00000000-0000-0000-0000-000000000101' : '00000000-0000-0000-0000-000000000102'
       }
-    }).then(() => {})
+    }).then(res => {
+      if (!active || res.error || !res.data || typeof res.data !== 'object') return
+      const d = res.data as { districts?: DistrictMetric[]; rows?: DistrictMetric[] }
+      if (Array.isArray(d.districts)) setLiveDistricts(d.districts)
+      else if (Array.isArray(d.rows)) setLiveDistricts(d.rows)
+    })
+    return () => { active = false }
   }, [api, target.organization_id, cycle])
 
   const activeCycle = cycles[cycle]
-  const currentDistrict = activeCycle.districts.find(d => d.id === selectedDistrict) ?? activeCycle.districts[0]
+  const districts = liveDistricts !== null ? liveDistricts : activeCycle.districts
+  const currentDistrict = districts.find(d => d.id === selectedDistrict) ?? districts[0]
 
   return <>
     <div className="segmented" role="group" aria-label={t('Programme report sections', 'የፕሮግራም ሪፖርት ክፍሎች')} style={{ marginBottom: '1rem' }}>
@@ -199,7 +208,9 @@ export default function ProgrammeReports({ api, target, am }: { api?: SupabaseCl
           </div>
         </div>
 
-        {activeCycle.districts.map(d => {
+        {!districts.length ? (
+          <p className="chart-empty">{t('No live district snapshot rows recorded for this window yet.', 'ለዚህ የሪፖርት ጊዜ የክፍለ ከተማ መረጃ ገና አልተመዘገበም።')}</p>
+        ) : districts.map(d => {
           const coverage = Math.round((d.completed / d.eligible) * 100)
           const gap = d.eligible - d.completed
           return (
@@ -230,18 +241,22 @@ export default function ProgrammeReports({ api, target, am }: { api?: SupabaseCl
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('District detail & quality checks', 'የክፍለ ከተማ ዝርዝር እና የጥራት ፍተሻ')}</h2>
-          <span className="pill"><Building2 aria-hidden="true"/> {currentDistrict.district} · {target.organization_name}</span>
+          <span className="pill"><Building2 aria-hidden="true"/> {currentDistrict ? `${currentDistrict.district} · ` : ''}{target.organization_name}</span>
         </div>
 
         <div className="setup-step">
           <h3>{t('Participating organizations & requirements', 'ተሳታፊ ድርጅቶች እና መስፈርቶች')}</h3>
-          <div className="row-card">
-            <div className="row-card-head">
-              <strong>{target.organization_name} ({currentDistrict.district})</strong>
-              <span className="pill pill-accent">{currentDistrict.completed}/{currentDistrict.eligible} {t('completed', 'ተጠናቋል')}</span>
+          {currentDistrict ? (
+            <div className="row-card">
+              <div className="row-card-head">
+                <strong>{target.organization_name} ({currentDistrict.district})</strong>
+                <span className="pill pill-accent">{currentDistrict.completed}/{currentDistrict.eligible} {t('completed', 'ተጠናቋል')}</span>
+              </div>
+              <p>{t('Aggregate status only — individual athlete scores are concealed in programme quality follow-up.', 'አጠቃላይ ሁኔታ ብቻ — የግል አትሌት ውጤቶች በፕሮግራም ጥራት ክትትል ውስጥ ይደበቃሉ።')}</p>
             </div>
-            <p>{t('Aggregate status only — individual athlete scores are concealed in programme quality follow-up.', 'አጠቃላይ ሁኔታ ብቻ — የግል አትሌት ውጤቶች በፕሮግራም ጥራት ክትትል ውስጥ ይደበቃሉ።')}</p>
-          </div>
+          ) : (
+            <p>{t('Select a district once snapshot coverage is available.', 'የሽፋን መረጃ ሲኖር ክፍለ ከተማ ይምረጡ።')}</p>
+          )}
         </div>
 
         <div className="setup-step">
