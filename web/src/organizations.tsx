@@ -136,9 +136,9 @@ function ProfileForm({ api, direct, existing = [], done, cancel, am = false }: {
           {orgTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label>{t('Location', 'ቦታ')}<input required name="location" maxLength={120}/></label>
-        <label>{t('Contact email', 'የመገናኛ ኢሜይል')}<input required type="email" name="email"/></label>
-        <label>{t('Primary administrator', 'ዋና አስተዳዳሪ')}<input required name="administrator" maxLength={100}/></label>
-        <label>{t('Administrator email', 'የአስተዳዳሪ ኢሜይል')}<input required name="adminEmail" type="email"/></label>
+        <label>{t('Organization contact email', 'የድርጅቱ የመገናኛ ኢሜይል')}<input required type="email" name="email" placeholder="info@organization.org"/></label>
+        <label>{t('Primary administrator name', 'የዋና አስተዳዳሪ ስም')}<input required name="administrator" maxLength={100} placeholder={t('Full name', 'ሙሉ ስም')}/></label>
+        <label>{t('Administrator email', 'የአስተዳዳሪ ኢሜይል')}<input required name="adminEmail" type="email" placeholder="admin@organization.org"/></label>
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="actions"><button className="primary">{direct ? t('Create and prepare invitation', 'ፍጠርና ግብዣ አዘጋጅ') : t('Submit application', 'ማመልከቻ ላክ')}</button>

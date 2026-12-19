@@ -703,8 +703,8 @@ try {
     await page.getByLabel('Organization name').fill(name)
     await page.getByLabel('Organization type').selectOption('Gym')
     await page.getByLabel('Location').fill('Bole')
-    await page.getByLabel('Contact email').fill('contact@example.invalid')
-    await page.getByLabel('Primary administrator').fill('Test Admin')
+    await page.getByLabel('Organization contact email').fill('contact@example.invalid')
+    await page.getByLabel('Primary administrator name').fill('Test Admin')
     await page.getByLabel('Administrator email').fill('admin@example.invalid')
   }
   await click('Apply for an organization')
