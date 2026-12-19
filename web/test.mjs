@@ -53,7 +53,11 @@ const rpcCalls = {
   programme_release_command: 0,
   retention_command: 0,
   operational_telemetry_command: 0,
-  athlete_access_command: 0
+  athlete_access_command: 0,
+  system_outlook_command: 0,
+  platform_user_command: 0,
+  audit_log_command: 0,
+  system_health_command: 0
 }
 const applications = []
 const orgSetups = new Map()
@@ -269,8 +273,100 @@ async function open(configured) {
       rpcCalls.transfer_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history'].includes(payload.operation))
+      assert(['request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history', 'list_escalations'].includes(payload.operation))
+      if (payload.operation === 'list_escalations') {
+        return reply({ escalations: [{ transfer_id: crypto.randomUUID(), athlete_label: 'AMS-2026-0101', from_org: 'Bole Academy', to_org: 'Yeka FC', hours_pending: 78, state: 'overdue_72h', reason: 'Awaiting release confirmation' }] })
+      }
       return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/system_outlook_command'){
+      rpcCalls.system_outlook_command++
+      const { p_action, p_payload } = request.postDataJSON()
+      assert(['executive_kpis', 'benchmark_ranking', 'paired_dumbbell', 'coverage_funnel', 'talent_quadrant', 'athlete_zscore_profile', 'talent_shortlist'].includes(p_action))
+      if (p_action === 'executive_kpis') {
+        return reply({
+          kpis: [
+            { id: 'athletes', label: 'Active Athletes', value: 142, delta: '+12%', sparkline: [98, 110, 124, 142] },
+            { id: 'tested', label: 'Assessed This Cycle', value: 118, delta: '+8%', sparkline: [72, 88, 102, 118] },
+            { id: 'retest', label: 'Paired Retest Coverage', value: '81%', sparkline: [65, 70, 76, 81] },
+            { id: 'orgs', label: p_payload?.organization_id ? 'Active Branches' : 'Active Organizations', value: 6, sparkline: [4, 5, 5, 6] }
+          ],
+          activity_trend: [{ month: 'Jan', count: 32 }, { month: 'Feb', count: 48 }, { month: 'Mar', count: 64 }],
+          action_queue: [{ id: 'q1', kind: 'transfer_escalation', label: 'Overdue >72h transfers', count: 1 }]
+        })
+      }
+      if (p_action === 'benchmark_ranking') {
+        return reply({
+          benchmark_median: 3.38, unit: 's', direction: 'lower_better', method_label: 'Timing gate',
+          rows: [
+            { group_id: 'g1', group_label: 'Bole', value: 3.34, n_tested: 28, suppressed: false, low_sample: false },
+            { group_id: 'g2', group_label: 'Small Cohort', value: null, n_tested: 6, suppressed: true, low_sample: true }
+          ]
+        })
+      }
+      if (p_action === 'paired_dumbbell') {
+        return reply({
+          unit: 's', direction: 'lower_better', method_label: 'Timing gate',
+          rows: [{ group_id: 'g1', group_label: 'Bole', baseline_median: 3.48, retest_median: 3.34, delta: -0.14, n_paired: 24, suppressed: false }]
+        })
+      }
+      if (p_action === 'coverage_funnel') {
+        return reply({
+          rows: [{ group_id: 'g1', group_label: 'Bole', n_registered: 30, n_baseline: 28, n_retested: 24, baseline_pct: 93, retest_pct: 80, suppressed: false }]
+        })
+      }
+      if (p_action === 'talent_quadrant') {
+        const revealed = Boolean(p_payload?.reveal_names)
+        return reply({
+          unit: 's', direction: 'lower_better', method_label: 'Timing gate', median_x_zscore: 0, median_y_delta: -0.1,
+          points: [{ athlete_id: '11111111-1111-1111-1111-111111111111', display_name: revealed ? 'Samuel Tadesse' : 'ATH-0412', district: 'Bole', age_band: 'U16', birth_quarter: 'Q3', x_zscore: 1.45, y_delta: -0.18, raw_baseline: 3.48, raw_latest: 3.30, quadrant: 'high_improver' }]
+        })
+      }
+      if (p_action === 'talent_shortlist') {
+        const revealed = Boolean(p_payload?.reveal_names)
+        return reply({
+          total_count: 1, unit: 's', direction: 'lower_better', method_label: 'Timing gate',
+          rows: [{ athlete_id: '11111111-1111-1111-1111-111111111111', display_name: revealed ? 'Samuel Tadesse' : 'ATH-0412', district: 'Bole', age_band: 'U16', birth_quarter: 'Q3', raw_value: 3.30, unit: 's', z_score: 1.45, delta: -0.18, method_label: 'Timing gate' }]
+        })
+      }
+      if (p_action === 'athlete_zscore_profile') {
+        return reply({
+          athlete: { athlete_id: p_payload.athlete_id },
+          metrics: [{ protocol_id: 'p1', metric_name: '20m Sprint', domain: 'Speed', raw_value: 3.30, unit: 's', direction: 'lower_better', z_score: 1.45, percentile: 92, method_label: 'Timing gate' }]
+        })
+      }
+      return reply({ ok: true })
+    }
+    if(pathname==='/rest/v1/rpc/platform_user_command'){
+      rpcCalls.platform_user_command++
+      const { p_action } = request.postDataJSON()
+      assert(['list_users', 'grant_platform_role', 'revoke_platform_role', 'list_programmes_and_leads', 'assign_programme_lead', 'remove_programme_lead'].includes(p_action))
+      if (p_action === 'list_users') {
+        return reply({ users: [{ user_id: '22222222-2222-2222-2222-222222222222', email: 'lead@corefit.et', display_name: 'Dawit Girma', organization_name: 'Core Fit Platform', roles: ['programme_lead'], mfa_enabled: true, active: true }] })
+      }
+      if (p_action === 'list_programmes_and_leads') {
+        return reply({ programmes: [{ programme_id: '33333333-3333-3333-3333-333333333333', name: 'Addis Ababa Youth Football', enrolled_organizations: 6, leads: [{ user_id: '22222222-2222-2222-2222-222222222222', email: 'lead@corefit.et', display_name: 'Dawit Girma' }] }] })
+      }
+      return reply({ ok: true })
+    }
+    if(pathname==='/rest/v1/rpc/audit_log_command'){
+      rpcCalls.audit_log_command++
+      const { p_action } = request.postDataJSON()
+      assert(['list_events', 'summary_pulse'].includes(p_action))
+      if (p_action === 'summary_pulse') return reply({ count_24h: 7, count_7d: 42 })
+      return reply({ events: [{ id: 'ev-1', occurred_at: new Date().toISOString(), action: 'reveal_talent_names', actor_label: 'System Admin', severity: 'privileged', summary: 'Audited AAL2 reveal for U16 shortlist' }] })
+    }
+    if(pathname==='/rest/v1/rpc/system_health_command'){
+      rpcCalls.system_health_command++
+      return reply({
+        rls_coverage_pct: 100,
+        latest_migration: '20261213004200',
+        notification_queue_pending: 0,
+        staff_2fa_adoption_pct: 92,
+        latency_ms_series: [42, 38, 45, 36],
+        error_rate_series: [0.1, 0.0, 0.0, 0.0],
+        recent_privileged_events: [{ id: 'ev-1', action: 'grant_platform_role', occurred_at: new Date().toISOString(), summary: 'Granted Programme Lead' }]
+      })
     }
     if(pathname==='/rest/v1/rpc/roster_import_command'){
       rpcCalls.roster_import_command++
@@ -1242,6 +1338,19 @@ try {
   await see('Verified transition')
   await see('3.34 s (2026-06-12)')
   console.log('Stage 10.1 Phase 2 athlete read-only summary, sibling isolation, birthday without auto-access, rejected request and verified transition passed')
+  await page.locator('aside').getByRole('button',{name:'Org Outlook & Talent ID'}).click()
+  await page.getByRole('heading',{name:'Org Outlook & Talent ID',level:1}).waitFor()
+  await see('Insufficient sample')
+  await click('Org Talent Identification')
+  await see('ATH-0412')
+  await click('Reveal Athlete Names (Audited)')
+  await see('Samuel Tadesse')
+  await page.locator('tbody tr').first().click()
+  await see('+1.45 SD')
+  await page.locator('aside').getByRole('button',{name:'Audit Logs'}).click()
+  await see('Organization Audit Logs')
+  await see('24h: 7')
+  console.log('Org Admin Executive Outlook, Talent ID (blinded + audited reveal + Z-score) and Org Audit Logs passed')
   context={assignments:[]}
   required=true
   platform=fixtures.get_platform_context
@@ -1265,27 +1374,35 @@ try {
   await page.reload()
   await page.locator('.walkthrough-dock').waitFor()
   await see('Step 1 of 4')
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  await click('Next')
+  await page.getByRole('heading',{name:'System Outlook & Talent ID',level:1}).waitFor()
+  await click('Next')
   await page.getByRole('heading',{name:'Organizations',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Identity resolution',level:1}).waitFor()
-  await click('Next')
-  await page.getByRole('heading',{name:'Retention & deletion',level:1}).waitFor()
-  await click('Back')
-  await page.getByRole('heading',{name:'Identity resolution',level:1}).waitFor()
+  await page.getByRole('heading',{name:'System Health',level:1}).waitFor()
   await click('Skip')
   await page.locator('.walkthrough-dock').waitFor({state:'detached'})
   await see('System Admin Workspace')
-  await click('Organizations')
+  await see('100%')
+  await see('PII-Free Telemetry Sparklines')
+  await page.locator('aside').getByRole('button',{name:'Programmes & Leads'}).click()
+  await see('Addis Ababa Youth Football')
+  await page.locator('aside').getByRole('button',{name:'Transfer Escalations'}).click()
+  await see('AMS-2026-0101 · Bole Academy → Yeka FC')
+  await page.locator('aside').getByRole('button',{name:'Users'}).click()
+  await see('Platform User Directory')
+  await see('Dawit Girma · lead@corefit.et')
+  await page.locator('aside').getByRole('button',{name:'Audit Logs'}).click()
+  await see('Platform Audit Logs')
+  await page.locator('aside').getByRole('button',{name:'Settings'}).click()
+  await page.getByRole('button',{name:'Platform Policies',exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'All Users',exact:true}).count(),0)
+  await page.locator('aside').getByRole('button',{name:'Organizations'}).click()
   await page.getByRole('heading',{name:'Organizations',level:1}).waitFor()
   assert.ok(await page.locator('aside').getByRole('button',{name:'Retention & deletion'}).count()>=1)
   assert.equal(await page.getByRole('button',{name:'Join workspace'}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Getting started'}).count(),0)
-  await click('Settings')
-  await page.getByRole('button',{name:'All Users',exact:true}).waitFor()
-  await page.getByRole('button',{name:'Platform Policies',exact:true}).waitFor()
-  await click('All Users')
-  await see('All Users · Platform Directory')
-  await click('Organizations')
   await click('Approve application')
   await see('Main branch · Main site · Administrator invitation prepared')
   await click('New organization')
@@ -1310,7 +1427,7 @@ try {
   await page.getByLabel('Authenticator code').fill('123456')
   assert.equal(await page.locator('aside').count(),0)
   await click('Verify identity')
-  await page.getByRole('heading',{name:'Organizations'}).waitFor()
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
   assert.equal(await page.locator('.walkthrough-dock').count(),0)
   await click('Sign out everywhere')
   await see('Staff sign-in')
@@ -1362,5 +1479,9 @@ try {
   assert(rpcCalls.retention_command >= 2, 'retention_command RPC was not called')
   assert(rpcCalls.operational_telemetry_command >= 5, 'operational_telemetry_command RPC was not called')
   assert(rpcCalls.athlete_access_command >= 4, 'athlete_access_command RPC was not called')
+  assert(rpcCalls.system_outlook_command >= 6, 'system_outlook_command RPC was not called')
+  assert(rpcCalls.platform_user_command >= 2, 'platform_user_command RPC was not called')
+  assert(rpcCalls.audit_log_command >= 4, 'audit_log_command RPC was not called')
+  assert(rpcCalls.system_health_command >= 1, 'system_health_command RPC was not called')
   console.log('Stage 3-10 live RPC contracts verified:', JSON.stringify(rpcCalls))
 } finally { await browser.close() }

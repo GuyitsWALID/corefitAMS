@@ -12,7 +12,8 @@ import { MotionConfig, motion } from 'motion/react'
 import { ThemeProvider } from 'next-themes'
 import {
   ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronRight, ArrowRight,
-  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon
+  LayoutDashboard, Timer, ClipboardCheck, Bell, KeyRound, SlidersHorizontal, MailPlus, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon,
+  Sparkles, ArrowRightLeft, FileText, HeartPulse, Layers
 } from 'lucide-react'
 import '@fontsource-variable/geist/index.css'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
@@ -23,6 +24,9 @@ import { available, scopeLabel, type WorkspaceAssignment } from './workspace'
 
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
+  sys_dashboard: LayoutDashboard,
+  outlook: Sparkles,
+  org_outlook: Sparkles,
   athletes: UserRoundPlus,
   protocols: BookMarked,
   events: CalendarClock,
@@ -31,7 +35,13 @@ const actionIcons: Record<string, ComponentType> = {
   entry: Timer,
   finalize: ClipboardCheck,
   organizations: Building2,
+  programmes: Layers,
+  escalations: ArrowRightLeft,
   identity: Fingerprint,
+  users: Users,
+  audit: FileText,
+  org_audit: FileText,
+  health: HeartPulse,
   notifications: Bell,
   settings: SettingsIcon,
   accept: KeyRound,
@@ -85,6 +95,13 @@ const Organizations = lazy(() => import('./organizations'))
 const IdentityResolution = lazy(() => import('./identity-resolution'))
 const Notifications = lazy(() => import('./notifications'))
 const Settings = lazy(() => import('./settings'))
+const ExecutiveDashboard = lazy(() => import('./executive-dashboard'))
+const SystemOutlook = lazy(() => import('./system-outlook'))
+const ProgrammesLeads = lazy(() => import('./platform-ops').then(m => ({ default: m.ProgrammesLeads })))
+const TransferEscalations = lazy(() => import('./platform-ops').then(m => ({ default: m.TransferEscalations })))
+const PlatformUsers = lazy(() => import('./platform-ops').then(m => ({ default: m.PlatformUsers })))
+const AuditLogs = lazy(() => import('./platform-ops').then(m => ({ default: m.AuditLogs })))
+const SystemHealth = lazy(() => import('./platform-ops').then(m => ({ default: m.SystemHealth })))
 
 function App({ account, email, context, signOut, leaving, roles, api, finish, notice, destination, read, mark, selected, refresh, enroll }: Staff) {
   const prefs = usePreferences(account)
@@ -165,7 +182,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
 
   const layoutKey = keyFor(account, org)
   function initialPage() {
-    if (systemAdmin) return 'organizations'
+    if (systemAdmin) return 'sys_dashboard'
     if (programmeLead) return 'reports'
     if (!scopes.length) return ''
     const landing = loadLayout(layoutKey).landing
@@ -177,9 +194,16 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
   const actions: Array<[string, string]> = []
   if (systemAdmin) {
     actions.push(
+      ['sys_dashboard', t('Dashboard', 'ዳሽቦርድ')],
+      ['outlook', t('System Outlook & Talent ID', 'የሲስተም ዕይታ እና ተሰጥኦ')],
       ['organizations', t('Organizations', 'ድርጅቶች')],
+      ['programmes', t('Programmes & Leads', 'ፕሮግራሞች እና መሪዎች')],
+      ['escalations', t('Transfer Escalations', 'የዝውውር ጉዳዮች')],
       ['identity', t('Identity resolution', 'የማንነት ውሳኔ')],
+      ['users', t('Users', 'ተጠቃሚዎች')],
+      ['audit', t('Audit Logs', 'የኦዲት መዝገቦች')],
       ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')],
+      ['health', t('System Health', 'የሲስተም ጤና')],
       ['notifications', t('Notifications', 'ማሳወቂያዎች')],
       ['settings', t('Settings', 'ቅንብሮች')],
     )
@@ -192,6 +216,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     )
   } else {
     if (scopes.length) actions.push(['dashboard', t('Dashboard', 'ዳሽቦርድ')])
+    if (administrator) actions.push(['org_outlook', t('Org Outlook & Talent ID', 'የድርጅት ዕይታ እና ተሰጥኦ')])
     if (can('register_athletes') || branchManager) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
     if (administrator || headCoach || performanceCoach) actions.push(['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
     if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & capture', 'ክስተቶች እና ምዝገባ')])
@@ -199,7 +224,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     if (administrator || headCoach) actions.push(['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')])
     if (can('entry')) actions.push(['entry', t('Record attempts', 'ሙከራዎችን መዝግብ')])
     if (can('finalize')) actions.push(['finalize', t('Finalize results', 'ውጤቶችን አጠናቅቅ')])
-    if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
+    if (administrator) actions.push(['setup', t('Organization setup', 'የድርጅት ማዋቀር')], ['org_audit', t('Audit Logs', 'የኦዲት መዝገቦች')], ['retention', t('Retention & deletion', 'ማቆየት እና ስረዛ')])
     if (manager) actions.push(['manage', t('Invitations', 'ግብዣዎች')], ['staff', t('Staff assignments', 'የሠራተኞች ምደባ')])
     actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
     actions.push(['settings', t('Settings', 'ቅንብሮች')])
@@ -246,14 +271,31 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
     : platform ? platformLabel : t('Assessments', 'ምዘናዎች')
   const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
   const descriptions = actionDescriptions(am)
-  const navGroups = [
+  const navGroups = systemAdmin ? [
+    {
+      label: t('Overview', 'አጠቃላይ'),
+      items: actions.filter(([id]) => ['sys_dashboard', 'outlook'].includes(id))
+    },
+    {
+      label: t('Platform Operations', 'የመድረክ ሥራዎች'),
+      items: actions.filter(([id]) => ['organizations', 'programmes', 'escalations', 'identity'].includes(id))
+    },
+    {
+      label: t('Governance & Ops', 'አስተዳደር እና ቁጥጥር'),
+      items: actions.filter(([id]) => ['users', 'audit', 'retention', 'health'].includes(id))
+    },
+    {
+      label: t('Account', 'መለያ'),
+      items: actions.filter(([id]) => ['notifications', 'settings'].includes(id))
+    }
+  ].filter(g => g.items.length > 0) : [
     {
       label: t('Workspace', 'የሥራ ቦታ'),
-      items: actions.filter(([id]) => ['dashboard', 'athletes', 'protocols', 'events', 'development', 'reports', 'entry', 'finalize', 'organizations', 'identity'].includes(id))
+      items: actions.filter(([id]) => ['dashboard', 'org_outlook', 'athletes', 'protocols', 'events', 'development', 'reports', 'entry', 'finalize'].includes(id))
     },
     {
       label: t('Management', 'አስተዳደር'),
-      items: actions.filter(([id]) => ['setup', 'retention', 'manage', 'staff'].includes(id))
+      items: actions.filter(([id]) => ['setup', 'org_audit', 'retention', 'manage', 'staff'].includes(id))
     },
     {
       label: t('Account', 'መለያ'),
@@ -344,7 +386,34 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
         {enroll && <button className="secondary" onClick={enroll}>{t('Set up authenticator', 'አረጋጋጭ ያዋቅሩ')}</button>}
         {notice && <p role="status">{notice}</p>}
         <motion.div key={view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-        {view === 'dashboard' && scopes.length > 0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
+        {view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
+          <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
+        </Suspense> :
+          view === 'outlook' && systemAdmin ? <Suspense fallback={<p>{t('Loading system outlook…', 'የሲስተም ዕይታ በመጫን ላይ…')}</p>}>
+          <SystemOutlook api={api} am={am}/>
+        </Suspense> :
+          view === 'org_outlook' && administrator && target ? <Suspense fallback={<p>{t('Loading organization outlook…', 'የድርጅት ዕይታ በመጫን ላይ…')}</p>}>
+          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} am={am}/>
+        </Suspense> :
+          view === 'programmes' && systemAdmin ? <Suspense fallback={<p>{t('Loading programmes…', 'ፕሮግራሞችን በመጫን ላይ…')}</p>}>
+          <ProgrammesLeads api={api} onNavigate={open} am={am}/>
+        </Suspense> :
+          view === 'escalations' && systemAdmin ? <Suspense fallback={<p>{t('Loading transfer escalations…', 'የዝውውር ጉዳዮችን በመጫን ላይ…')}</p>}>
+          <TransferEscalations api={api} am={am}/>
+        </Suspense> :
+          view === 'users' && systemAdmin ? <Suspense fallback={<p>{t('Loading platform users…', 'ተጠቃሚዎችን በመጫን ላይ…')}</p>}>
+          <PlatformUsers api={api} am={am}/>
+        </Suspense> :
+          view === 'audit' && systemAdmin ? <Suspense fallback={<p>{t('Loading audit logs…', 'የኦዲት መዝገቦችን በመጫን ላይ…')}</p>}>
+          <AuditLogs api={api} am={am}/>
+        </Suspense> :
+          view === 'org_audit' && administrator && target ? <Suspense fallback={<p>{t('Loading organization audit logs…', 'የድርጅት ኦዲት መዝገቦችን በመጫን ላይ…')}</p>}>
+          <AuditLogs api={api} organizationId={target.organization_id} am={am}/>
+        </Suspense> :
+          view === 'health' && systemAdmin ? <Suspense fallback={<p>{t('Loading system health…', 'የሲስተም ጤናን በመጫን ላይ…')}</p>}>
+          <SystemHealth api={api} am={am}/>
+        </Suspense> :
+          view === 'dashboard' && scopes.length > 0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
           view === 'athletes' && (can('register_athletes') || branchManager) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
@@ -359,7 +428,7 @@ function App({ account, email, context, signOut, leaving, roles, api, finish, no
           view === 'development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan api={api} target={target} am={am}/>
         </Suspense> :
-          view === 'reports' && activeTarget && (programmeLead || administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
+          view === 'reports' && activeTarget && (systemAdmin || programmeLead || administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
           <ProgrammeReports api={api} target={activeTarget} am={am}/>
         </Suspense> :
           view === 'staff' && manager && target ? <Suspense fallback={<p>{t('Loading staff…', 'የሠራተኞች ምደባ በመጫን ላይ…')}</p>}>

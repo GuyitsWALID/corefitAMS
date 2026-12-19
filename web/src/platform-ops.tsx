@@ -1,0 +1,540 @@
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  Activity, AlertTriangle, ArrowRight, ArrowRightLeft, BarChart3, BookMarked,
+  CheckCircle2, Clock, FileText, HeartPulse, ShieldCheck, Users
+} from 'lucide-react'
+import { Sparkline } from './analytics-charts'
+import { roleLabel, tr } from './i18n'
+
+export interface ProgrammeRow {
+  programme_id: string
+  name: string
+  enrolled_organizations: number
+  leads: Array<{ user_id: string; email: string; display_name?: string }>
+}
+
+export function ProgrammesLeads({
+  api,
+  onNavigate,
+  am,
+}: {
+  api?: SupabaseClient
+  onNavigate: (view: string) => void
+  am: boolean
+}) {
+  const t = tr(am)
+  const [loading, setLoading] = useState(Boolean(api))
+  const [programmes, setProgrammes] = useState<ProgrammeRow[]>([])
+  const [leadEmail, setLeadEmail] = useState('')
+  const [selectedProgramme, setSelectedProgramme] = useState('')
+  const [status, setStatus] = useState('')
+
+  function load() {
+    if (!api) return
+    setLoading(true)
+    void api.rpc('platform_user_command', { p_action: 'list_programmes_and_leads', p_payload: {} }).then(res => {
+      setLoading(false)
+      if (!res.error && res.data && typeof res.data === 'object') {
+        const rows = (res.data as { programmes?: ProgrammeRow[] }).programmes
+        if (Array.isArray(rows)) {
+          setProgrammes(rows)
+          if (!selectedProgramme && rows[0]) setSelectedProgramme(rows[0].programme_id)
+        }
+      }
+    })
+  }
+
+  useEffect(() => { load() }, [api])
+
+  async function assignLead(e: React.FormEvent) {
+    e.preventDefault()
+    if (!api || !leadEmail.trim() || !selectedProgramme) return
+    const res = await api.rpc('platform_user_command', {
+      p_action: 'assign_programme_lead',
+      p_payload: { programme_id: selectedProgramme, email: leadEmail.trim() },
+    })
+    if (res.error) {
+      setStatus(t('Could not assign Programme Lead. Check email and try again.', 'የፕሮግራም መሪን መመደብ አልተቻለም።'))
+      return
+    }
+    setLeadEmail('')
+    setStatus(t('Programme Lead assigned and logged.', 'የፕሮግራም መሪ ተመድቧል።'))
+    load()
+  }
+
+  async function removeLead(programmeId: string, userId: string) {
+    if (!api) return
+    const res = await api.rpc('platform_user_command', {
+      p_action: 'remove_programme_lead',
+      p_payload: { programme_id: programmeId, user_id: userId },
+    })
+    if (!res.error) {
+      setStatus(t('Programme Lead assignment removed.', 'የፕሮግራም መሪ ምደባ ተወግዷል።'))
+      load()
+    }
+  }
+
+  return (
+    <div className="split-layout">
+      <section className="panel">
+        <div className="row-card-head">
+          <h2>{t('Programmes & Enrolled Organizations', 'ፕሮግራሞች እና የተመዘገቡ ድርጅቶች')}</h2>
+          <span className="pill pill-accent">{programmes.length}</span>
+        </div>
+        {loading && <p role="status">{t('Loading programmes…', 'ፕሮግራሞችን በመጫን ላይ…')}</p>}
+        {!loading && !programmes.length ? (
+          <p>{t('No active programmes returned yet.', 'ንቁ ፕሮግራሞች ገና አልተመለሱም።')}</p>
+        ) : programmes.map(p => (
+          <article className="row-card" key={p.programme_id}>
+            <div className="row-card-head">
+              <strong>{p.name}</strong>
+              <span className="pill">{p.enrolled_organizations} {t('organizations', 'ድርጅቶች')}</span>
+            </div>
+            <p>{t('Assigned Programme Leads', 'የተመደቡ የፕሮግራም መሪዎች')}: {p.leads.length || 0}</p>
+            {p.leads.map(lead => (
+              <div className="row-card-head" key={lead.user_id} style={{ marginTop: '0.375rem' }}>
+                <span>{lead.display_name ? `${lead.display_name} (${lead.email})` : lead.email}</span>
+                <button type="button" className="secondary" onClick={() => void removeLead(p.programme_id, lead.user_id)}>
+                  {t('Remove lead', 'መሪን አስወግድ')}
+                </button>
+              </div>
+            ))}
+          </article>
+        ))}
+      </section>
+
+      <section className="panel">
+        <h2>{t('Assign Programme Lead & Quick Links', 'የፕሮግራም መሪ መድብ እና ፈጣን አገናኞች')}</h2>
+        <form className="setup-step" onSubmit={assignLead}>
+          <label>{t('Programme', 'ፕሮግራም')}
+            <select value={selectedProgramme} onChange={e => setSelectedProgramme(e.target.value)}>
+              {!programmes.length && <option value="">{t('No programmes available', 'ምንም ፕሮግራም የለም')}</option>}
+              {programmes.map(p => <option key={p.programme_id} value={p.programme_id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>{t('Staff email', 'የሠራተኛ ኢሜይል')}
+            <input type="email" required value={leadEmail} onChange={e => setLeadEmail(e.target.value)} placeholder="lead@corefit.et" />
+          </label>
+          <div className="actions">
+            <button type="submit" className="primary" disabled={!selectedProgramme}>{t('Assign Programme Lead', 'የፕሮግራም መሪ መድብ')}</button>
+          </div>
+          {status && <p role="status">{status}</p>}
+        </form>
+
+        <div className="setup-step">
+          <h3>{t('Shared Programme Standards & Reports', 'የጋራ ፕሮግራም መስፈርቶች እና ሪፖርቶች')}</h3>
+          <div className="actions">
+            <button type="button" className="secondary" onClick={() => onNavigate('protocols')}>
+              <BookMarked aria-hidden="true" />{t('Open Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት ክፈት')}<ArrowRight aria-hidden="true" />
+            </button>
+            <button type="button" className="secondary" onClick={() => onNavigate('reports')}>
+              <BarChart3 aria-hidden="true" />{t('Open Government reports', 'የመንግሥት ሪፖርቶችን ክፈት')}<ArrowRight aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+interface EscalationRow {
+  transfer_id: string
+  athlete_label: string
+  from_org: string
+  to_org: string
+  hours_pending: number
+  state: 'overdue_72h' | 'disputed' | 'resolved' | string
+  reason?: string
+}
+
+export function TransferEscalations({ api, am }: { api?: SupabaseClient; am: boolean }) {
+  const t = tr(am)
+  const [loading, setLoading] = useState(Boolean(api))
+  const [rows, setRows] = useState<EscalationRow[]>([])
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    setLoading(true)
+    void api.rpc('transfer_command', {
+      payload: { operation: 'list_escalations', organization_id: '00000000-0000-0000-0000-000000000000' },
+    }).then(res => {
+      if (!active) return
+      setLoading(false)
+      if (!res.error && res.data && typeof res.data === 'object') {
+        const list = (res.data as { escalations?: EscalationRow[] }).escalations
+        if (Array.isArray(list)) setRows(list)
+      }
+    })
+    return () => { active = false }
+  }, [api])
+
+  async function resolve(row: EscalationRow, decision: 'approve_transfer' | 'dispute_transfer') {
+    if (!api) return
+    const res = await api.rpc('transfer_command', {
+      payload: {
+        operation: decision,
+        organization_id: '00000000-0000-0000-0000-000000000000',
+        transfer_id: row.transfer_id,
+      },
+    })
+    if (!res.error) {
+      setRows(list => list.map(r => r.transfer_id !== row.transfer_id ? r : { ...r, state: 'resolved' }))
+      setStatus(decision === 'approve_transfer'
+        ? t('Escalated transfer approved with audit record.', 'የዘገየው ዝውውር ከኦዲት ጋር ጸድቋል።')
+        : t('Escalated transfer held under dispute.', 'የዘገየው ዝውውር በክርክር ላይ ተይዟል።'))
+    }
+  }
+
+  return (
+    <section className="panel">
+      <div className="row-card-head">
+        <h2><ArrowRightLeft aria-hidden="true" /> {t('72h Overdue & Disputed Transfer Escalations', 'ከ72 ሰዓት በላይ የዘገዩ እና አከራካሪ ዝውውሮች')}</h2>
+        <span className="pill">{rows.filter(r => r.state !== 'resolved').length} {t('open', 'ክፍት')}</span>
+      </div>
+      <p>{t('Transfers exceeding the 72-hour response window or flagged as disputed appear here for System Administrator resolution.', 'ከ72 ሰዓት በላይ ምላሽ ያላገኙ ወይም አከራካሪ የሆኑ ዝውውሮች ለሲስተም አስተዳዳሪ ውሳኔ እዚህ ይታያሉ።')}</p>
+      {loading && <p role="status">{t('Loading transfer escalations…', 'የዝውውር ጉዳዮችን በመጫን ላይ…')}</p>}
+      {status && <p role="status">{status}</p>}
+      {!loading && !rows.length ? (
+        <div className="callout">
+          <CheckCircle2 aria-hidden="true" /> {t('No overdue (>72h) or disputed transfers right now.', 'በአሁኑ ጊዜ ከ72 ሰዓት በላይ የዘገየ ወይም አከራካሪ ዝውውር የለም።')}
+        </div>
+      ) : rows.map(row => (
+        <article className="row-card" key={row.transfer_id}>
+          <div className="row-card-head">
+            <strong>{row.athlete_label} · {row.from_org} → {row.to_org}</strong>
+            <span className={row.state === 'resolved' ? 'pill pill-accent' : 'pill'}>
+              {row.state === 'resolved' ? t('Resolved', 'ተወስኗል') : `${row.hours_pending}h · ${row.state}`}
+            </span>
+          </div>
+          {row.reason && <p>{row.reason}</p>}
+          {row.state !== 'resolved' && (
+            <div className="actions">
+              <button type="button" className="primary" onClick={() => void resolve(row, 'approve_transfer')}>
+                {t('Approve transfer', 'ዝውውር አጽድቅ')}
+              </button>
+              <button type="button" className="secondary" onClick={() => void resolve(row, 'dispute_transfer')}>
+                {t('Hold as disputed', 'በክርክር ያዝ')}
+              </button>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  )
+}
+
+interface PlatformDirectoryUser {
+  user_id: string
+  email: string
+  display_name?: string
+  organization_name?: string
+  roles: string[]
+  mfa_enabled: boolean
+  active: boolean
+}
+
+export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }) {
+  const t = tr(am)
+  const [loading, setLoading] = useState(Boolean(api))
+  const [users, setUsers] = useState<PlatformDirectoryUser[]>([])
+  const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [mfaFilter, setMfaFilter] = useState('all')
+  const [status, setStatus] = useState('')
+
+  function load() {
+    if (!api) return
+    setLoading(true)
+    void api.rpc('platform_user_command', { p_action: 'list_users', p_payload: {} }).then(res => {
+      setLoading(false)
+      if (!res.error && res.data && typeof res.data === 'object') {
+        const list = (res.data as { users?: PlatformDirectoryUser[] }).users
+        if (Array.isArray(list)) setUsers(list)
+      }
+    })
+  }
+
+  useEffect(() => { load() }, [api])
+
+  async function mutateRole(userId: string, action: 'grant_platform_role' | 'revoke_platform_role', role: string) {
+    if (!api) return
+    const res = await api.rpc('platform_user_command', {
+      p_action: action,
+      p_payload: { user_id: userId, role },
+    })
+    if (!res.error) {
+      setStatus(action === 'grant_platform_role'
+        ? t(`Granted ${roleLabel(role, am)}.`, `${roleLabel(role, am)} ተሰጥቷል።`)
+        : t(`Revoked ${roleLabel(role, am)}.`, `${roleLabel(role, am)} ተሰርዟል።`))
+      load()
+    }
+  }
+
+  const filtered = users.filter(u => {
+    const q = query.trim().toLowerCase()
+    if (q && !`${u.display_name ?? ''} ${u.email} ${u.organization_name ?? ''}`.toLowerCase().includes(q)) return false
+    if (roleFilter !== 'all' && !u.roles.includes(roleFilter)) return false
+    if (mfaFilter === 'verified' && !u.mfa_enabled) return false
+    if (mfaFilter === 'not_enabled' && u.mfa_enabled) return false
+    return true
+  })
+
+  return (
+    <section className="panel">
+      <div className="row-card-head">
+        <h2><Users aria-hidden="true" /> {t('Platform User Directory', 'የመድረክ ተጠቃሚዎች ማውጫ')}</h2>
+        <span className="pill pill-accent">{filtered.length} {t('users', 'ተጠቃሚዎች')}</span>
+      </div>
+      <div className="org-grid" style={{ marginBottom: '1rem' }}>
+        <label>{t('Search', 'ፈልግ')}
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Name, email, or organization', 'ስም፣ ኢሜይል ወይም ድርጅት')} />
+        </label>
+        <label>{t('Role', 'ሚና')}
+          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
+            <option value="all">{t('All roles', 'ሁሉም ሚናዎች')}</option>
+            <option value="system_administrator">{roleLabel('system_administrator', am)}</option>
+            <option value="programme_lead">{roleLabel('programme_lead', am)}</option>
+            <option value="organization_administrator">{roleLabel('organization_administrator', am)}</option>
+            <option value="head_coach">{roleLabel('head_coach', am)}</option>
+            <option value="performance_coach">{roleLabel('performance_coach', am)}</option>
+          </select>
+        </label>
+        <label>{t('2FA status', 'የ2FA ሁኔታ')}
+          <select value={mfaFilter} onChange={e => setMfaFilter(e.target.value)}>
+            <option value="all">{t('Any', 'ሁሉም')}</option>
+            <option value="verified">{t('Verified (AAL2)', 'ተረጋግጧል (AAL2)')}</option>
+            <option value="not_enabled">{t('Not enabled', 'አልነቃም')}</option>
+          </select>
+        </label>
+      </div>
+      {loading && <p role="status">{t('Loading platform users…', 'የመድረክ ተጠቃሚዎችን በመጫን ላይ…')}</p>}
+      {status && <p role="status">{status}</p>}
+      {!loading && !filtered.length ? (
+        <p>{t('No matching users returned from the live platform directory.', 'ከቀጥታ የመድረክ ማውጫ የሚዛመዱ ተጠቃሚዎች አልተገኙም።')}</p>
+      ) : filtered.map(u => (
+        <article className="row-card" key={u.user_id}>
+          <div className="row-card-head">
+            <strong>{u.display_name ? `${u.display_name} · ${u.email}` : u.email}</strong>
+            <span className={u.mfa_enabled ? 'pill pill-accent' : 'pill'}>
+              {u.mfa_enabled ? t('2FA Verified', '2FA ተረጋግጧል') : t('2FA Off', '2FA ዝግ')}
+            </span>
+          </div>
+          <p>{u.organization_name ?? t('Platform', 'መድረክ')} · {u.roles.map(r => roleLabel(r, am)).join(', ') || t('No active roles', 'ንቁ ሚና የለም')}</p>
+          <div className="actions">
+            {u.roles.includes('programme_lead') ? (
+              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'programme_lead')}>
+                {t('Revoke Programme Lead', 'የፕሮግራም መሪን ሰርዝ')}
+              </button>
+            ) : (
+              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'programme_lead')}>
+                {t('Grant Programme Lead', 'የፕሮግራም መሪ ስጥ')}
+              </button>
+            )}
+            {u.roles.includes('system_administrator') ? (
+              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'system_administrator')}>
+                {t('Revoke System Admin', 'ሲስተም አስተዳዳሪን ሰርዝ')}
+              </button>
+            ) : (
+              <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'system_administrator')}>
+                {t('Grant System Admin', 'ሲስተም አስተዳዳሪ ስጥ')}
+              </button>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  )
+}
+
+interface AuditEventRow {
+  id: string
+  occurred_at: string
+  action: string
+  actor_label: string
+  scope_label?: string
+  severity?: 'info' | 'privileged' | 'warning' | string
+  summary: string
+}
+
+export function AuditLogs({ api, organizationId, am }: { api?: SupabaseClient; organizationId?: string; am: boolean }) {
+  const t = tr(am)
+  const [loading, setLoading] = useState(Boolean(api))
+  const [events, setEvents] = useState<AuditEventRow[]>([])
+  const [pulse24h, setPulse24h] = useState<number>(0)
+  const [pulse7d, setPulse7d] = useState<number>(0)
+  const [actionFilter, setActionFilter] = useState('')
+
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    setLoading(true)
+    const payload = organizationId ? { organization_id: organizationId } : {}
+    void Promise.all([
+      api.rpc('audit_log_command', { p_action: 'list_events', p_payload: payload }),
+      api.rpc('audit_log_command', { p_action: 'summary_pulse', p_payload: payload }),
+    ]).then(([evRes, pulseRes]) => {
+      if (!active) return
+      setLoading(false)
+      if (!evRes.error && evRes.data && typeof evRes.data === 'object') {
+        const list = (evRes.data as { events?: AuditEventRow[] }).events
+        if (Array.isArray(list)) setEvents(list)
+      }
+      if (!pulseRes.error && pulseRes.data && typeof pulseRes.data === 'object') {
+        const p = pulseRes.data as { count_24h?: number; count_7d?: number }
+        setPulse24h(p.count_24h ?? 0)
+        setPulse7d(p.count_7d ?? 0)
+      }
+    })
+    return () => { active = false }
+  }, [api, organizationId])
+
+  const filtered = events.filter(ev => {
+    const q = actionFilter.trim().toLowerCase()
+    if (!q) return true
+    return `${ev.action} ${ev.actor_label} ${ev.summary} ${ev.scope_label ?? ''}`.toLowerCase().includes(q)
+  })
+
+  return (
+    <section className="panel">
+      <div className="row-card-head">
+        <h2><FileText aria-hidden="true" /> {organizationId ? t('Organization Audit Logs', 'የድርጅት ኦዲት መዝገቦች') : t('Platform Audit Logs', 'የመድረክ ኦዲት መዝገቦች')}</h2>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <span className="pill pill-accent"><Clock aria-hidden="true" /> 24h: {pulse24h}</span>
+          <span className="pill">7d: {pulse7d}</span>
+        </div>
+      </div>
+      <label style={{ maxWidth: 360, marginBottom: '0.875rem' }}>{t('Filter audit trail', 'የኦዲት መዝገብ አጣራ')}
+        <input value={actionFilter} onChange={e => setActionFilter(e.target.value)} placeholder={t('Action, actor, or summary', 'ተግባር፣ ፈጻሚ ወይም ማጠቃለያ')} />
+      </label>
+      {loading && <p role="status">{t('Loading audit events…', 'የኦዲት መዝገቦችን በመጫን ላይ…')}</p>}
+      {!loading && !filtered.length ? (
+        <p>{t('No audit events recorded for this scope yet.', 'ለዚህ ወሰን የኦዲት ክስተቶች ገና አልተመዘገቡም።')}</p>
+      ) : filtered.map(ev => (
+        <article className="row-card" key={ev.id}>
+          <div className="row-card-head">
+            <strong>{ev.action}</strong>
+            <span className={ev.severity === 'privileged' ? 'pill pill-accent' : 'pill'}>
+              {new Date(ev.occurred_at).toLocaleString()}
+            </span>
+          </div>
+          <p>{ev.summary}</p>
+          <p>{t('Actor', 'ፈጻሚ')}: {ev.actor_label}{ev.scope_label ? ` · ${ev.scope_label}` : ''}</p>
+        </article>
+      ))}
+    </section>
+  )
+}
+
+interface HealthOverview {
+  rls_coverage_pct?: number
+  latest_migration?: string
+  notification_queue_pending?: number
+  staff_2fa_adoption_pct?: number
+  latency_ms_series?: number[]
+  error_rate_series?: number[]
+  recent_privileged_events?: Array<{ id: string; action: string; occurred_at: string; summary: string }>
+}
+
+export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean }) {
+  const t = tr(am)
+  const [loading, setLoading] = useState(Boolean(api))
+  const [health, setHealth] = useState<HealthOverview>({})
+
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    setLoading(true)
+    void api.rpc('system_health_command', { p_action: 'overview', p_payload: {} }).then(res => {
+      if (!active) return
+      setLoading(false)
+      if (!res.error && res.data && typeof res.data === 'object') {
+        setHealth(res.data as HealthOverview)
+      }
+    })
+    return () => { active = false }
+  }, [api])
+
+  const rlsPct = health.rls_coverage_pct ?? 100
+  const mfaPct = health.staff_2fa_adoption_pct ?? 0
+  const queuePending = health.notification_queue_pending ?? 0
+
+  return (
+    <div className="exec-dash">
+      {loading && <p role="status">{t('Checking live system health…', 'የሲስተም ጤናን በመፈተሽ ላይ…')}</p>}
+
+      <div className="kpi-strip exec-kpi-strip">
+        <div className="kpi-tile health-tile">
+          <div className="exec-kpi-top">
+            <span>{t('RLS Coverage', 'የRLS ሽፋን')}</span>
+            <span className={rlsPct === 100 ? 'traffic-dot green' : 'traffic-dot red'} aria-label="status" />
+          </div>
+          <strong>{rlsPct}%</strong>
+        </div>
+        <div className="kpi-tile health-tile">
+          <div className="exec-kpi-top">
+            <span>{t('Latest Migration', 'የቅርብ ጊዜ ማይግሬሽን')}</span>
+            <span className="traffic-dot green" aria-label="status" />
+          </div>
+          <strong>{health.latest_migration ?? '—'}</strong>
+        </div>
+        <div className="kpi-tile health-tile">
+          <div className="exec-kpi-top">
+            <span>{t('Notification Queue', 'የማሳወቂያ ወረፋ')}</span>
+            <span className={queuePending === 0 ? 'traffic-dot green' : 'traffic-dot amber'} aria-label="status" />
+          </div>
+          <strong>{queuePending} {t('pending', 'በመጠባበቅ ላይ')}</strong>
+        </div>
+        <div className="kpi-tile health-tile">
+          <div className="exec-kpi-top">
+            <span>{t('Staff 2FA Adoption', 'የሠራተኞች 2FA አጠቃቀም')}</span>
+            <span className={mfaPct >= 80 ? 'traffic-dot green' : 'traffic-dot amber'} aria-label="status" />
+          </div>
+          <strong>{mfaPct}%</strong>
+        </div>
+      </div>
+
+      <div className="split-layout">
+        <section className="panel">
+          <div className="row-card-head">
+            <h2><HeartPulse aria-hidden="true" /> {t('PII-Free Telemetry Sparklines', 'ከግል መረጃ ነጻ የአፈጻጸም መለኪያዎች')}</h2>
+            <span className="pill"><ShieldCheck aria-hidden="true" /> {t('Zero PII', 'የግል መረጃ የለም')}</span>
+          </div>
+          <div className="row-card">
+            <div className="row-card-head">
+              <strong>{t('RPC Latency (ms)', 'የRPC ፍጥነት (ms)')}</strong>
+              {health.latency_ms_series?.length ? <Sparkline values={health.latency_ms_series} /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
+            </div>
+          </div>
+          <div className="row-card">
+            <div className="row-card-head">
+              <strong>{t('Error Rate (%)', 'የስህተት መጠን (%)')}</strong>
+              {health.error_rate_series?.length ? <Sparkline values={health.error_rate_series} color="var(--danger)" /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
+            </div>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="row-card-head">
+            <h2><Activity aria-hidden="true" /> {t('Recent Privileged Audit Pulse', 'የቅርብ ጊዜ ልዩ የኦዲት እንቅስቃሴ')}</h2>
+          </div>
+          {!health.recent_privileged_events?.length ? (
+            <div className="callout">
+              <AlertTriangle aria-hidden="true" /> {t('No privileged audit events recorded yet.', 'ልዩ የኦዲት ክስተቶች ገና አልተመዘገቡም።')}
+            </div>
+          ) : health.recent_privileged_events.map(ev => (
+            <div className="row-card" key={ev.id}>
+              <div className="row-card-head">
+                <strong>{ev.action}</strong>
+                <span className="pill">{new Date(ev.occurred_at).toLocaleString()}</span>
+              </div>
+              <p>{ev.summary}</p>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  )
+}

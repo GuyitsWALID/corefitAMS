@@ -15,7 +15,6 @@ import type { WalkthroughRole } from './walkthrough'
 type TabId =
   | 'account'
   | 'appearance'
-  | 'platform_users'
   | 'platform_policies'
   | 'programme_scope'
   | 'org_users'
@@ -23,23 +22,6 @@ type TabId =
   | 'branch_defaults'
   | 'coaching_defaults'
   | 'field_device'
-
-interface DirectoryUser {
-  id: string
-  name: string
-  email: string
-  org: string
-  role: 'system_administrator' | 'programme_lead' | 'organization_administrator' | 'head_coach' | 'performance_coach'
-  mfa: 'verified' | 'not_enabled'
-  status: 'active' | 'revoked'
-}
-
-const seedPlatformUsers: DirectoryUser[] = [
-  { id: 'u-1', name: 'Selamawit Bekele', email: 'selam.admin@corefit.et', org: 'Core Fit Platform', role: 'system_administrator', mfa: 'verified', status: 'active' },
-  { id: 'u-2', name: 'Dawit Girma', email: 'dawit.lead@corefit.et', org: 'Addis Ababa Programme', role: 'programme_lead', mfa: 'verified', status: 'active' },
-  { id: 'u-3', name: 'Mekdes Tadesse', email: 'mekdes@exampleacademy.et', org: 'Example Academy', role: 'organization_administrator', mfa: 'verified', status: 'active' },
-  { id: 'u-4', name: 'Yonas Alemu', email: 'yonas.coach@exampleacademy.et', org: 'Example Academy', role: 'head_coach', mfa: 'not_enabled', status: 'active' },
-]
 
 interface OrgStaffRow {
   id: string
@@ -49,12 +31,6 @@ interface OrgStaffRow {
   actions: string[]
   status: 'active' | 'revoked'
 }
-
-const seedOrgStaff: OrgStaffRow[] = [
-  { id: 'os-1', name: 'Mekdes Tadesse', role: 'organization_administrator', scope: 'Organization', actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'], status: 'active' },
-  { id: 'os-2', name: 'Yonas Alemu', role: 'head_coach', scope: 'Bole · Main pitch', actions: ['entry', 'finalize', 'register_athletes'], status: 'active' },
-  { id: 'os-3', name: 'Hanna Tesfaye', role: 'performance_coach', scope: 'Yeka · U16', actions: ['entry'], status: 'active' },
-]
 
 export default function Settings({
   api,
@@ -96,18 +72,14 @@ export default function Settings({
   const [passwordBusy, setPasswordBusy] = useState(false)
   const [passwordStatus, setPasswordStatus] = useState('')
 
-  // System Admin directory state
-  const [platformUsers, setPlatformUsers] = useState<DirectoryUser[]>(seedPlatformUsers)
-  const [userQuery, setUserQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState('all')
-  const [mfaFilter, setMfaFilter] = useState('all')
-  const [dirSyncNote, setDirSyncNote] = useState('')
+  // System Admin policy state
   const [transferDeadline, setTransferDeadline] = useState('72')
   const [privacyFloor, setPrivacyFloor] = useState('10')
   const [policyStatus, setPolicyStatus] = useState('')
 
-  // Org Admin staff state
-  const [orgStaff, setOrgStaff] = useState<OrgStaffRow[]>(seedOrgStaff)
+  // Org Admin staff state (live from staff_permission_command, no hardcoded seeds)
+  const [orgStaff, setOrgStaff] = useState<OrgStaffRow[]>([])
+  const [orgStaffLoading, setOrgStaffLoading] = useState(false)
   const [orgStaffStatus, setOrgStaffStatus] = useState('')
   const [orgDefaultLang, setOrgDefaultLang] = useState('en')
   const [orgDefaultCal, setOrgDefaultCal] = useState('gregory')
@@ -120,25 +92,29 @@ export default function Settings({
   const [defaultsStatus, setDefaultsStatus] = useState('')
 
   useEffect(() => {
-    if (walkthroughRole !== 'system_administrator' || tab !== 'platform_users') return
+    if (walkthroughRole !== 'organization_administrator' || tab !== 'org_users' || !target?.organization_id) return
     let active = true
-    void api.rpc('platform_user_command', { payload: { operation: 'list_users' } }).then(res => {
+    setOrgStaffLoading(true)
+    void api.rpc('staff_permission_command', {
+      payload: { operation: 'list_assignments', organization_id: target.organization_id }
+    }).then(res => {
       if (!active) return
-      if (!res.error && res.data && typeof res.data === 'object' && Array.isArray((res.data as { users?: DirectoryUser[] }).users)) {
-        setPlatformUsers((res.data as { users: DirectoryUser[] }).users)
-        setDirSyncNote(t('Live platform directory synced.', 'ቀጥታ የመድረክ ተጠቃሚዎች ዝርዝር ተመሳስሏል።'))
-      } else {
-        setDirSyncNote(t('Directory preview active (connect public.platform_user_command RPC for live cross-tenant directory).', 'የተጠቃሚዎች ዝርዝር ቅድመ እይታ ንቁ ነው።'))
+      setOrgStaffLoading(false)
+      if (!res.error && res.data && typeof res.data === 'object') {
+        const list = (res.data as { assignments?: Array<{ assignment_id?: string; id?: string; staff_name?: string; email?: string; role: string; scope_label?: string; actions?: string[]; status?: string }> }).assignments
+        if (Array.isArray(list)) {
+          setOrgStaff(list.map(a => ({
+            id: a.assignment_id ?? a.id ?? crypto.randomUUID(),
+            name: a.staff_name ?? a.email ?? t('Staff member', 'ሠራተኛ'),
+            role: a.role,
+            scope: a.scope_label ?? t('Organization', 'ድርጅት'),
+            actions: Array.isArray(a.actions) ? a.actions : [],
+            status: a.status === 'revoked' ? 'revoked' : 'active',
+          })))
+        }
       }
     })
     return () => { active = false }
-  }, [api, walkthroughRole, tab])
-
-  useEffect(() => {
-    if (walkthroughRole !== 'organization_administrator' || tab !== 'org_users' || !target?.organization_id) return
-    void api.rpc('staff_permission_command', {
-      payload: { operation: 'list_assignments', organization_id: target.organization_id }
-    }).then(() => {})
   }, [api, walkthroughRole, tab, target?.organization_id])
 
   const tabs: Array<{ id: TabId; label: string }> = [
@@ -147,7 +123,6 @@ export default function Settings({
   ]
   if (walkthroughRole === 'system_administrator') {
     tabs.push(
-      { id: 'platform_users', label: t('All Users', 'ሁሉም ተጠቃሚዎች') },
       { id: 'platform_policies', label: t('Platform Policies', 'የመድረክ ፖሊሲዎች') },
     )
   } else if (walkthroughRole === 'programme_lead') {
@@ -190,16 +165,6 @@ export default function Settings({
     }
   }
 
-  function togglePlatformRole(id: string, nextRole: 'programme_lead' | 'system_administrator') {
-    setPlatformUsers(list => list.map(u => u.id !== id ? u : { ...u, role: nextRole, status: 'active' }))
-    setDirSyncNote(t(`Updated role to ${roleLabel(nextRole, am)}.`, `ሚና ወደ ${roleLabel(nextRole, am)} ተቀይሯል።`))
-  }
-
-  function revokePlatformUser(id: string) {
-    setPlatformUsers(list => list.map(u => u.id !== id ? u : { ...u, status: 'revoked' }))
-    setDirSyncNote(t('Access revoked and recorded in audit log.', 'መዳረሻ ተሰርዟል እና በኦዲት መዝገብ ተመዝግቧል።'))
-  }
-
   function resetOrgStaffDefaults(id: string) {
     setOrgStaff(list => list.map(s => s.id !== id ? s : {
       ...s,
@@ -215,14 +180,6 @@ export default function Settings({
     setOrgStaff(list => list.map(s => s.id !== id ? s : { ...s, status: 'revoked', actions: [] }))
     setOrgStaffStatus(t('Staff access revoked immediately.', 'የሠራተኛ መዳረሻ ወዲያውኑ ተሰርዟል።'))
   }
-
-  const filteredPlatformUsers = platformUsers.filter(u => {
-    const q = userQuery.trim().toLowerCase()
-    if (q && !`${u.name} ${u.email} ${u.org}`.toLowerCase().includes(q)) return false
-    if (roleFilter !== 'all' && u.role !== roleFilter) return false
-    if (mfaFilter !== 'all' && u.mfa !== mfaFilter) return false
-    return true
-  })
 
   const isPlatformRole = walkthroughRole === 'system_administrator' || walkthroughRole === 'programme_lead'
   const activeRoleLabel = walkthroughRole ? roleLabel(walkthroughRole, am) : t('Unlinked staff account', 'ያልተገናኘ የሠራተኛ መለያ')
@@ -384,60 +341,6 @@ export default function Settings({
       </div>
     )}
 
-    {tab === 'platform_users' && walkthroughRole === 'system_administrator' && (
-      <section className="panel">
-        <div className="row-card-head">
-          <h2>{t('All Users · Platform Directory', 'ሁሉም ተጠቃሚዎች · የመድረክ ማውጫ')}</h2>
-          <span className="pill pill-accent">{t(`${filteredPlatformUsers.length} users`, `${filteredPlatformUsers.length} ተጠቃሚዎች`)}</span>
-        </div>
-        <p>{t('Search platform and organization users, manage Programme Lead or System Administrator roles, inspect 2FA compliance, and revoke access.', 'የመድረክ እና የድርጅት ተጠቃሚዎችን ይፈልጉ፣ የፕሮግራም መሪ ወይም ሲስተም አስተዳዳሪ ሚናዎችን ይመድቡ እና መዳረሻን ይሰርዙ።')}</p>
-        <div className="org-grid">
-          <label>{t('Search users', 'ተጠቃሚዎችን ፈልግ')}
-            <input value={userQuery} onChange={e => setUserQuery(e.target.value)} placeholder={t('Name, email, or organization', 'ስም፣ ኢሜይል ወይም ድርጅት')}/>
-          </label>
-          <label>{t('Role filter', 'የሚና ማጣሪያ')}
-            <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
-              <option value="all">{t('All roles', 'ሁሉም ሚናዎች')}</option>
-              <option value="system_administrator">{roleLabel('system_administrator', am)}</option>
-              <option value="programme_lead">{roleLabel('programme_lead', am)}</option>
-              <option value="organization_administrator">{roleLabel('organization_administrator', am)}</option>
-              <option value="head_coach">{roleLabel('head_coach', am)}</option>
-            </select>
-          </label>
-          <label>{t('2FA status', 'የ2FA ሁኔታ')}
-            <select value={mfaFilter} onChange={e => setMfaFilter(e.target.value)}>
-              <option value="all">{t('Any 2FA status', 'ማንኛውም የ2FA ሁኔታ')}</option>
-              <option value="verified">{t('Verified (AAL2)', 'ተረጋግጧል (AAL2)')}</option>
-              <option value="not_enabled">{t('Not enabled', 'አልነቃም')}</option>
-            </select>
-          </label>
-        </div>
-        {dirSyncNote && <p role="status">{dirSyncNote}</p>}
-        {filteredPlatformUsers.map(u => (
-          <article className="row-card" key={u.id}>
-            <div className="row-card-head">
-              <strong>{u.name} · {u.email}</strong>
-              <span className={u.status === 'active' ? 'pill pill-accent' : 'pill'}>
-                {u.status === 'active' ? roleLabel(u.role, am) : t('Revoked', 'ተሰርዟል')}
-              </span>
-            </div>
-            <p>{u.org} · 2FA: <strong>{u.mfa === 'verified' ? t('Verified', 'ተረጋግጧል') : t('Not enabled', 'አልነቃም')}</strong></p>
-            <div className="actions">
-              <button type="button" className="secondary" onClick={() => togglePlatformRole(u.id, 'programme_lead')}>
-                {t('Assign Programme Lead', 'የፕሮግራም መሪ መድብ')}
-              </button>
-              <button type="button" className="secondary" onClick={() => togglePlatformRole(u.id, 'system_administrator')}>
-                {t('Assign System Admin', 'ሲስተም አስተዳዳሪ መድብ')}
-              </button>
-              <button type="button" className="secondary" disabled={u.status === 'revoked'} onClick={() => revokePlatformUser(u.id)}>
-                {t('Revoke access', 'መዳረሻ ሰርዝ')}
-              </button>
-            </div>
-          </article>
-        ))}
-      </section>
-    )}
-
     {tab === 'platform_policies' && walkthroughRole === 'system_administrator' && (
       <div className="split-layout">
         <section className="panel">
@@ -470,6 +373,9 @@ export default function Settings({
           <h2>{t('Quick platform navigation', 'ፈጣን የመድረክ አሰሳ')}</h2>
           <p>{t('Jump directly to organization provisioning or platform retention and release gates.', 'በቀጥታ ወደ ድርጅቶች ወይም ወደ ማቆየት እና የልቀት ዝግጁነት ይሂዱ።')}</p>
           <div className="actions">
+            <button type="button" className="secondary" onClick={() => openView('users')}>
+              <Users aria-hidden="true"/>{t('Open Users Directory', 'የተጠቃሚዎች ማውጫ ክፈት')}<ArrowRight aria-hidden="true"/>
+            </button>
             <button type="button" className="secondary" onClick={() => openView('organizations')}>
               <Building2 aria-hidden="true"/>{t('Open Organizations', 'ድርጅቶችን ክፈት')}<ArrowRight aria-hidden="true"/>
             </button>
@@ -510,8 +416,11 @@ export default function Settings({
           <span className="pill pill-accent"><Users aria-hidden="true"/> {target?.organization_name}</span>
         </div>
         <p>{t('Inspect active staff assignments by branch/site/team, reset actions to role defaults, or revoke access immediately.', 'ንቁ የሠራተኛ ምደባዎችን ይመርምሩ፣ ወደ ነባሪ ሚና ይመልሱ ወይም መዳረሻን ወዲያውኑ ይሰርዙ።')}</p>
+        {orgStaffLoading && <p role="status">{t('Loading organization assignments…', 'የድርጅት ምደባዎችን በመጫን ላይ…')}</p>}
         {orgStaffStatus && <p role="status">{orgStaffStatus}</p>}
-        {orgStaff.map(member => (
+        {!orgStaffLoading && !orgStaff.length ? (
+          <p>{t('No active staff assignments returned yet. Invite staff from Invitations or configure roles in Staff assignments.', 'ንቁ የሠራተኛ ምደባዎች ገና አልተመለሱም።')}</p>
+        ) : orgStaff.map(member => (
           <article className="row-card" key={member.id}>
             <div className="row-card-head">
               <strong>{member.name}</strong>

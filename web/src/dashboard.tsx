@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUp, ArrowDown, CalendarDays, ClipboardCheck, ChartColumn, Users, History, Zap, SlidersHorizontal, X } from 'lucide-react'
@@ -6,6 +6,8 @@ import { defaults, library, loadLayout, scopeKey, widgets, type Layout, type Wid
 import { roleLabel, tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 import './dashboard.css'
+
+const ExecutiveDashboard = lazy(() => import('./executive-dashboard'))
 
 const icons = { calendar: CalendarDays, pending: ClipboardCheck, coverage: ChartColumn, overview: Users, activity: History, shortcuts: Zap }
 const widgetTitlesAm: Record<Widget, string> = {
@@ -228,6 +230,12 @@ export default function Dashboard({ api, organizationId, storageKey, scopes, tar
     </div>
 
     {(scopeRequired || (layout.scope && !row)) && <div className="callout" role="alert">{t('Your saved scope is unavailable. Choose another scope to show widgets.', 'የተቀመጠው ወሰን አይገኝም። ዊጀቶችን ለማየት ሌላ ወሰን ይምረጡ።')}</div>}
+
+    {row?.role === 'organization_administrator' && (
+      <Suspense fallback={null}>
+        <ExecutiveDashboard api={api} organizationId={organizationId} organizationName={scopes[0].organization_name} onNavigate={open} am={am} />
+      </Suspense>
+    )}
 
     <AnimatePresence>
       {editing && <>
