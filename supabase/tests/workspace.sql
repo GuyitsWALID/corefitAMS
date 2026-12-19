@@ -193,6 +193,8 @@ rollback to stage3_review;
 \ir ../migrations/20261213004200_governance_audit_and_health.sql
 \ir ../migrations/20261213004300_system_outlook_analytics.sql
 \ir analytics_governance_suite.sql
+\ir ../migrations/20261213004400_programme_lead_outlook.sql
+\ir programme_lead_outlook.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
