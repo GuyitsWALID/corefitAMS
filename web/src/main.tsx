@@ -110,6 +110,7 @@ interface WorkspaceOption {
   kind: WorkspaceKind
   label: string
   sublabel?: string
+  organizationId?: string
   assignmentId?: string
 }
 
@@ -226,7 +227,7 @@ function StepUpModal({
   const isSysAdmin = target?.kind === 'system_admin'
   return <dialog
     ref={ref}
-    className="admin-gate-modal step-up-modal"
+    className="modal-dialog admin-gate-modal step-up-modal"
     aria-labelledby="step-up-title"
     onCancel={e => { e.preventDefault(); if (!busy) onClose() }}
     onClick={e => { if (e.target === ref.current && !busy) onClose() }}
@@ -347,35 +348,32 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
       sublabel: t('Programme Oversight', 'የፕሮግራም ክትትል'),
     })
   }
-  const seenOrgs = new Set<string>()
   for (const row of rows) {
-    if (seenOrgs.has(row.organization_id)) continue
-    seenOrgs.add(row.organization_id)
     workspaceOptions.push({
-      id: row.organization_id,
+      id: row.assignment_id,
       kind: 'organization',
       label: row.organization_name,
-      sublabel: roleLabel(row.role, am),
+      sublabel: `${roleLabel(row.role, am)} · ${scopeLabel(row)}`,
+      organizationId: row.organization_id,
       assignmentId: row.assignment_id,
     })
   }
-  const organizations = new Map(workspaceOptions.map(opt => [opt.id, opt.label]))
 
   const current = rows.find(row => row.assignment_id === selected)
-  const org = (() => {
+  const activeOptionId = (() => {
     if (selected === 'platform:system_admin' && hasSystemAdminRole) return 'platform:system_admin'
     if (selected === 'platform:programme_lead' && hasProgrammeLeadRole) return 'platform:programme_lead'
     if (selected === 'platform') {
       if (portalMode === 'admin' && hasSystemAdminRole) return 'platform:system_admin'
       if (hasProgrammeLeadRole) return 'platform:programme_lead'
     }
-    if (current) return current.organization_id
+    if (current) return current.assignment_id
     if (!selected) {
       if (portalMode === 'admin' && hasSystemAdminRole) return 'platform:system_admin'
       if (hasSystemAdminRole) {
         // Strict Staff portal isolation: never auto-land in System Admin Workspace
         if (hasProgrammeLeadRole) return 'platform:programme_lead'
-        if (rows.length > 0) return rows[0].organization_id
+        if (rows.length > 0) return rows[0].assignment_id
         return ''
       }
       if (workspaceOptions.length === 1) return workspaceOptions[0].id
@@ -383,16 +381,23 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     return ''
   })()
 
-  const systemAdmin = org === 'platform:system_admin'
-  const programmeLead = org === 'platform:programme_lead'
+  const activeOption = workspaceOptions.find(opt => opt.id === activeOptionId)
+  const systemAdmin = activeOptionId === 'platform:system_admin'
+  const programmeLead = activeOptionId === 'platform:programme_lead'
   const platform = systemAdmin || programmeLead
+  const org = systemAdmin
+    ? 'platform:system_admin'
+    : programmeLead
+      ? 'platform:programme_lead'
+      : (activeOption?.organizationId ?? '')
   const platformLabel = systemAdmin
     ? t('System Admin Workspace', 'የሲስተም አስተዳዳሪ የሥራ ቦታ')
     : programmeLead
       ? t('Programme Lead Workspace', 'የፕሮግራም መሪ የሥራ ቦታ')
       : t('Core Fit platform', 'Core Fit መድረክ')
+  const activeWorkspaceLabel = activeOption?.label
   const scopes = platform ? [] : rows.filter(row => row.organization_id === org)
-  const target = platform ? undefined : (current ?? (scopes.length === 1 ? scopes[0] : undefined))
+  const target = platform ? undefined : rows.find(row => row.assignment_id === activeOptionId)
   const can = (action: string) => target && available(rows, target, action)
   const programmeId = roles.find(role => role.role === 'programme_lead')?.programme_id ?? null
   const platformTarget: WorkspaceAssignment = {
@@ -439,7 +444,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
 
   function requestWorkspaceSwitch(option: WorkspaceOption) {
     setSwitcherOpen(false)
-    if (option.id === org) return
+    if (option.id === activeOptionId) return
     if (option.kind === 'system_admin' || option.kind === 'programme_lead') {
       setStepUpTarget(option)
       return
@@ -674,7 +679,12 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   </>
   return <div className={compact ? 'shell compact' : 'shell'}>
     <aside>{renderNav(true)}</aside>
-    <dialog ref={drawer} aria-label="Navigation">
+    <dialog
+      ref={drawer}
+      className="nav-drawer"
+      aria-label="Navigation"
+      onClick={e => { if (e.target === drawer.current) drawer.current?.close() }}
+    >
       <button className="close" aria-label="Close navigation" onClick={() => drawer.current?.close()}><X/></button>
       {renderNav(false)}
     </dialog>
@@ -683,7 +693,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
         <button className="desktop" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></button>
         <button className="mobile" aria-label="Open navigation" onClick={() => drawer.current?.showModal()}><Menu/></button>
         <div className="breadcrumbs">
-          <span>{organizations.get(org) ?? t('Staff workspace', 'የሠራተኞች የሥራ ቦታ')}</span>
+          <span>{activeWorkspaceLabel ?? t('Staff workspace', 'የሠራተኞች የሥራ ቦታ')}</span>
           <ChevronRight aria-hidden="true" />
           <strong>{title}</strong>
         </div>
@@ -699,8 +709,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
                 onClick={() => setSwitcherOpen(v => !v)}
               >
                 {platform ? <ShieldCheck aria-hidden="true"/> : <Building2 aria-hidden="true"/>}
-                <span className="status-name">{organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</span>
-                {target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}
+                <span className="status-name">{activeWorkspaceLabel ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</span>
+                {target && <small title={`${roleLabel(target.role, am)} · ${scopeLabel(target)}`}>{roleLabel(target.role, am)} · {scopeLabel(target)}</small>}
                 <ChevronDown className={switcherOpen ? 'switcher-chevron open' : 'switcher-chevron'} aria-hidden="true"/>
               </button>
               <AnimatePresence>
@@ -714,9 +724,9 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
                     exit={{ opacity: 0, y: -6, scale: 0.97 }}
                     transition={{ type: 'spring', stiffness: 460, damping: 32 }}
                   >
-                    <div className="workspace-menu-head">{t('Workspaces', 'የሥራ ቦታዎች')}</div>
+                    <div className="workspace-menu-head">{t('Workspaces & scopes', 'የሥራ ቦታዎች እና ወሰኖች')}</div>
                     {workspaceOptions.map(opt => {
-                      const active = opt.id === org
+                      const active = opt.id === activeOptionId
                       const requiresStepUp = !active && (opt.kind === 'system_admin' || opt.kind === 'programme_lead')
                       return (
                         <button
@@ -724,6 +734,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
                           type="button"
                           role="menuitemradio"
                           aria-checked={active}
+                          data-workspace-id={opt.id}
+                          data-org-id={opt.organizationId}
                           className={active ? 'workspace-menu-item active' : 'workspace-menu-item'}
                           onClick={() => requestWorkspaceSwitch(opt)}
                         >
@@ -749,7 +761,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           ) : (
             <div className="status">
               {platform ? <ShieldCheck aria-hidden="true"/> : <Building2 aria-hidden="true"/>}
-              {organizations.size ? organizations.get(org) ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked', 'ድርጅት አልተገናኘም')}
+              {workspaceOptions.length ? activeWorkspaceLabel ?? t('Select workspace', 'የሥራ ቦታ ይምረጡ') : t('No organization linked', 'ድርጅት አልተገናኘም')}
               {target && <small title={scopeLabel(target)}>{scopeLabel(target)}</small>}
             </div>
           )}
@@ -759,29 +771,13 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
       </header>
       <main>
         <div className="page-head">
-          <span className="page-eyebrow">{organizations.get(org) ?? (platform ? platformLabel : t('Workspace', 'የሥራ ቦታ'))}</span>
+          <span className="page-eyebrow">{activeWorkspaceLabel ?? (platform ? platformLabel : t('Workspace', 'የሥራ ቦታ'))}</span>
           <h1>{title}</h1>
-        </div>
-        <div className="switchers">
-          {organizations.size > 1 && <label>{t('Workspace', 'የሥራ ቦታ')}<select aria-label={t('Workspace', 'የሥራ ቦታ')} value={org} onChange={event => {
-            const opt = workspaceOptions.find(o => o.id === event.target.value)
-            if (opt) requestWorkspaceSwitch(opt)
-          }}>
-            <option disabled value="">{t('Select workspace', 'የሥራ ቦታ ይምረጡ')}</option>
-            {workspaceOptions.map(opt => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
-          </select></label>}
-          {scopes.length > 1 && <label>{t('Assignment scope', 'የምደባ ወሰን')}<select aria-label={t('Assignment scope', 'የምደባ ወሰን')} value={target?.assignment_id ?? ''}
-            onChange={e => refresh(e.target.value)}>
-            <option disabled value="">{t('Select scope', 'ወሰን ይምረጡ')}</option>
-            {scopes.map(row => <option key={row.assignment_id} value={row.assignment_id}>
-              {roleLabel(row.role, am)} · {scopeLabel(row)}
-            </option>)}
-          </select></label>}
         </div>
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button className="secondary" onClick={enroll}>{t('Set up authenticator', 'አረጋጋጭ ያዋቅሩ')}</button>}
         {notice && <p role="status">{notice}</p>}
-        <motion.div key={view + ':' + org} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+        <motion.div key={view + ':' + activeOptionId} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
         {view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
         </Suspense> :
@@ -869,7 +865,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
             />
           </Suspense> :
           view === 'accept' && !platform ? <Accept api={api} finished={finish} am={am}/> :
-          organizations.size ? <section className="hero-card">
+          workspaceOptions.length ? <section className="hero-card">
           {target ? <>
             <div className="workspace-summary">
               <div>

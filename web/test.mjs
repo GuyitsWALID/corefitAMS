@@ -764,16 +764,24 @@ try {
   const other={...yeka,assignment_id:crypto.randomUUID(),organization_id:crypto.randomUUID(),organization_name:'Gym B',role:'organization_administrator',actions:[]}
   context={assignments:[bole,yeka,other]}
   await signIn('synthetic')
-  const workspace=()=>page.locator('.switchers select').first()
   const choose=async (label,value)=>{
+    await page.locator('.status-trigger').click()
+    await page.locator('.workspace-menu').waitFor()
+    const item=label==='Assignment scope'
+      ? page.locator(`.workspace-menu [data-workspace-id="${value}"]`)
+      : page.locator(`.workspace-menu [data-org-id="${value}"]`).first()
     await Promise.all([
       page.waitForResponse(r=>r.url().endsWith('get_workspace_context')),
-      page.getByRole('combobox',{name:label,exact:true}).selectOption(value)
+      item.click()
     ])
     await page.locator('aside').waitFor()
   }
-  await workspace().waitFor()
-  assert.equal(await workspace().locator('option').count(),3)
+  await page.locator('.status-trigger').waitFor()
+  assert.equal(await page.locator('.switchers').count(),0)
+  await page.locator('.status-trigger').click()
+  await page.locator('.workspace-menu').waitFor()
+  assert.equal(await page.locator('.workspace-menu [role="menuitemradio"]').count(),3)
+  await page.keyboard.press('Escape')
   await choose('Workspace',bole.organization_id)
   await page.locator('.walkthrough-dock').waitFor()
   assert.equal(await page.locator('.walkthrough-backdrop').count(),0)
@@ -839,6 +847,7 @@ try {
   await page.locator('.widget-grid').getByText('Assessment coverage').waitFor()
   assert.equal(await page.locator('.widget-grid').getByText('Assessment calendar').count(),0)
   assert.equal(await page.getByLabel('Landing page').inputValue(),'')
+  await click('Done')
   console.log('Dashboard layout, landing, scope revocation and reset passed')
   console.log('Notice history, filtering, read status and revoked task link passed')
   await choose('Workspace',other.organization_id)
@@ -903,7 +912,8 @@ try {
   context={assignments:[]}
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await see('Connect to your organization')
-  assert.equal(await page.locator('.switchers select').count(),0)
+  assert.equal(await page.locator('.switchers').count(),0)
+  assert.equal(await page.locator('.status-trigger').count(),0)
   const acceptCode=async ()=>{
     await page.getByLabel('Invitation code').fill(accept.request.secret)
     await click('Accept invitation')
@@ -1577,4 +1587,121 @@ try {
   assert(rpcCalls.audit_log_command >= 4, 'audit_log_command RPC was not called')
   assert(rpcCalls.system_health_command >= 1, 'system_health_command RPC was not called')
   console.log('Stage 3-10 live RPC contracts verified:', JSON.stringify(rpcCalls))
+
+  // Automated Mobile Responsiveness & Viewport Guardrail Verification (320 / 375 / 430 / 768 / 1280)
+  const respPage = await open(true)
+  const checkNoOverflow = async (label) => {
+    const metrics = await respPage.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }))
+    assert(
+      metrics.scrollWidth <= metrics.innerWidth + 1,
+      `Horizontal overflow on ${label}: scrollWidth=${metrics.scrollWidth} > innerWidth=${metrics.innerWidth}`
+    )
+  }
+
+  // 1. Auth screen + Admin Key Modal at 320px
+  await respPage.setViewportSize({ width: 320, height: 568 })
+  await respPage.getByText('Staff sign-in').waitFor()
+  await checkNoOverflow('Staff sign-in @ 320px')
+  await respPage.keyboard.press('Control+Shift+M')
+  await respPage.getByText('System Admin Access').waitFor()
+  await checkNoOverflow('Admin Key Modal @ 320px')
+  const adminModalRect = await respPage.locator('dialog.admin-gate-modal').evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return { width: r.width, height: r.height, right: r.right, iw: window.innerWidth, ih: window.innerHeight }
+  })
+  assert(adminModalRect.right <= adminModalRect.iw + 1 && adminModalRect.height <= adminModalRect.ih, 'Admin Key Modal exceeds 320x568 viewport')
+  await respPage.keyboard.press('Escape')
+
+  // 2. Dual-role session: test header bounds, Step-Up 2FA OTP slots at 320px, mobile drawer touch targets, KPI columns, charts & tables
+  expired = false
+  verified = true
+  required = true
+  user.factors = [{ id: 'factor', status: 'verified', factor_type: 'totp' }]
+  platform = { roles: [{ role: 'system_administrator', programme_id: null }, { role: 'programme_lead', programme_id: '11111111-1111-1111-1111-111111111111' }] }
+  await respPage.getByLabel('Staff email').fill(email)
+  await respPage.getByLabel('Password', { exact: true }).fill('synthetic')
+  await respPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await respPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await respPage.locator('.walkthrough-dock').count()) {
+    await respPage.getByRole('button', { name: 'Skip', exact: true }).click()
+    await respPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+
+  // Step-Up modal with 6 OTP boxes at 320px
+  await respPage.locator('.status-trigger').click()
+  await respPage.locator('.workspace-menu [role="menuitemradio"]', { hasText: 'System Admin Workspace' }).click()
+  await respPage.getByText('Verify System Admin Access').waitFor()
+  await checkNoOverflow('Step-Up 2FA Modal @ 320px')
+  const otpCheck = await respPage.evaluate(() => {
+    const modal = document.querySelector('dialog.step-up-modal')?.getBoundingClientRect()
+    const slots = [...document.querySelectorAll('dialog.step-up-modal .otp-slot')].map(s => s.getBoundingClientRect())
+    return {
+      modalRight: modal?.right ?? 0,
+      slotCount: slots.length,
+      allSlotsInside: slots.every(s => modal && s.left >= modal.left - 1 && s.right <= modal.right + 1 && s.width >= 28),
+      iw: window.innerWidth,
+    }
+  })
+  assert.equal(otpCheck.slotCount, 6)
+  assert(otpCheck.modalRight <= otpCheck.iw + 1 && otpCheck.allSlotsInside, 'OTP 6-box slots overflowed 320px Step-Up modal')
+  await respPage.locator('.step-up-modal').getByPlaceholder('Enter access key').fill('COREFIT-SYSADMIN')
+  await respPage.locator('.step-up-modal input[name="stepup-code"]').fill('123456')
+  await respPage.getByRole('button', { name: 'Verify & switch', exact: true }).click()
+  await respPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await respPage.locator('.walkthrough-dock').count()) {
+    await respPage.getByRole('button', { name: 'Skip', exact: true }).click()
+    await respPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+
+  // Header & Drawer & KPI strip checks across mobile, tablet, desktop
+  for (const vp of [
+    { width: 320, height: 568, expectedCols: 1 },
+    { width: 375, height: 812, expectedCols: 1 },
+    { width: 430, height: 932, expectedCols: 1 },
+    { width: 768, height: 1024, expectedCols: 2 },
+    { width: 1280, height: 800, expectedCols: 4 },
+  ]) {
+    await respPage.setViewportSize({ width: vp.width, height: vp.height })
+    await checkNoOverflow(`Executive Dashboard @ ${vp.width}px`)
+    const layoutCheck = await respPage.evaluate(() => {
+      const header = document.querySelector('header')?.getBoundingClientRect()
+      const right = document.querySelector('.header-right')?.getBoundingClientRect()
+      const kpi = document.querySelector('.kpi-strip')
+      const cols = kpi ? getComputedStyle(kpi).gridTemplateColumns.trim().split(/\s+/).length : 0
+      return {
+        headerFits: Boolean(header && right && right.right <= window.innerWidth + 1),
+        cols,
+      }
+    })
+    assert(layoutCheck.headerFits, `Header overflowed at ${vp.width}px`)
+    assert.equal(layoutCheck.cols, vp.expectedCols, `Expected ${vp.expectedCols} KPI cols at ${vp.width}px, got ${layoutCheck.cols}`)
+  }
+
+  // Mobile nav drawer touch target >=44px check + System Outlook segmented/table overflow check at 375px & 320px
+  await respPage.setViewportSize({ width: 375, height: 812 })
+  await respPage.getByRole('button', { name: 'Open navigation' }).click()
+  await respPage.locator('dialog.nav-drawer[open]').waitFor()
+  const drawerTouch = await respPage.evaluate(() => {
+    const btns = [...document.querySelectorAll('dialog.nav-drawer nav button')]
+    const closeBtn = document.querySelector('dialog.nav-drawer .close')
+    return {
+      minNavHeight: Math.min(...btns.map(b => b.getBoundingClientRect().height)),
+      closeHeight: closeBtn?.getBoundingClientRect().height ?? 0,
+    }
+  })
+  assert(drawerTouch.minNavHeight >= 44, `Drawer nav button height ${drawerTouch.minNavHeight} < 44px`)
+  assert(drawerTouch.closeHeight >= 44, `Drawer close button height ${drawerTouch.closeHeight} < 44px`)
+  await respPage.locator('dialog.nav-drawer').getByRole('button', { name: 'System Outlook & Talent ID' }).click()
+  await respPage.getByRole('heading', { name: 'System Outlook & Talent ID', level: 1 }).waitFor()
+  await checkNoOverflow('System Outlook Benchmark @ 375px')
+  await respPage.getByRole('button', { name: 'Talent Identification' }).click()
+  await respPage.locator('.quadrant-svg').waitFor()
+  await checkNoOverflow('System Outlook Talent ID & Shortlist Table @ 375px')
+  await respPage.setViewportSize({ width: 320, height: 568 })
+  await checkNoOverflow('System Outlook Talent ID & Shortlist Table @ 320px')
+  await respPage.close()
+  console.log('Mobile responsiveness checks passed across 320px, 375px, 430px, 768px, and 1280px viewports')
 } finally { await browser.close() }
