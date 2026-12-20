@@ -496,7 +496,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   const administrator = !platform && role === 'organization_administrator'
   const branchManager = !platform && role === 'branch_manager'
   const headCoach = !platform && role === 'head_coach'
-  const performanceCoach = !platform && !!target && !administrator && !branchManager && !headCoach
+  const performanceCoach = !platform && role === 'performance_coach'
   const manager = administrator && !!target?.actions.includes('manage_invitations')
 
   const layoutKey = keyFor(account, org)
@@ -548,7 +548,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     if (administrator) actions.push(['org_outlook', t('Org Outlook & Talent ID', 'የድርጅት ዕይታ እና ተሰጥኦ')])
     if (branchManager) actions.push(['branch_outlook', t('Branch Outlook', 'የቅርንጫፍ ዕይታ')])
     if (headCoach) actions.push(['squad_outlook', t('Squad Outlook', 'የቡድን ዕይታ')])
-    if (can('register_athletes') || branchManager || headCoach) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
+    if (can('register_athletes') || branchManager || headCoach || performanceCoach) actions.push(['athletes', t('Athletes', 'አትሌቶች')])
     if (can('entry') || can('finalize') || branchManager) actions.push(['events', t('Events & Capture', 'ክስተቶች እና ምዝገባ')])
     if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & Recovery', 'እድገት እና ማገገሚያ')])
     if (administrator || branchManager || headCoach || performanceCoach) actions.push(['protocols', t('Protocol Library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
@@ -840,11 +840,11 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'dashboard' && scopes.length > 0 ? <Suspense fallback={<p>{t('Loading dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
-          view === 'athletes' && (can('register_athletes') || branchManager || headCoach) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
+          view === 'athletes' && (can('register_athletes') || branchManager || headCoach || performanceCoach) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes api={api} account={account} target={target} canRegister={Boolean(can('register_athletes') || branchManager || administrator)} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
           view === 'protocols' && activeTarget ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
-          <ProtocolLibrary api={api} account={account} target={activeTarget} readOnly={branchManager} am={am}/>
+          <ProtocolLibrary api={api} account={account} target={activeTarget} readOnly={branchManager || performanceCoach} am={am}/>
         </Suspense> :
           view === 'events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
           <AssessmentEvents api={api} account={account} target={target} am={am}/>

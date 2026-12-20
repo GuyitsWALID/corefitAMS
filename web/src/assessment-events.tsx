@@ -179,6 +179,8 @@ export default function AssessmentEvents({ api, account, target, am }: {
   const deferredCount = active.roster.filter(r => r.attendance === 'present_deferred').length
   const absentCount = active.roster.filter(r => r.attendance === 'absent').length
 
+  const canFinalize = target.actions.includes('finalize') || target.role === 'organization_administrator'
+  const showFinalization = target.role !== 'performance_coach' || canFinalize
   const tabs: Array<['events' | 'offline' | 'attempts' | 'finalize', string]> = [
     ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
     ['offline', t('Offline & readiness', 'ከመስመር ውጭ እና ዝግጁነት')],
@@ -188,7 +190,7 @@ export default function AssessmentEvents({ api, account, target, am }: {
 
   return <>
     <div className="segmented" role="group" aria-label={t('Assessment event sections', 'የምዘና ክስተት ክፍሎች')} style={{ marginBottom: '1rem' }}>
-      {tabs.map(([id, label]) => (
+      {tabs.filter(([id]) => id !== 'finalize' || showFinalization).map(([id, label]) => (
         <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
           {section === id && <motion.span layoutId="events-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
           {label}
@@ -204,9 +206,9 @@ export default function AssessmentEvents({ api, account, target, am }: {
       <Suspense fallback={<p>{t('Loading station entry…', 'የጣቢያ ምዝገባ በመጫን ላይ…')}</p>}>
         <PhysicalAttempts api={api} orgId={target.organization_id} eventId={active.id} am={am} />
       </Suspense>
-    ) : section === 'finalize' ? (
+    ) : section === 'finalize' && showFinalization ? (
       <Suspense fallback={<p>{t('Loading finalization…', 'ማጠናቀቂያ በመጫን ላይ…')}</p>}>
-        <EventFinalization api={api} orgId={target.organization_id} eventId={active.id} canFinalize={target.actions.includes('finalize') || target.role === 'organization_administrator'} am={am} />
+        <EventFinalization api={api} orgId={target.organization_id} eventId={active.id} canFinalize={canFinalize} am={am} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">

@@ -246,6 +246,7 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
 
   const preview = items.find(p => p.id === previewId)
 
+  const fieldReference = readOnly && target.role === 'performance_coach'
   const tabs: Array<['catalogue' | 'scoring' | 'validation' | 'notices', string]> = [
     ['catalogue', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
     ['scoring', t('Structured entry & scoring', 'የተደራጀ ምዝገባ እና ውጤት')],
@@ -254,24 +255,24 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
   ]
 
   return <>
-    <div className="segmented" role="group" aria-label={t('Protocol library sections', 'የፕሮቶኮል ቤተ-መጻሕፍት ክፍሎች')} style={{ marginBottom: '1rem' }}>
+    {!fieldReference && <div className="segmented" role="group" aria-label={t('Protocol library sections', 'የፕሮቶኮል ቤተ-መጻሕፍት ክፍሎች')} style={{ marginBottom: '1rem' }}>
       {tabs.map(([id, label]) => (
         <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
           {section === id && <motion.span layoutId="protocol-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
           {label}
         </button>
       ))}
-    </div>
+    </div>}
 
-    {section === 'scoring' ? (
+    {!fieldReference && section === 'scoring' ? (
       <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
         <ScoringPreview api={api} orgId={target.organization_id} am={am} />
       </Suspense>
-    ) : section === 'validation' ? (
+    ) : !fieldReference && section === 'validation' ? (
       <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
         <ValidationExceptions api={api} orgId={target.organization_id} canReview={canAuthor || target.actions.includes('finalize')} am={am} />
       </Suspense>
-    ) : section === 'notices' ? (
+    ) : !fieldReference && section === 'notices' ? (
       <Suspense fallback={<p>{t('Loading release notices…', 'የሕትመት ማሳወቂያዎች በመጫን ላይ…')}</p>}>
         <LibraryNotices api={api} orgId={target.organization_id} protocols={items} am={am} onOpenProtocol={id => { setPreviewId(id); setSection('catalogue') }} />
       </Suspense>
@@ -280,14 +281,24 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
         {readOnly && (
           <div className="callout" style={{ marginBottom: '1rem' }}>
             <div className="row-card-head" style={{ marginBottom: '0.25rem' }}>
-              <strong><BookMarked aria-hidden="true" style={{ width: 15, height: 15, marginRight: 6, verticalAlign: 'text-bottom' }} />{t('Branch Testing Reference (Read-Only)', 'የቅርንጫፍ የምዘና ማጣቀሻ (የሚነበብ ብቻ)')}</strong>
+              <strong>
+                <BookMarked aria-hidden="true" style={{ width: 15, height: 15, marginRight: 6, verticalAlign: 'text-bottom' }} />
+                {target.role === 'performance_coach'
+                  ? t('Field Testing Reference (Read-Only)', 'የሜዳ ምዘና ማጣቀሻ (የሚነበብ ብቻ)')
+                  : t('Branch Testing Reference (Read-Only)', 'የቅርንጫፍ የምዘና ማጣቀሻ (የሚነበብ ብቻ)')}
+              </strong>
               <span className="pill">{t('Read-only', 'የሚነበብ ብቻ')}</span>
             </div>
             <p style={{ margin: 0 }}>
-              {t(
-                'Use this reference to verify required programme protocols, equipment checklists, and station setup instructions for your branch. Creating or editing protocols is managed by Organization Administrators and Head Coaches.',
-                'በቅርንጫፍዎ ውስጥ የሚያስፈልጉ የፕሮግራም ፕሮቶኮሎችን፣ የመሣሪያ ዝርዝሮችን እና የጣቢያ ዝግጅት መመሪያዎችን ለማረጋገጥ ይህንን ማጣቀሻ ይጠቀሙ። ፕሮቶኮሎችን መፍጠር ወይም ማስተካከል በድርጅት አስተዳዳሪዎች እና ዋና አሰልጣኞች ይከናወናል።'
-              )}
+              {target.role === 'performance_coach'
+                ? t(
+                  'Use this field guide to verify exact test distances, equipment setup rules, and attempt instructions trackside. Creating or editing protocols is managed by Organization Administrators and Head Coaches.',
+                  'በሜዳ ላይ ትክክለኛ የሙከራ ርቀቶችን፣ የመሣሪያ ዝግጅት ሕጎችን እና የሙከራ መመሪያዎችን ለማረጋገጥ ይህንን መመሪያ ይጠቀሙ።'
+                )
+                : t(
+                  'Use this reference to verify required programme protocols, equipment checklists, and station setup instructions for your branch. Creating or editing protocols is managed by Organization Administrators and Head Coaches.',
+                  'በቅርንጫፍዎ ውስጥ የሚያስፈልጉ የፕሮግራም ፕሮቶኮሎችን፣ የመሣሪያ ዝርዝሮችን እና የጣቢያ ዝግጅት መመሪያዎችን ለማረጋገጥ ይህንን ማጣቀሻ ይጠቀሙ። ፕሮቶኮሎችን መፍጠር ወይም ማስተካከል በድርጅት አስተዳዳሪዎች እና ዋና አሰልጣኞች ይከናወናል።'
+                )}
             </p>
           </div>
         )}
@@ -316,7 +327,7 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
           </select></label>
         </div>
 
-        {creating && (
+        {canAuthor && creating && (
           <div className="setup-step">
             <h3><BookMarked aria-hidden="true"/> {t('New local protocol draft', 'አዲስ አካባቢያዊ የፕሮቶኮል ረቂቅ')}</h3>
             <div className="org-grid">
