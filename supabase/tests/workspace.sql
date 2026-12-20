@@ -197,6 +197,16 @@ rollback to stage3_review;
 \ir programme_lead_outlook.sql
 \ir ../migrations/20261213004500_branch_manager_outlook.sql
 \ir branch_manager_outlook.sql
+\ir ../migrations/20261213004600_head_coach_outlook.sql
+\ir head_coach_outlook.sql
+-- Exercise earlier callers against the replacement commands too.
+\ir roster_import.sql
+\ir protocol_library.sql
+\ir finalization_corrections.sql
+\ir report_exports.sql
+\ir analytics_governance_suite.sql
+\ir programme_lead_outlook.sql
+\ir branch_manager_outlook.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
