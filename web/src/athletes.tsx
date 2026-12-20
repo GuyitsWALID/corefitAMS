@@ -54,10 +54,11 @@ type LookupOutcome =
   | { kind: 'possible_duplicate'; matched_ams: string }
   | { kind: 'clear' }
 
-export default function Athletes({ api, account, target, am, ethiopic }: {
+export default function Athletes({ api, account, target, canRegister = true, am, ethiopic }: {
   api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
+  canRegister?: boolean
   am: boolean
   ethiopic: boolean
 }) {
@@ -329,13 +330,18 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
     }
   }
 
-  const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history', string]> = [
-    ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
-    ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
-    ['transfers', t('Transfers', 'ዝውውሮች')],
-    ['import_roster', t('Import roster', 'ዝርዝር አስገባ')],
-    ['import_history', t('Import past results', 'ያለፉ ውጤቶችን አስገባ')],
-  ]
+  const tabs: Array<['roster' | 'consent' | 'transfers' | 'import_roster' | 'import_history', string]> = canRegister
+    ? [
+      ['roster', t('Registration & Roster', 'ምዝገባ እና ዝርዝር')],
+      ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
+      ['transfers', t('Transfers', 'ዝውውሮች')],
+      ['import_roster', t('Import roster', 'ዝርዝር አስገባ')],
+      ['import_history', t('Import past results', 'ያለፉ ውጤቶችን አስገባ')],
+    ]
+    : [
+      ['roster', t('Squad Roster & Profiles', 'የቡድን ዝርዝር እና መገለጫዎች')],
+      ['consent', t('Consent & Photo', 'ፈቃድ እና ፎቶ')],
+    ]
 
   return <>
   <div className="segmented" role="group" aria-label={t('Athlete module sections', 'የአትሌት ክፍሎች')} style={{ marginBottom: '1rem' }}>
@@ -379,8 +385,8 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
         onBack={() => setSelectedAthleteId(null)}
       />
     </Suspense>
-  ) : <div className="split-layout">
-    <section className="panel">
+  ) : <div className={canRegister ? 'split-layout' : 'stack'}>
+    {canRegister && <section className="panel">
       <div className="row-card-head">
         <h2>{t('Register athlete', 'አትሌት መዝግብ')}</h2>
         <span className="pill">{t('Local preview', 'አካባቢያዊ ቅድመ-እይታ')}</span>
@@ -474,7 +480,7 @@ export default function Athletes({ api, account, target, am, ethiopic }: {
           )}
         </div>
       </form>
-    </section>
+    </section>}
 
     <section className="panel">
       <div className="row-card-head">

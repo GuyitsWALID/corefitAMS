@@ -113,8 +113,21 @@ const cycles: Record<CycleId, {
   },
 }
 
-export default function ProgrammeReports({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
+export default function ProgrammeReports({
+  api,
+  target,
+  readOnly = false,
+  squadScoped = false,
+  am,
+}: {
+  api?: SupabaseClient
+  target: WorkspaceAssignment
+  readOnly?: boolean
+  squadScoped?: boolean
+  am: boolean
+}) {
   const t = tr(am)
+  const restricted = readOnly || squadScoped
   const [section, setSection] = useState<'overview' | 'templates' | 'privacy' | 'release'>('overview')
   const [cycle, setCycle] = useState<CycleId>('cycle-1')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
@@ -127,6 +140,8 @@ export default function ProgrammeReports({ api, target, am }: { api?: SupabaseCl
       payload: {
         operation: 'get_snapshot',
         organization_id: target.organization_id,
+        ...(squadScoped && target.branch_id ? { branch_id: target.branch_id } : {}),
+        ...(squadScoped && target.team_id ? { team_id: target.team_id } : {}),
         snapshot_id: cycle === 'cycle-1' ? '00000000-0000-0000-0000-000000000101' : '00000000-0000-0000-0000-000000000102'
       }
     }).then(res => {
@@ -136,46 +151,57 @@ export default function ProgrammeReports({ api, target, am }: { api?: SupabaseCl
       else if (Array.isArray(d.rows)) setLiveDistricts(d.rows)
     })
     return () => { active = false }
-  }, [api, target.organization_id, cycle])
+  }, [api, target.organization_id, target.branch_id, target.team_id, squadScoped, cycle])
 
   const activeCycle = cycles[cycle]
-  const districts = liveDistricts !== null ? liveDistricts : activeCycle.districts
+  const rawDistricts = liveDistricts !== null ? liveDistricts : activeCycle.districts
+  const districts = squadScoped ? rawDistricts.slice(0, 1) : rawDistricts
   const currentDistrict = districts.find(d => d.id === selectedDistrict) ?? districts[0]
 
   return <>
     <div className="segmented" role="group" aria-label={t('Programme report sections', 'የፕሮግራም ሪፖርት ክፍሎች')} style={{ marginBottom: '1rem' }}>
       <button type="button" aria-pressed={section === 'overview'} onClick={() => setSection('overview')}>
         {section === 'overview' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('District & citywide', 'ክፍለ ከተማ እና ከተማ አቀፍ')}
+        {squadScoped ? t('Assigned squad summary', 'የተመደበ ቡድን ማጠቃለያ') : t('District & citywide', 'ክፍለ ከተማ እና ከተማ አቀፍ')}
       </button>
       <button type="button" aria-pressed={section === 'templates'} onClick={() => setSection('templates')}>
         {section === 'templates' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
         {t('Report templates', 'የሪፖርት አብነቶች')}
       </button>
-      <button type="button" aria-pressed={section === 'privacy'} onClick={() => setSection('privacy')}>
-        {section === 'privacy' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Privacy & suppression', 'ግላዊነት እና መደበቅ')}
-      </button>
-      <button type="button" aria-pressed={section === 'release'} onClick={() => setSection('release')}>
-        {section === 'release' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Review & release', 'ግምገማ እና ልቀት')}
-      </button>
+      {!restricted && (
+        <button type="button" aria-pressed={section === 'privacy'} onClick={() => setSection('privacy')}>
+          {section === 'privacy' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+          {t('Privacy & suppression', 'ግላዊነት እና መደበቅ')}
+        </button>
+      )}
+      {!restricted && (
+        <button type="button" aria-pressed={section === 'release'} onClick={() => setSection('release')}>
+          {section === 'release' && <motion.span layoutId="rep-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+          {t('Review & release', 'ግምገማ እና ልቀት')}
+        </button>
+      )}
     </div>
 
     {section === 'templates' ? (
       <Suspense fallback={<p>{t('Loading report templates…', 'የሪፖርት አብነቶች በመጫን ላይ…')}</p>}>
         <ReportTemplates api={api} target={target} am={am}/>
       </Suspense>
-    ) : section === 'privacy' ? (
+    ) : section === 'privacy' && !restricted ? (
       <Suspense fallback={<p>{t('Loading privacy controls…', 'የግላዊነት ቁጥጥሮች በመጫን ላይ…')}</p>}>
         <ReportingPrivacy api={api} target={target} am={am}/>
       </Suspense>
-    ) : section === 'release' ? (
+    ) : section === 'release' && !restricted ? (
       <Suspense fallback={<p>{t('Loading review & release…', 'ግምገማ እና ልቀት በመጫን ላይ…')}</p>}>
         <ReportRelease api={api} target={target} am={am}/>
       </Suspense>
     ) : (
     <>
+    {restricted && (
+      <div className="callout" style={{ marginBottom: '1rem' }}>
+        <strong>{t('Assigned Squad Summary (Read-Only)', 'የተመደበ ቡድን ማጠቃለያ (የሚነበብ ብቻ)')}</strong>{' '}
+        {t('Showing coverage and report templates for your assigned squad. Privacy thresholds and official releases are managed by Organization Administrators and Programme Leads.', 'ለተመደቡበት ቡድን ሽፋን እና የሪፖርት አብነቶች ይታያሉ።')}
+      </div>
+    )}
     <div className="segmented" role="group" aria-label={t('Reporting window', 'የሪፖርት ጊዜ')} style={{ marginBottom: '1rem' }}>
       {(['cycle-1', 'cycle-2'] as CycleId[]).map(id => (
         <button key={id} type="button" aria-pressed={cycle === id} onClick={() => setCycle(id)}>

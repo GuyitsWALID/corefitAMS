@@ -37,6 +37,8 @@ export default function SystemOutlook({
   organizationName,
   branchId,
   branchName,
+  teamId,
+  squadMode = false,
   programmeId,
   programmeMode = false,
   am,
@@ -46,12 +48,15 @@ export default function SystemOutlook({
   organizationName?: string
   branchId?: string | null
   branchName?: string
+  teamId?: string | null
+  squadMode?: boolean
   programmeId?: string | null
   programmeMode?: boolean
   am: boolean
 }) {
   const t = tr(am)
-  const isBranch = Boolean(branchId)
+  const isSquad = Boolean(squadMode)
+  const isBranch = Boolean(branchId) || isSquad
   const isOrg = Boolean(organizationId)
   const [tab, setTab] = useState<'benchmark' | 'talent'>('benchmark')
   const [groupType, setGroupType] = useState<string | null>(isBranch ? 'cohort' : null)
@@ -89,13 +94,14 @@ export default function SystemOutlook({
   const basePayload = useMemo(() => ({
     ...(organizationId ? { organization_id: organizationId } : {}),
     ...(branchId ? { branch_id: branchId } : {}),
+    ...(teamId ? { team_id: teamId } : {}),
     ...(programmeId ? { programme_id: programmeId } : {}),
     protocol_code: protocol,
     protocol_key: protocol,
     method,
     age_band: ageBand === 'all' ? null : ageBand,
     sex: sex === 'all' ? null : sex,
-  }), [organizationId, branchId, programmeId, protocol, method, ageBand, sex])
+  }), [organizationId, branchId, teamId, programmeId, protocol, method, ageBand, sex])
 
   useEffect(() => {
     if (!api) return
@@ -164,6 +170,7 @@ export default function SystemOutlook({
       p_payload: {
         ...(organizationId ? { organization_id: organizationId } : {}),
         ...(branchId ? { branch_id: branchId } : {}),
+        ...(teamId ? { team_id: teamId } : {}),
         ...(programmeId ? { programme_id: programmeId } : {}),
         athlete_id: pt.athlete_id,
         include_identities: revealNames,
@@ -203,11 +210,13 @@ export default function SystemOutlook({
         </button>
         <button type="button" aria-pressed={tab === 'talent'} onClick={() => setTab('talent')}>
           {tab === 'talent' && <motion.span layoutId="outlook-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {isBranch
-            ? t('Branch Talent Identification', 'የቅርንጫፍ ተሰጥኦ መለያ')
-            : isOrg
-              ? t('Org Talent Identification', 'የድርጅት ተሰጥኦ መለያ')
-              : t('Talent Identification', 'የተሰጥኦ መለያ')}
+          {isSquad
+            ? t('Squad Talent & Z-Scores', 'የቡድን ተሰጥኦ እና Z-Scores')
+            : isBranch
+              ? t('Branch Talent Identification', 'የቅርንጫፍ ተሰጥኦ መለያ')
+              : isOrg
+                ? t('Org Talent Identification', 'የድርጅት ተሰጥኦ መለያ')
+                : t('Talent Identification', 'የተሰጥኦ መለያ')}
         </button>
       </div>
 
@@ -215,7 +224,7 @@ export default function SystemOutlook({
         <div className="row-card-head">
           <h3><SlidersHorizontal aria-hidden="true" /> {t('Compatible Protocol Filters', 'ተነጻጻሪ የፕሮቶኮል ማጣሪያዎች')}</h3>
           <span className="pill pill-accent">
-            {isBranch ? (branchName ?? t('Branch scope', 'የቅርንጫፍ ወሰን')) : isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
+            {isSquad ? (branchName ?? t('Squad scope', 'የቡድን ወሰን')) : isBranch ? (branchName ?? t('Branch scope', 'የቅርንጫፍ ወሰን')) : isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
           </span>
         </div>
         <div className="org-grid">
