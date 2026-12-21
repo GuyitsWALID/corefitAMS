@@ -93,6 +93,16 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 10.1 Build one read-only summary and a personal access request flow. (P79)
 
+## 11. Simplified Programme Lead workflow
+
+- [x] 11.1 Audit all role routes, stored examples, unconfirmed commands, charts and missing interfaces. Record baseline tests, concrete fixes and joint review handoff in [the frontend audit](programme-lead-audit.md).
+- [ ] 11.2 Replace runtime examples and simulated success with scoped reads and confirmed writes. Preserve reference data and isolated fixtures. Test loading, empty, denied, suppressed, error, retry and scope changes.
+- [ ] 11.3 Deliver Dashboard with next action, Assessment Library, Assessment Cycles, Organizations and Reports & Insights plus notifications/settings. Merge aggregate Outlook and remove Lead talent requests. Test authorized programme selection, blank or explicit template drafts, basics, instructions, measurement, scoring, validation, coach preview, approval, immutable publication and history.
+- [ ] 11.4 Configure participation, cohorts, dates, required and optional approved shared versions. Verify activation, duplicate handling, local-copy rejection, cross-programme denial and reload.
+- [ ] 11.5 Connect admin notices to authorized cycle details and coach events. Test version pinning, eligibility, attempts, offline reconciliation, finalization and unchanged coach permissions.
+- [ ] 11.6 Verify aggregate monitoring, exception counts, suppression, district attribution and authorized reports from finalized data. Assert no athlete identities or individual requests and verify release persistence.
+- [ ] 11.7 Run clean first sign-in through a genuine aggregate report with isolated synthetic records. Verify persistence across sessions, all role walkthroughs, English and Amharic, mobile at 375px, touch targets and regression coverage. Document provider-dependent checks separately.
+
 ## Evidence
 
 - 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.
@@ -168,3 +178,5 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - 10.1 npm run build and npm test passed (all 25 Playwright suites). Chrome verified Phase 2 athlete personal access request flow showing 18th birthday without automatic access, strict household sibling isolation (Hanna Tadesse Girma isolated from Samuel Tadesse Girma), submitting and rejecting a request keeping the read-only summary locked, and completing a verified identity transition unlocking one strictly read-only summary excluding editing controls, staff notes and sibling data. Reviewed deliver-phase2-athlete against P79. Local preview; server athlete account transition and identity verification APIs remain integration work.
 
 - 2.2, 4.1, 5.1 and 6.4 Performance Coach follow-up. npm run build and npm test passed with intercepted synthetic responses. Verified three navigation groups, seven pages, roster access without registration, hidden registration/import/transfer controls, read-only field guidance, hidden finalization without permission, and a 375px protocol layout. Full responsive suite passed at 320, 375, 430, 768 and 1280px. Reviewed permission and role gates. Provider authorization was outside this local check.
+
+- 11.1 At 5f7096a, npm run build and npm test passed with intercepted synthetic responses, including coach scope, dual-role navigation and responsive checks at 320, 375, 430, 768 and 1280px. Reviewed 44 files with RPC, storage or empty-handler matches against migrations through 0046. The audit distinguishes simulated success from confirmed data. Provider persistence and checkpoints 2–7 remain unverified.
