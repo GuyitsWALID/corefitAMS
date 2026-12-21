@@ -101,8 +101,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 ## 12. Checkpoint 2 — persistence and access
 
-- [ ] 12.1 Remove implicit programme creation and selection. Verify empty, single and multiple assignment states after reconnect.
-- [ ] 12.2 Require active AAL2 programme access on every resource path. Deny individual analytics to Programme Leads and regression-test the other five roles.
+- [x] 12.1 Remove implicit programme creation and selection. Verify empty, single and multiple assignment states after reconnect.
+- [x] 12.2 Require active AAL2 programme access on every resource path. Deny individual analytics to Programme Leads and regression-test the other five roles.
 
 ## 13. Checkpoint 3 — shared standards
 
@@ -130,6 +130,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 12.1–12.2 Migration 20261213004700 and [checkpoint 2 interfaces](programme-lead-audit.md#checkpoint-2-interface-changes). Passed `python supabase/tests/run.py` and final `python checks/workspace.py` with disposable PostgreSQL, synthetic Auth and the TypeScript workspace contract. programme_access.sql verifies a fresh session, AAL2, zero/one/two grants, revocation, inactive programme, selected versus actual owner on windows, cycles, snapshots, privacy and releases, and private function grants. Replayed lead, branch, head/performance coach, governance, window, release and export tests including six named/masked denials, announcement replay, multi-role export denial and successful release replacement. Reviewed stale scope and implicit grant paths. Provider reconnect and hosted delivery remain untested. Checkpoints 3–7 remain open.
 
 - 11.1–11.3 [Programme Lead audit](programme-lead-audit.md) records the clean replay, authenticated probes, workspace checks and interface gaps at 5f7096a. Joint review precedes checkpoint 2.
 

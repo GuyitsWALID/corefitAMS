@@ -4,6 +4,8 @@
 -- self-lockout prevention on revoke_platform_role, staff list_assignments, and
 -- system_health_command.
 savepoint analytics_governance_suite;
+insert into ams_private.programmes(name) values ('Governance test') returning id as governance_prog \gset
+select set_config('test.governance_prog', :'governance_prog', true);
 
 -- 1. Privilege checks
 select pg_temp.check_access(not has_function_privilege('anon', 'public.system_outlook_command(text,jsonb)', 'execute'));
@@ -230,10 +232,26 @@ begin
   perform public.platform_user_command('revoke_platform_role', jsonb_build_object(
     'user_id', v_sys2, 'role', 'system_administrator'
   ));
-  perform public.platform_user_command('assign_programme_lead', jsonb_build_object('user_id', v_sys2));
+  if to_regprocedure('ams_private.selected_programme(jsonb)') is not null then
+    begin
+      perform public.platform_user_command('assign_programme_lead',jsonb_build_object('user_id',v_sys2));
+      raise exception 'implicit assignment';
+    exception when sqlstate 'PT422' then assert sqlerrm='programme_selection_required'; end;
+    assert public.platform_user_command('assign_programme_lead',jsonb_build_object(
+      'programme_id',current_setting('test.governance_prog'),'email',' GOV-SYS2@example.invalid '
+    ))->>'user_id'=v_sys2::text;
+    begin
+      perform public.platform_user_command('revoke_platform_role',jsonb_build_object(
+        'user_id',v_sys2,'role','programme_lead'));
+      raise exception 'unscoped revocation';
+    exception when sqlstate 'PT422' then assert sqlerrm='programme_selection_required'; end;
+  end if;
+  perform public.platform_user_command('assign_programme_lead', jsonb_build_object('user_id', v_sys2,
+    'programme_id',current_setting('test.governance_prog')));
   progs := public.platform_user_command('list_programmes_and_leads');
   assert jsonb_array_length(progs->'programmes') >= 1;
-  perform public.platform_user_command('remove_programme_lead', jsonb_build_object('user_id', v_sys2));
+  perform public.platform_user_command('remove_programme_lead', jsonb_build_object('user_id', v_sys2,
+    'programme_id',current_setting('test.governance_prog')));
 
   -- Audit log & pulse reflect named_talent_id_access + role changes
   aud := public.audit_log_command('list_events', jsonb_build_object('event_type', 'named_talent_id_access'));

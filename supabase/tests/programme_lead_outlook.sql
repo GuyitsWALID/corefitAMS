@@ -164,7 +164,18 @@ begin
     raise exception 'programme lead should be denied non-enrolled athlete';
   exception when sqlstate 'PT403' then null; end;
 
-  -- AAL2-audited named Talent ID across enrolled orgs (16 athletes, zero from org_out)
+  if to_regprocedure('ams_private.selected_programme(jsonb)') is not null then
+    for i in 1..6 loop
+      begin
+        perform public.system_outlook_command(
+          (array['talent_quadrant','talent_shortlist','athlete_zscore_profile'])[1+(i-1)%3],
+          jsonb_build_object('protocol_id','sprint_pl_test','athlete_id',current_setting('test.pl_ath_big'),
+                             'include_identities',i>3));
+        raise exception 'individual view accepted';
+      exception when sqlstate 'PT403' then null; end;
+    end loop;
+  else
+  -- Historical AAL2-audited named Talent ID across enrolled orgs (16 athletes, zero from org_out)
   quad := public.system_outlook_command('talent_quadrant', jsonb_build_object(
     'protocol_id', 'sprint_pl_test', 'method_family', 'timing_gate', 'include_identities', true
   ));
@@ -180,6 +191,8 @@ begin
     'athlete_id', current_setting('test.pl_ath_big')::uuid, 'include_identities', true
   ));
   assert zprof->'athlete'->>'birth_quarter' = 'Q1';
+
+  end if;
 
   -- Live programme reports listing works via both RPCs
   reps := public.programme_snapshot_command(jsonb_build_object('operation', 'list_cycles_and_snapshots'));
@@ -222,7 +235,7 @@ reset role;
 select pg_temp.check_access((
   select count(*) from ams_private.audit_logs
    where actor_id = :'pl_lead' and event_type = 'named_talent_id_access'
-) = 3);
+) = case when to_regprocedure('ams_private.selected_programme(jsonb)') is null then 3 else 0 end);
 
 rollback to savepoint programme_lead_outlook;
 release savepoint programme_lead_outlook;

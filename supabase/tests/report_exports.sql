@@ -128,6 +128,25 @@ begin
   assert xls_dl->>'format' = 'xlsx';
 end $$;
 
+\if :{?scoped_programmes}
+-- Organization admin in another org plus a lead grant for the exporting club.
+reset role;
+insert into ams_private.programmes(name) values ('Export scope') returning id as export_prog \gset
+insert into ams_private.platform_assignments(user_id,role,programme_id)
+values (:'exp_out','programme_lead',:'export_prog');
+insert into ams_private.programme_participants(programme_id,organization_id,active)
+values (:'export_prog',:'exp_org',true);
+insert into auth.mfa_factors(user_id,status,factor_type) values (:'exp_out','verified','totp');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :'exp_out', true);
+select set_config('test.claims','{"aal":"aal2","amr":[{"method":"totp"}]}',true);
+do $$ begin
+  assert jsonb_array_length(public.get_platform_context()->'roles')=1;
+  perform public.report_export_command(jsonb_build_object('operation','generate_export',
+    'enrolment_id',current_setting('test.exp_enr'),'format','pdf'));
+  raise exception 'lead exported athlete';
+exception when sqlstate 'PT403' then null; end $$;
+\endif
 -- 3. Outside org user denied download
 select set_config('request.jwt.claim.sub', :'exp_out', true);
 do $$ begin
@@ -140,6 +159,7 @@ do $$ begin
   exception when sqlstate 'PT403' then null; end;
 end $$;
 
+select set_config('test.claims','{"aal":"aal1"}',true);
 -- 4. Revoking coach assignment denies downloading even the non-recovery Excel export (P39)
 select set_config('request.jwt.claim.sub', :'exp_adm', true);
 select public.staff_permission_command(jsonb_build_object(

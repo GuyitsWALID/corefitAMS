@@ -1,5 +1,18 @@
 # Programme Lead workflow audit
 
+## Checkpoint 2 interface changes
+
+Migration `supabase/migrations/20261213004700_programme_access.sql` supersedes the access findings below. No row cleanup or fictional programme provisioning. Existing assignments without a matching active programme are retained and excluded from lead context. Reconcile those records with a real programme before expecting access.
+
+- Refresh `get_platform_context()` on sign-in, reconnect and scope changes. It returns `{"roles":[{"role":"programme_lead","programme_id":"<uuid>"}]}` alongside any independent administrator role. No platform access returns `{"roles":[]}`. Platform roles require AAL2 with verified TOTP. Distinct programme IDs drive selection. One is implicit, multiple require an explicit `programme_id` even for direct resource lookups. Shared protocol catalogue and standards authority are independent of programme selection.
+- Send `programme_id` in `p_payload` for `system_outlook_command` and in `payload` for lead window management, snapshots, privacy and releases. Missing selection with multiple grants returns PT422 programme_selection_required. Foreign resources return PT403 forbidden. Clear stale results before retrying. Missing MFA on platform context returns PT403 mfa_required. All three talent actions are denied for leads, including masked requests. Existing System Administrator authority remains independent and takes precedence on multi-role accounts. Athlete exports still require separate organization access, including at download.
+- Aggregate response keys are unchanged. `enrolled_organizations` returns `{programmes:[{programme_id,name}],rows:[]}` for an empty assigned programme. `programme_reports` and `list_cycles_and_snapshots` return `{cycles:[{cycle_id,programme_id,cycle_label,protocol_code,metric_code,method,higher_is_better,status,snapshots:[{snapshot_id,version_number,status,frozen_at,city_metrics,district_metrics,release}]}]}` or `{cycles:[]}`. Window announcements by leads require an owned window and shared version. Reuse an occurrence only for the same window and version.
+- System Administrator `platform_user_command` requires an explicit programme for lead grants and removals. Use `assign_programme_lead` with `{programme_id,user_id}` or `{programme_id,email}` matching one confirmed user. Success returns `{assignment_id,user_id,role,programme_id,granted:true}`. `remove_programme_lead` takes `{programme_id,user_id}` and returns `{user_id,role,programme_id,revoked:true}`. `list_programmes_and_leads` returns `{programmes:[{programme_id,name,description,active,enrolled_org_count,enrolled_organizations,leads:[{assignment_id,user_id,email,display_name}]}]}`. Both count fields are numeric. The generic role form must supply a programme for lead changes.
+
+This checkpoint verifies authorization on disposable PostgreSQL. On-demand templates, activation, cycle-specific coverage and suppression of all aggregate previews remain pending. No hosted Auth, browser reconnect or provider delivery was exercised.
+
+## Historical baseline
+
 Checkpoint 1 at 5f7096a on main. Local inspection only. The simplified workflow supersedes automatic research provisioning in decision 29B / P74 and the earlier Programme Lead talent view. Apply TECHNICAL-HANDOFF.md and PRD P02, P20, P72, P75 and P84 with the new aggregate-only constraint. A published version defines how to measure. A cycle defines who participates, when and which versions are required.
 
 ## Observed on disposable PostgreSQL

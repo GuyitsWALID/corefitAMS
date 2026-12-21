@@ -19,6 +19,9 @@ insert into auth.sessions (id, user_id) values (:'s84_lead', :'s84_lead'), (:'s8
 insert into auth.mfa_factors (user_id, status, factor_type) values (:'s84_lead', 'verified', 'totp');
 
 select gen_random_uuid() as s84_prog \gset
+\if :{?scoped_programmes}
+insert into ams_private.programmes(id,name) values (:'s84_prog','Test programme');
+\endif
 insert into ams_private.platform_assignments (user_id, role, programme_id)
   values (:'s84_lead', 'programme_lead', :'s84_prog');
 
@@ -184,5 +187,8 @@ begin
 end $$;
 
 reset role;
+\if :{?scoped_programmes}
+\ir programme_access.sql
+\endif
 rollback to savepoint stage8_4;
 release savepoint stage8_4;
