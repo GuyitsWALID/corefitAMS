@@ -93,7 +93,45 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 10.1 Bind the authorized person to each athlete and revoke obsolete grants. (P79)
 
+## 11. Programme Lead checkpoint 1 — audit
+
+- [x] 11.1 Classify first-run data, research, fixtures and unknowns on a clean replay.
+- [x] 11.2 Trace public wrappers, role checks, writes and response shapes through reporting.
+- [x] 11.3 Run local checks, probe authorization and document gaps for joint review.
+
+## 12. Checkpoint 2 — persistence and access
+
+- [ ] 12.1 Remove implicit programme creation and selection. Verify empty, single and multiple assignment states after reconnect.
+- [ ] 12.2 Require active AAL2 programme access on every resource path. Deny individual analytics to Programme Leads and regression-test the other five roles.
+
+## 13. Checkpoint 3 — shared standards
+
+- [ ] 13.1 Support blank drafts and explicit template selection. Preserve existing work and verify draft round trips.
+- [ ] 13.2 Record government approval, lock published definitions and fork revisions. Exclude local copies from shared requirements.
+
+## 14. Checkpoint 4 — cycle configuration
+
+- [ ] 14.1 Bind eligible cohorts, enrolled organizations and baseline/retest windows to one authorized programme.
+- [ ] 14.2 Pin exact approved versions and required/optional flags. Validate dates and membership before atomic activation.
+
+## 15. Checkpoint 5 — delivery and measurement
+
+- [ ] 15.1 Queue deduplicated notices for eligible admins on activation and restrict reads to recipients. Verify delivery separately.
+- [ ] 15.2 Carry requirements into coach events and validated measurements. Test offline retries, consent, corrections and finalization permissions.
+
+## 16. Checkpoint 6 — aggregate reports
+
+- [ ] 16.1 Derive coverage and compatible pairs from eligible records and pinned versions. Verify attribution, exclusions and empty results.
+- [ ] 16.2 Apply primary and complementary suppression across reads and exports. Verify authorized, audited release and replacement.
+
+## 17. Checkpoint 7 — acceptance
+
+- [ ] 17.1 Replay clean sign-in through released aggregates using isolated fixtures and persisted IDs.
+- [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
+
 ## Evidence
+
+- 11.1–11.3 [Programme Lead audit](programme-lead-audit.md) records the clean replay, authenticated probes, workspace checks and interface gaps at 5f7096a. Joint review precedes checkpoint 2.
 
 - 1.1–1.3 local checks. Passed `python supabase/tests/run.py` and `python checks/workspace.py` with zero, exact one (contracts/staff-access.json) and multiple grants. Tested PostgreSQL date storage around Pagume 6 and New Year in three time zones with English, Amharic and fallback content. Reviewed invoker access and removed inherited libpq overrides. Calendar conversion is a client/integration check. Owner decision (2026-12-15): skip Docker local stack, treat linked `corefitAMS` (`dmqzffoqxztgvtjeaygl`, `eu-west-1`) as the sole active `production` database (`supabase/environments.json`, `supabase/scripts/target.py`, `supabase/tests/target_test.py`) with seeds blocked, and defer staging + cross-environment isolation testing (`supabase/tests/isolation.py`) until backend build completes. 1.3 stays open until staging and isolation checks run.
 
