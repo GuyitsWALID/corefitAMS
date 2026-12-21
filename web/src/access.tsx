@@ -309,7 +309,11 @@ function Verified({ api, session, onPortalDeny, children }: {
     if (typeof screen !== 'object' || !('context' in screen)) return
     const recheck = () => refresh(selected)
     window.addEventListener('focus', recheck)
-    return () => window.removeEventListener('focus', recheck)
+    window.addEventListener('online', recheck)
+    return () => {
+      window.removeEventListener('focus', recheck)
+      window.removeEventListener('online', recheck)
+    }
   }, [screen, selected])
   async function signOut() {
     setScreen('leaving')

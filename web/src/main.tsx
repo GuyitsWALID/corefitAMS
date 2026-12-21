@@ -20,7 +20,8 @@ import { LanguageSwitcher } from '@/components/ui/language-switcher'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
 import { roleLabel } from './i18n'
 import './style.css'
-import { available, scopeLabel, type WorkspaceAssignment } from './workspace'
+import { ProgrammeRecords } from './programme-records'
+import { available, scopeLabel } from './workspace'
 
 const actionIcons: Record<string, ComponentType> = {
   dashboard: LayoutDashboard,
@@ -366,7 +367,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   const current = rows.find(row => row.assignment_id === selected)
   const activeOptionId = (() => {
     if (selected === 'platform:system_admin' && hasSystemAdminRole) return 'platform:system_admin'
-    if (selected === 'platform:programme_lead' && hasProgrammeLeadRole) return 'platform:programme_lead'
+    if ((selected === 'platform:programme_lead' || selected?.startsWith('platform:programme_lead:')) && hasProgrammeLeadRole) return 'platform:programme_lead'
     if (selected === 'platform') {
       if (portalMode === 'admin' && hasSystemAdminRole) return 'platform:system_admin'
       if (hasProgrammeLeadRole) return 'platform:programme_lead'
@@ -403,18 +404,10 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   const scopes = platform ? [] : rows.filter(row => row.organization_id === org)
   const target = platform ? undefined : rows.find(row => row.assignment_id === activeOptionId)
   const can = (action: string) => target && available(rows, target, action)
-  const programmeId = roles.find(role => role.role === 'programme_lead')?.programme_id ?? null
-  const platformTarget: WorkspaceAssignment = {
-    assignment_id: org || 'platform',
-    organization_id: '00000000-0000-0000-0000-000000000000',
-    organization_name: platformLabel,
-    role: systemAdmin ? 'system_administrator' : 'programme_lead',
-    branch_id: null,
-    site_id: null,
-    team_id: null,
-    actions: [],
-  }
-  const activeTarget = target ?? (platform ? platformTarget : undefined)
+  const programmeIds = [...new Set(roles.flatMap(r =>
+    r.role === 'programme_lead' && r.programme_id ? [r.programme_id] : []))]
+  const choice = selected?.split(':')[2]
+  const programmeId = programmeIds.length === 1 ? programmeIds[0] : programmeIds.find(id => id === choice)
 
   const [switcherOpen, setSwitcherOpen] = useState(false)
   const switcherRef = useRef<HTMLDivElement>(null)
@@ -461,6 +454,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   useEffect(() => {
     let active = true
     async function loadNotices() {
+      if (!target) return
       const payload: Record<string, unknown> = { operation: 'list_notices' }
       if (target?.organization_id) payload.organization_id = target.organization_id
       if (target?.assignment_id) payload.assignment_id = target.assignment_id
@@ -477,18 +471,21 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   }, [api, account, target?.organization_id, target?.assignment_id])
   const items = history(liveNotices ?? notices ?? [], account, target)
   const unread = items.filter(item => !item.read_at && !read.has(item.id)).length
-  function markNotice(id: string) {
+  const [noticeError, setNoticeError] = useState(false)
+  async function markNotice(id: string) {
+    const { data, error } = await api.rpc('staff_notice_command', { payload: { operation: 'mark_read', notice_id: id } })
+    if (error || data?.notice_id !== id || typeof data.read_at !== 'string') return setNoticeError(true)
+    setNoticeError(false)
     mark(id)
-    setLiveNotices(curr => curr ? curr.map(n => n.id === id ? { ...n, read_at: n.read_at ?? new Date().toISOString() } : n) : curr)
-    void api.rpc('staff_notice_command', { payload: { operation: 'mark_read', notice_id: id } }).then(res => {
-      if (!res.error && res.data && typeof (res.data as { read_at?: string }).read_at === 'string') {
-        const readAt = (res.data as { read_at: string }).read_at
-        setLiveNotices(curr => curr ? curr.map(n => n.id === id ? { ...n, read_at: readAt } : n) : curr)
-      }
-    })
+    setLiveNotices(curr => curr ? curr.map(n => n.id === id ? { ...n, read_at: data.read_at } : n) : curr)
   }
   async function openNotice(item: Notice) {
-    await api.rpc('staff_notice_command', { payload: { operation: 'open_link', notice_id: item.id } })
+    const { data, error } = await api.rpc('staff_notice_command', { payload: { operation: 'open_link', notice_id: item.id } })
+    if (error || data?.authorized !== true || data.notice_id !== item.id ||
+        data.assignment_id !== item.assignment_id || data.required_action !== item.required_action) {
+      finish(t('This task is no longer available. Choose an authorized workspace.', 'ይህ ተግባር አይገኝም። የተፈቀደ የሥራ ቦታ ይምረጡ።'))
+      return
+    }
     refresh(item.assignment_id, item)
   }
 
@@ -536,7 +533,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   } else if (programmeLead) {
     actions.push(
       ['pl_dashboard', t('Dashboard', 'ዳሽቦርድ')],
-      ['pl_outlook', t('Programme Outlook & Talent ID', 'የፕሮግራም ዕይታ እና ተሰጥኦ')],
+      ['pl_outlook', t('Programme Outlook', 'የፕሮግራም ዕይታ')],
       ['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
       ['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')],
       ['enrolled_orgs', t('Enrolled Organizations', 'የተመዘገቡ ድርጅቶች')],
@@ -577,14 +574,14 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
 
   const [walkthroughOpen, setWalkthroughOpen] = useState(false)
   useEffect(() => {
-    if (!walkthroughRole) {
+    if (!walkthroughRole || (programmeLead && !programmeId)) {
       setWalkthroughOpen(false)
       return
     }
     if (!hasSeenWalkthrough(account, walkthroughRole)) {
       setWalkthroughOpen(true)
     }
-  }, [account, walkthroughRole])
+  }, [account, walkthroughRole, programmeLead, programmeId])
 
   function closeWalkthrough() {
     if (walkthroughRole) markWalkthroughSeen(account, walkthroughRole)
@@ -791,8 +788,20 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
         {enroll && scopes.some(r => r.role === 'organization_administrator') && <Reminder account={account} start={enroll}/>}
         {enroll && <button className="secondary" onClick={enroll}>{t('Set up authenticator', 'አረጋጋጭ ያዋቅሩ')}</button>}
         {notice && <p role="status">{notice}</p>}
-        <motion.div key={view + ':' + activeOptionId} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-        {view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
+        {programmeLead && programmeIds.length > 1 && <label>
+          {t('Programme', 'ፕሮግራም')}
+          <select style={{ minHeight: 44, maxWidth: '100%' }} value={programmeId ?? ''}
+            onChange={e => refresh('platform:programme_lead:' + e.target.value)}>
+            <option value="" disabled>{t('Choose a programme', 'ፕሮግራም ይምረጡ')}</option>
+            {programmeIds.map(id => <option key={id} value={id}>{id}</option>)}
+          </select>
+        </label>}
+        <motion.div key={view + ':' + activeOptionId + ':' + programmeId} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+        {programmeLead && !programmeId && !['notifications', 'settings'].includes(view) ?
+          <p role="status">{t('Select an assigned programme to continue.', 'ለመቀጠል የተመደቡበትን ፕሮግራም ይምረጡ።')}</p> :
+          programmeLead && programmeId && (view === 'protocols' || view === 'reports') ?
+          <ProgrammeRecords api={api} programmeId={programmeId} view={view} am={am}/> :
+          view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
         </Suspense> :
           view === 'pl_dashboard' && programmeLead ? <Suspense fallback={<p>{t('Loading programme dashboard…', 'የፕሮግራም ዳሽቦርድ በመጫን ላይ…')}</p>}>
@@ -820,13 +829,13 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           <BranchStaff api={api} target={target} am={am}/>
         </Suspense> :
           view === 'programmes' && systemAdmin ? <Suspense fallback={<p>{t('Loading programmes…', 'ፕሮግራሞችን በመጫን ላይ…')}</p>}>
-          <ProgrammesLeads api={api} onNavigate={open} am={am}/>
+          <ProgrammesLeads api={api} am={am}/>
         </Suspense> :
           view === 'escalations' && systemAdmin ? <Suspense fallback={<p>{t('Loading transfer escalations…', 'የዝውውር ጉዳዮችን በመጫን ላይ…')}</p>}>
           <TransferEscalations api={api} am={am}/>
         </Suspense> :
           view === 'users' && systemAdmin ? <Suspense fallback={<p>{t('Loading platform users…', 'ተጠቃሚዎችን በመጫን ላይ…')}</p>}>
-          <PlatformUsers api={api} am={am}/>
+          <PlatformUsers api={api} manageLeads={() => open('programmes')} am={am}/>
         </Suspense> :
           view === 'audit' && systemAdmin ? <Suspense fallback={<p>{t('Loading audit logs…', 'የኦዲት መዝገቦችን በመጫን ላይ…')}</p>}>
           <AuditLogs api={api} am={am}/>
@@ -843,8 +852,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'athletes' && (can('register_athletes') || branchManager || headCoach || performanceCoach) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
           <Athletes api={api} account={account} target={target} canRegister={Boolean(can('register_athletes') || branchManager || administrator)} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
-          view === 'protocols' && activeTarget ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
-          <ProtocolLibrary api={api} account={account} target={activeTarget} readOnly={branchManager || performanceCoach} am={am}/>
+          view === 'protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
+          <ProtocolLibrary api={api} account={account} target={target} readOnly={branchManager || performanceCoach} am={am}/>
         </Suspense> :
           view === 'events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
           <AssessmentEvents api={api} account={account} target={target} am={am}/>
@@ -852,8 +861,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan api={api} target={target} am={am}/>
         </Suspense> :
-          view === 'reports' && activeTarget && (systemAdmin || programmeLead || administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
-          <ProgrammeReports api={api} target={activeTarget} readOnly={headCoach} squadScoped={headCoach} am={am}/>
+          view === 'reports' && target && (administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
+          <ProgrammeReports api={api} target={target} readOnly={headCoach} squadScoped={headCoach} am={am}/>
         </Suspense> :
           view === 'staff_invites' && manager && target ? <Suspense fallback={<p>{t('Loading staff & invitations…', 'ሠራተኞች እና ግብዣዎች በመጫን ላይ…')}</p>}>
           <StaffInvitations api={api} account={account} target={target} am={am} initialTab={staffTab}/>
@@ -861,13 +870,15 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
           <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('dashboard')}/>
         </Suspense> :
-          view === 'retention' && (administrator || systemAdmin) && activeTarget ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
-          <RetentionDeletion api={api} target={activeTarget} am={am}/>
+          view === 'retention' && systemAdmin ? <p role="status">{t('Retention requests require an organization workspace.', 'የማቆያ ጥያቄዎች የድርጅት የሥራ ቦታ ይፈልጋሉ።')}</p> :
+          view === 'retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>
+          <RetentionDeletion api={api} target={target} am={am}/>
         </Suspense> :
           view === 'organizations' && systemAdmin ? <Suspense fallback={<p>{t('Loading organizations…', 'ድርጅቶች በመጫን ላይ…')}</p>}><Organizations api={api} am={am}/></Suspense> :
           view === 'identity' && systemAdmin ? <Suspense fallback={<p>{t('Loading identity resolution…', 'የማንነት ውሳኔ በመጫን ላይ…')}</p>}><IdentityResolution api={api} am={am}/></Suspense> :
           view === 'notifications' ? <Suspense fallback={<p role="status">{t('Loading notifications…', 'ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-            <Notifications api={api} account={account} items={items} read={read} connected={noticeConnected}
+            {noticeError && <p role="alert">{t('Could not mark this notice as read.', 'ማሳወቂያውን እንደተነበበ ምልክት ማድረግ አልተቻለም።')}</p>}
+            <Notifications api={api} account={account} items={items} read={read} connected={!!target && noticeConnected}
               mark={markNotice} open={item => { void openNotice(item) }} am={am}/>
           </Suspense> :
           view === 'settings' ? <Suspense fallback={<p>{t('Loading settings…', 'ቅንብሮች በመጫን ላይ…')}</p>}>
@@ -876,6 +887,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
               account={account}
               email={email}
               roles={roles}
+              programmeId={programmeLead ? programmeId : undefined}
               target={target}
               scopes={scopes}
               walkthroughRole={walkthroughRole}

@@ -1,3 +1,4 @@
+import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertCircle, ArrowRight, BarChart3, CheckCircle2 } from 'lucide-react'
@@ -27,12 +28,12 @@ export interface ActionQueueItem {
 }
 
 function defaultTargetView(item: ActionQueueItem, scope: 'system' | 'programme' | 'org'): string {
-  if (item.target_view) return item.target_view
+  if (scope !== 'programme' && item.target_view) return item.target_view
   const kind = item.kind ?? item.type ?? ''
   if (scope === 'programme') {
-    if (kind === 'enrolled_orgs' || kind === 'behind_organizations') return 'enrolled_orgs'
-    if (kind === 'pending_releases' || kind === 'report_release') return 'reports'
-    if (kind === 'protocol_review' || kind === 'testing_windows') return 'protocols'
+    if (kind === 'orgs_behind_window' || kind === 'enrolled_orgs' || kind === 'behind_organizations') return 'enrolled_orgs'
+    if (kind === 'pending_report_releases' || kind === 'pending_releases' || kind === 'report_release') return 'reports'
+    if (kind === 'draft_protocols' || kind === 'protocol_review' || kind === 'testing_windows') return 'protocols'
     return 'pl_outlook'
   }
   const isOrg = scope === 'org'
@@ -65,6 +66,7 @@ export default function ExecutiveDashboard({
   const t = tr(am)
   const isOrg = Boolean(organizationId)
   const scope: 'system' | 'programme' | 'org' = isOrg ? 'org' : programmeMode ? 'programme' : 'system'
+  const [problem, setProblem] = useState<Problem | null>(null)
   const [loading, setLoading] = useState(Boolean(api))
   const [kpis, setKpis] = useState<ExecutiveKpi[]>([])
   const [trend, setTrend] = useState<ActivityPoint[]>([])
@@ -73,6 +75,7 @@ export default function ExecutiveDashboard({
   useEffect(() => {
     let active = true
     if (!api) return
+    setProblem(null)
     setLoading(true)
     const p_payload: Record<string, unknown> = {}
     if (organizationId) p_payload.organization_id = organizationId
@@ -83,7 +86,9 @@ export default function ExecutiveDashboard({
     }).then(res => {
       if (!active) return
       setLoading(false)
-      if (res.error || !res.data || typeof res.data !== 'object') return
+      const issue = readProblem(res)
+      if (issue) return setProblem(issue)
+      if (![res.data.kpis, res.data.activity_trend, res.data.action_queue].every(Array.isArray)) return setProblem('failed')
       const data = res.data as {
         kpis?: ExecutiveKpi[]
         activity_trend?: ActivityPoint[]
@@ -96,31 +101,21 @@ export default function ExecutiveDashboard({
     return () => { active = false }
   }, [api, organizationId, programmeId])
 
-  const displayKpis: ExecutiveKpi[] = kpis.length ? kpis : scope === 'programme' ? [
-    { key: 'enrolled_orgs', label: t('Enrolled Orgs & Districts', 'የተመዘገቡ ድርጅቶች እና ክፍለ ከተሞች'), value: 0, sparkline: [] },
-    { key: 'eligible_cov', label: t('Eligible Athletes & Coverage %', 'ብቁ አትሌቶች እና ሽፋን %'), value: '0%', sparkline: [] },
-    { key: 'paired_retest', label: t('Paired Baseline→Retest Rate %', 'የተጣመረ ድጋሚ ሙከራ %'), value: '0%', sparkline: [] },
-    { key: 'protocols_releases', label: t('Published Protocols & Releases', 'የታተሙ ፕሮቶኮሎች እና ልቀቶች'), value: 0, sparkline: [] },
-  ] : [
-    { key: 'athletes', label: isOrg ? t('Active Athletes', 'ንቁ አትሌቶች') : t('Total Active Athletes', 'ጠቅላላ ንቁ አትሌቶች'), value: 0, sparkline: [] },
-    { key: 'tested', label: t('Assessed This Cycle', 'በዚህ ዙር የተመዘኑ'), value: 0, sparkline: [] },
-    { key: 'retest', label: t('Paired Retest Coverage', 'የድጋሚ ሙከራ ሽፋን'), value: '0%', sparkline: [] },
-    { key: 'orgs', label: isOrg ? t('Active Branches', 'ንቁ ቅርንጫፎች') : t('Active Organizations', 'ንቁ ድርጅቶች'), value: 0, sparkline: [] },
-  ]
+  if (loading) return <p role="status">{t('Loading metrics…', 'መለኪያዎችን በመጫን ላይ…')}</p>
+  if (problem) return <ReadProblem problem={problem} am={am}/>
+  if (!kpis.length && !trend.length && !queue.length) return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
 
   return (
     <div className="exec-dash">
-      {loading && <p role="status">{t('Loading live executive metrics…', 'ቀጥታ የአፈጻጸም መለኪያዎችን በመጫን ላይ…')}</p>}
-
       <div className="kpi-strip exec-kpi-strip">
-        {displayKpis.slice(0, 4).map((item, idx) => (
+        {kpis.slice(0, 4).map((item, idx) => (
           <div className="kpi-tile exec-kpi-tile" key={item.id ?? item.key ?? `kpi-${idx}`}>
             <div className="exec-kpi-top">
               <span>{item.label}</span>
               {item.delta && <small className="exec-kpi-delta">{item.delta}</small>}
             </div>
             <div className="exec-kpi-bottom">
-              <strong>{item.value ?? 0}</strong>
+              <strong>{item.value ?? '—'}</strong>
               {Array.isArray(item.sparkline) && item.sparkline.length > 1 && <Sparkline values={item.sparkline} />}
             </div>
             {item.sublabel && <p className="exec-kpi-sublabel">{item.sublabel}</p>}
@@ -133,7 +128,7 @@ export default function ExecutiveDashboard({
           <div className="row-card-head">
             <h2>{isOrg ? t(`${organizationName ?? 'Organization'} Monthly Activity`, 'የድርጅት ወርሃዊ እንቅስቃሴ') : scope === 'programme' ? t('Programme Monthly Activity', 'የፕሮግራም ወርሃዊ እንቅስቃሴ') : t('City-Wide Monthly Activity', 'ከተማ አቀፍ ወርሃዊ እንቅስቃሴ')}</h2>
             <button type="button" className="secondary" onClick={() => onNavigate(isOrg ? 'org_outlook' : scope === 'programme' ? 'pl_outlook' : 'outlook')}>
-              <BarChart3 aria-hidden="true" />{t('Open Outlook & Talent ID', 'Outlook & Talent ID ክፈት')}
+              <BarChart3 aria-hidden="true" />{programmeMode ? t('Open Programme Outlook', 'የፕሮግራም ዕይታ ክፈት') : t('Open Outlook & Talent ID', 'Outlook & Talent ID ክፈት')}
             </button>
           </div>
           <p>{t('Comparable finalized assessments recorded per month across active testing windows.', 'በንቁ የምዘና ጊዜያት በየወሩ የተመዘገቡ የተጠናቀቁ ምዘናዎች።')}</p>

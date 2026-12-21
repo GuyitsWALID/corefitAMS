@@ -18,14 +18,13 @@ interface Choices {
   push: boolean
 }
 
-function readChoices(key: string): Choices {
-  const fallback: Choices = { email: [], summary:'Off', push:false }
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    if (saved && Array.isArray(saved.email) && ['Off','Daily','Weekly'].includes(saved.summary))
-      return { email: categories.filter(c=>saved.email.includes(c)), summary:saved.summary, push:saved.push===true }
-  } catch { return fallback }
-  return fallback
+function confirmedChoices(data: unknown): Choices | null {
+  if (!data || typeof data !== 'object' || !('optional_categories' in data) ||
+      !Array.isArray(data.optional_categories) || !('push_enabled' in data) ||
+      typeof data.push_enabled !== 'boolean' || !('summary' in data) ||
+      !['none', 'daily', 'weekly'].includes(String(data.summary))) return null
+  const selected = data.optional_categories
+  return { email: categories.filter(c => selected.includes(c)), summary: fromBackendSummary(data.summary), push: data.push_enabled }
 }
 
 const labelsEn = {entry:'Record attempts', finalize:'Finalize results', manage_invitations:'Staff invitations'}
@@ -52,8 +51,8 @@ function fromBackendSummary(s: unknown): Schedule {
 export default function Notifications({ api, account, items, connected, read, mark, open, am = false }: Props) {
   const t = tr(am)
   const labels = am ? labelsAm : labelsEn
-  const key = 'ams:notifications:' + account
-  const [choices, setChoices] = useState(() => readChoices(key))
+  const [choices, setChoices] = useState<Choices>({ email: [], summary: 'Off', push: false })
+  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'failed'>('loading')
   const [permission, setPermission] = useState(() =>
     'Notification' in window && 'PushManager' in window ? Notification.permission : 'unsupported')
   const [requesting, setRequesting] = useState(false)
@@ -64,46 +63,35 @@ export default function Notifications({ api, account, items, connected, read, ma
     let active = true
     async function loadPrefs() {
       const res = await api!.rpc('staff_notice_command', { payload: { operation: 'get_preferences' } })
-      if (!active || res.error || !res.data || typeof res.data !== 'object') return
-      const data = res.data as {
-        optional_categories?: unknown
-        summary?: unknown
-        push_enabled?: unknown
-      }
-      const next: Choices = {
-        email: Array.isArray(data.optional_categories)
-          ? categories.filter(c => (data.optional_categories as unknown[]).includes(c))
-          : [],
-        summary: fromBackendSummary(data.summary),
-        push: data.push_enabled === true
-      }
+      if (!active) return
+      const next = !res.error && confirmedChoices(res.data)
+      if (!next) return setState('failed')
       setChoices(next)
-      try { sessionStorage.setItem(key, JSON.stringify(next)) } catch { /* cache optional */ }
+      setState('ready')
     }
     void loadPrefs()
     return () => { active = false }
-  }, [api, key])
+  }, [api, account])
 
-  function change(update: Partial<Choices>) {
+  async function change(update: Partial<Choices>) {
+    if (!api || state !== 'ready') return
     const next = {...choices,...update}
-    setChoices(next)
-    try {
-      sessionStorage.setItem(key,JSON.stringify(next))
-      setMessage(t('Saved in this tab.', 'በዚህ ትር ውስጥ ተቀምጧል።'))
-    } catch { setMessage(t('Unable to save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።')) }
-    if (api) {
-      void api.rpc('staff_notice_command', {
-        payload: {
-          operation: 'save_preferences',
-          optional_enabled: next.email.length > 0,
-          optional_categories: next.email,
-          push_enabled: next.push,
-          summary: toBackendSummary(next.summary)
-        }
-      }).then(res => {
-        if (!res.error) setMessage(t('Preferences saved to your account.', 'ምርጫዎች ወደ መለያዎ ተቀምጠዋል።'))
-      })
-    }
+    setState('saving')
+    setMessage('')
+    const res = await api.rpc('staff_notice_command', {
+      payload: {
+        operation: 'save_preferences',
+        optional_enabled: next.email.length > 0,
+        optional_categories: next.email,
+        push_enabled: next.push,
+        summary: toBackendSummary(next.summary)
+      }
+    })
+    const saved = !res.error && confirmedChoices(res.data)
+    setState('ready')
+    if (!saved) return setMessage(t('Could not save preferences.', 'ምርጫዎችን ማስቀመጥ አልተቻለም።'))
+    setChoices(saved)
+    setMessage(t('Preferences saved to your account.', 'ምርጫዎች ወደ መለያዎ ተቀምጠዋል።'))
   }
   async function optIn() {
     setRequesting(true)
@@ -142,7 +130,9 @@ export default function Notifications({ api, account, items, connected, read, ma
       <label className="check"><input disabled checked type="checkbox" readOnly/>{t('Security and administrative notices', 'የደህንነት እና የአስተዳደር ማሳወቂያዎች')}</label>
       <p>{t('Essential notices stay on even when optional alerts are off.', 'አማራጭ ማሳወቂያዎች ቢዘጉም አስፈላጊ ማሳወቂያዎች ክፍት ሆነው ይቆያሉ።')}</p>
     </div>
-    <fieldset className="setup-step" disabled={requesting}>
+    {state === 'failed' ? <p role="alert">{t('Could not load preferences.', 'ምርጫዎችን መጫን አልተቻለም።')}</p> :
+      state === 'loading' ? <p role="status">{t('Loading preferences…', 'ምርጫዎችን በመጫን ላይ…')}</p> :
+    <fieldset className="setup-step" disabled={requesting || state === 'saving'}>
       <legend>{t('Optional email alerts', 'አማራጭ የኢሜይል ማሳወቂያዎች')}</legend>
       <div className="notifications-checks">
         {categories.map(category=><label className="check" key={category}>
@@ -163,7 +153,7 @@ export default function Notifications({ api, account, items, connected, read, ma
           choices.push && permission==='granted' ? <button type="button" className="secondary" onClick={()=>change({push:false})}>{t('Turn off push preference', 'የፑሽ ማሳወቂያ አጥፋ')}</button>
             : <button type="button" className="primary" onClick={optIn}>{t('Allow browser notifications', 'የአሳሽ ማሳወቂያዎችን ፍቀድ')}</button>}
       </div>
-    </fieldset>
+    </fieldset>}
     {message && <p role="status">{message}</p>}
   </section></div>
 }

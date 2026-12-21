@@ -1,7 +1,8 @@
+import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  Activity, AlertTriangle, ArrowRight, ArrowRightLeft, BarChart3, BookMarked,
+  Activity, AlertTriangle, ArrowRightLeft,
   CheckCircle2, Clock, FileText, HeartPulse, ShieldCheck, Users
 } from 'lucide-react'
 import { Sparkline } from './analytics-charts'
@@ -10,17 +11,16 @@ import { roleLabel, tr } from './i18n'
 export interface ProgrammeRow {
   programme_id: string
   name: string
+  active: boolean
   enrolled_organizations: number
   leads: Array<{ user_id: string; email: string; display_name?: string }>
 }
 
 export function ProgrammesLeads({
   api,
-  onNavigate,
   am,
 }: {
   api?: SupabaseClient
-  onNavigate: (view: string) => void
   am: boolean
 }) {
   const t = tr(am)
@@ -30,48 +30,64 @@ export function ProgrammesLeads({
   const [selectedProgramme, setSelectedProgramme] = useState('')
   const [status, setStatus] = useState('')
 
-  function load() {
+  const [revision, reload] = useState(0)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
     if (!api) return
+    let active = true
     setLoading(true)
+    setProblem(null)
+    setProgrammes([])
     void api.rpc('platform_user_command', { p_action: 'list_programmes_and_leads', p_payload: {} }).then(res => {
+      if (!active) return
       setLoading(false)
-      if (!res.error && res.data && typeof res.data === 'object') {
-        const rows = (res.data as { programmes?: ProgrammeRow[] }).programmes
-        if (Array.isArray(rows)) {
-          setProgrammes(rows)
-          if (!selectedProgramme && rows[0]) setSelectedProgramme(rows[0].programme_id)
-        }
-      }
+      const issue = readProblem(res)
+      if (issue) return setProblem(issue)
+      if (!Array.isArray(res.data.programmes)) return setProblem('failed')
+      const rows: ProgrammeRow[] = res.data.programmes.filter((row: ProgrammeRow) => row.active)
+      setProgrammes(rows)
+      setSelectedProgramme(previous => rows.some(row => row.programme_id === previous)
+        ? previous : rows.length === 1 ? rows[0].programme_id : '')
     })
-  }
-
-  useEffect(() => { load() }, [api])
+    return () => { active = false }
+  }, [api, revision])
 
   async function assignLead(e: React.FormEvent) {
     e.preventDefault()
     if (!api || !leadEmail.trim() || !selectedProgramme) return
+    setStatus('')
+    setSaving(true)
     const res = await api.rpc('platform_user_command', {
       p_action: 'assign_programme_lead',
       p_payload: { programme_id: selectedProgramme, email: leadEmail.trim() },
     })
-    if (res.error) {
+    setSaving(false)
+    if (res.error || res.data?.granted !== true || res.data.programme_id !== selectedProgramme ||
+        res.data.role !== 'programme_lead' || !res.data.assignment_id || !res.data.user_id) {
       setStatus(t('Could not assign Programme Lead. Check email and try again.', 'የፕሮግራም መሪን መመደብ አልተቻለም።'))
       return
     }
     setLeadEmail('')
     setStatus(t('Programme Lead assigned and logged.', 'የፕሮግራም መሪ ተመድቧል።'))
-    load()
+    reload(n => n + 1)
   }
 
   async function removeLead(programmeId: string, userId: string) {
     if (!api) return
+    setStatus('')
+    setSaving(true)
     const res = await api.rpc('platform_user_command', {
       p_action: 'remove_programme_lead',
       p_payload: { programme_id: programmeId, user_id: userId },
     })
-    if (!res.error) {
+    setSaving(false)
+    if (res.error || res.data?.revoked !== true || res.data.programme_id !== programmeId ||
+        res.data.role !== 'programme_lead' || res.data.user_id !== userId) {
+      setStatus(t('Could not remove this assignment.', 'ምደባውን ማስወገድ አልተቻለም።'))
+    } else {
       setStatus(t('Programme Lead assignment removed.', 'የፕሮግራም መሪ ምደባ ተወግዷል።'))
-      load()
+      reload(n => n + 1)
     }
   }
 
@@ -83,7 +99,7 @@ export function ProgrammesLeads({
           <span className="pill pill-accent">{programmes.length}</span>
         </div>
         {loading && <p role="status">{t('Loading programmes…', 'ፕሮግራሞችን በመጫን ላይ…')}</p>}
-        {!loading && !programmes.length ? (
+        {problem ? <ReadProblem problem={problem} am={am}/> : !loading && !programmes.length ? (
           <p>{t('No active programmes returned yet.', 'ንቁ ፕሮግራሞች ገና አልተመለሱም።')}</p>
         ) : programmes.map(p => (
           <article className="row-card" key={p.programme_id}>
@@ -95,7 +111,7 @@ export function ProgrammesLeads({
             {p.leads.map(lead => (
               <div className="row-card-head" key={lead.user_id} style={{ marginTop: '0.375rem' }}>
                 <span>{lead.display_name ? `${lead.display_name} (${lead.email})` : lead.email}</span>
-                <button type="button" className="secondary" onClick={() => void removeLead(p.programme_id, lead.user_id)}>
+                <button type="button" className="secondary" disabled={saving || loading} onClick={() => void removeLead(p.programme_id, lead.user_id)}>
                   {t('Remove lead', 'መሪን አስወግድ')}
                 </button>
               </div>
@@ -105,34 +121,24 @@ export function ProgrammesLeads({
       </section>
 
       <section className="panel">
-        <h2>{t('Assign Programme Lead & Quick Links', 'የፕሮግራም መሪ መድብ እና ፈጣን አገናኞች')}</h2>
+        <h2>{t('Assign Programme Lead', 'የፕሮግራም መሪ መድብ')}</h2>
         <form className="setup-step" onSubmit={assignLead}>
           <label>{t('Programme', 'ፕሮግራም')}
-            <select value={selectedProgramme} onChange={e => setSelectedProgramme(e.target.value)}>
+            <select disabled={saving || loading} value={selectedProgramme} onChange={e => setSelectedProgramme(e.target.value)}>
+              {programmes.length > 1 && <option value="" disabled>{t('Choose a programme', 'ፕሮግራም ይምረጡ')}</option>}
               {!programmes.length && <option value="">{t('No programmes available', 'ምንም ፕሮግራም የለም')}</option>}
               {programmes.map(p => <option key={p.programme_id} value={p.programme_id}>{p.name}</option>)}
             </select>
           </label>
           <label>{t('Staff email', 'የሠራተኛ ኢሜይል')}
-            <input type="email" required value={leadEmail} onChange={e => setLeadEmail(e.target.value)} placeholder="lead@corefit.et" />
+            <input type="email" required disabled={saving} value={leadEmail} onChange={e => setLeadEmail(e.target.value)} placeholder="lead@corefit.et" />
           </label>
           <div className="actions">
-            <button type="submit" className="primary" disabled={!selectedProgramme}>{t('Assign Programme Lead', 'የፕሮግራም መሪ መድብ')}</button>
+            <button type="submit" className="primary" disabled={saving || loading || !!problem || !selectedProgramme}>{t('Assign Programme Lead', 'የፕሮግራም መሪ መድብ')}</button>
           </div>
           {status && <p role="status">{status}</p>}
         </form>
 
-        <div className="setup-step">
-          <h3>{t('Shared Programme Standards & Reports', 'የጋራ ፕሮግራም መስፈርቶች እና ሪፖርቶች')}</h3>
-          <div className="actions">
-            <button type="button" className="secondary" onClick={() => onNavigate('protocols')}>
-              <BookMarked aria-hidden="true" />{t('Open Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት ክፈት')}<ArrowRight aria-hidden="true" />
-            </button>
-            <button type="button" className="secondary" onClick={() => onNavigate('reports')}>
-              <BarChart3 aria-hidden="true" />{t('Open Government reports', 'የመንግሥት ሪፖርቶችን ክፈት')}<ArrowRight aria-hidden="true" />
-            </button>
-          </div>
-        </div>
       </section>
     </div>
   )
@@ -256,7 +262,7 @@ function userOrgName(u: PlatformDirectoryUser, fallback: string): string {
   return firstOrg ?? fallback
 }
 
-export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }) {
+export function PlatformUsers({ api, am, manageLeads }: { api?: SupabaseClient; am: boolean; manageLeads: () => void }) {
   const t = tr(am)
   const [loading, setLoading] = useState(Boolean(api))
   const [users, setUsers] = useState<PlatformDirectoryUser[]>([])
@@ -351,15 +357,9 @@ export function PlatformUsers({ api, am }: { api?: SupabaseClient; am: boolean }
             </div>
             <p>{orgName} · {roles.map(r => roleLabel(r, am)).join(', ') || t('No active roles', 'ንቁ ሚና የለም')}</p>
             <div className="actions">
-              {roles.includes('programme_lead') ? (
-                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'programme_lead')}>
-                  {t('Revoke Programme Lead', 'የፕሮግራም መሪን ሰርዝ')}
-                </button>
-              ) : (
-                <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'grant_platform_role', 'programme_lead')}>
-                  {t('Grant Programme Lead', 'የፕሮግራም መሪ ስጥ')}
-                </button>
-              )}
+              <button type="button" className="secondary" onClick={manageLeads}>
+                {t('Manage programme assignments', 'የፕሮግራም ምደባዎችን ያስተዳድሩ')}
+              </button>
               {roles.includes('system_administrator') ? (
                 <button type="button" className="secondary" onClick={() => void mutateRole(u.user_id, 'revoke_platform_role', 'system_administrator')}>
                   {t('Revoke System Admin', 'ሲስተም አስተዳዳሪን ሰርዝ')}

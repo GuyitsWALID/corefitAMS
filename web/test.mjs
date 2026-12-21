@@ -15,6 +15,9 @@ let acceptance='denied'
 let issueRetry
 let attempts=0
 let platform={roles:[]}
+const leadCalls = []
+let catalogueState = 'empty'
+let releaseCatalogue
 let required=false
 let verified=false
 let context = {assignments:[]}
@@ -62,6 +65,9 @@ const rpcCalls = {
 const applications = []
 const orgSetups = new Map()
 const workspacePrefs = new Map()
+let emptyEnrolment = false
+let assignedLead = false
+let failPreferenceSave = false
 const noticePrefs = new Map()
 const noticeRow = fixtures.get_workspace_context.assignments[0]
 const noticeSeed = [{
@@ -215,6 +221,7 @@ async function open(configured) {
         return reply(saved)
       }
       if (payload.operation === 'save_preferences') {
+        if (failPreferenceSave) return reply({message: 'forbidden'}, 403)
         assert.notEqual(payload.mandatory_enabled, false)
         assert(['none', 'daily', 'weekly'].includes(payload.summary))
         const saved = {
@@ -283,12 +290,16 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/system_outlook_command'){
       rpcCalls.system_outlook_command++
       const { p_action, p_payload } = request.postDataJSON()
+      if (p_payload?.programme_id) leadCalls.push([p_action, p_payload.programme_id])
       assert(['executive_kpis', 'benchmark_ranking', 'paired_dumbbell', 'coverage_funnel', 'talent_quadrant', 'athlete_zscore_profile', 'talent_shortlist', 'enrolled_organizations'].includes(p_action))
       if (p_action === 'enrolled_organizations') {
+        const programmes = [{programme_id:p_payload.programme_id, name:'Assigned programme'}]
+        if (emptyEnrolment) return reply({programmes, rows:[]})
         return reply({
-          organizations: [
-            { organization_id: '44444444-4444-4444-4444-444444444444', organization_name: 'Bole Youth Academy', district: 'Bole', branches_count: 2, eligible_count: 30, baseline_count: 28, retest_count: 24, baseline_pct: 93, retest_pct: 80, last_activity_at: new Date().toISOString(), status: 'on_track' },
-            { organization_id: '55555555-5555-5555-5555-555555555555', organization_name: 'Yeka FC', district: 'Yeka', branches_count: 1, eligible_count: 20, baseline_count: 8, retest_count: 2, baseline_pct: 40, retest_pct: 10, last_activity_at: null, status: 'behind' }
+          programmes,
+          rows: [
+            { organization_id: '44444444-4444-4444-4444-444444444444', organization_name: 'Bole Youth Academy', district: 'Bole', branch_count: 2, n_eligible: 30, n_baseline: 28, n_retested: 24, baseline_pct: 93, retest_pct: 80, last_assessment_at: new Date().toISOString(), status: 'on_track' },
+            { organization_id: '55555555-5555-5555-5555-555555555555', organization_name: 'Yeka FC', district: 'Yeka', branch_count: 1, n_eligible: 20, n_baseline: 8, n_retested: 2, baseline_pct: 40, retest_pct: 10, last_assessment_at: null, status: 'behind' }
           ]
         })
       }
@@ -353,9 +364,26 @@ async function open(configured) {
       if (p_action === 'list_users') {
         return reply({ users: [{ user_id: '22222222-2222-2222-2222-222222222222', email: 'lead@corefit.et', display_name: 'Dawit Girma', organization_name: 'Core Fit Platform', roles: ['programme_lead'], mfa_enabled: true, active: true }] })
       }
+      const programme_id = '33333333-3333-4333-8333-333333333333'
+      const user_id = '22222222-2222-4222-8222-222222222222'
+      const assignment_id = '55555555-5555-4555-8555-555555555555'
+      const role = 'programme_lead'
+      const {p_payload} = request.postDataJSON()
       if (p_action === 'list_programmes_and_leads') {
-        return reply({ programmes: [{ programme_id: '33333333-3333-3333-3333-333333333333', name: 'Addis Ababa Youth Football', enrolled_organizations: 6, leads: [{ user_id: '22222222-2222-2222-2222-222222222222', email: 'lead@corefit.et', display_name: 'Dawit Girma' }] }] })
+        return reply({ programmes: [{ programme_id, active:true, name:'Addis Ababa Youth Football', enrolled_organizations:6,
+          leads: assignedLead ? [{ assignment_id, user_id, email:'lead@example.test', display_name:'Assigned Lead' }] : [] }] })
       }
+      if (p_action === 'assign_programme_lead') {
+        assert.deepEqual(p_payload,{programme_id,email:'lead@example.test'})
+        assignedLead = true
+        return reply({programme_id,user_id,assignment_id,role,granted:true})
+      }
+      if (p_action === 'remove_programme_lead') {
+        assert.deepEqual(p_payload,{programme_id,user_id})
+        assignedLead = false
+        return reply({programme_id,user_id,role,revoked:true})
+      }
+      assert.notEqual(p_payload.role,role)
       return reply({ ok: true })
     }
     if(pathname==='/rest/v1/rpc/audit_log_command'){
@@ -394,6 +422,16 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/protocol_library_command'){
       rpcCalls.protocol_library_command++
       const { payload } = request.postDataJSON()
+      if (payload.operation === 'list_catalogue' && !('organization_id' in payload)) {
+        assert.deepEqual(payload, { operation: 'list_catalogue' })
+        if (catalogueState === 'empty') return reply({ versions: [] })
+        if (catalogueState === 'selection') return reply({code:'PT422',message:'programme_selection_required'},422)
+        if (catalogueState === 'denied') return reply({ message: 'forbidden' }, 403)
+        if (catalogueState === 'failed') return reply({ message: 'unavailable' }, 500)
+        if (catalogueState === 'suppressed') return reply({ suppressed: true })
+        if (catalogueState === 'pending') await new Promise(resolve => { releaseCatalogue = resolve })
+        return reply({ versions: [{ version_id: '99999999-9999-4999-8999-999999999999', scope: 'shared', name_en: 'Confirmed sprint', version_number: 2, status: 'published' }] })
+      }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_catalogue', 'create_local_draft', 'duplicate_shared_to_local', 'publish_version', 'new_version'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
@@ -478,6 +516,11 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/programme_snapshot_command'){
       rpcCalls.programme_snapshot_command++
       const { payload } = request.postDataJSON()
+      if (payload.operation === 'list_cycles_and_snapshots') {
+        assert.equal(payload.programme_id, fixtures.get_platform_context.roles[0].programme_id)
+        assert.equal(payload.organization_id, undefined)
+        return reply({ cycles: [] })
+      }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['create_cycle', 'freeze_snapshot', 'get_snapshot'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
@@ -912,18 +955,27 @@ try {
   })
   await click('Notifications')
   assert(await page.getByLabel('Security and administrative notices').isDisabled())
-  await page.getByLabel('Assessment reminders').check()
+  failPreferenceSave = true
+  await page.getByLabel('Email summary').selectOption('Daily')
+  await see('Could not save preferences.')
+  assert.equal(await page.getByLabel('Email summary').inputValue(),'Off')
+  failPreferenceSave = false
+  await page.getByLabel('Assessment reminders').click()
+  await see('Preferences saved to your account.')
+  assert(await page.getByLabel('Assessment reminders').isChecked())
   await page.getByLabel('Email summary').selectOption('Daily')
   await see('Daily summary preview · Assessment reminders. Essential notices stay separate.')
   await click('Allow browser notifications')
   await see('Push blocked. Change browser permissions to opt in.')
   assert(await page.getByLabel('Assessment reminders').isChecked())
   await page.getByLabel('Email summary').selectOption('Weekly')
+  await see('Weekly summary preview · Assessment reminders. Essential notices stay separate.')
   await click('Dashboard')
   await page.evaluate(()=>{
     window.Notification.requestPermission=async()=>{ window.Notification.permission='granted';return 'granted' }
   })
   await click('Notifications')
+  await page.getByLabel('Email summary').waitFor()
   assert.equal(await page.getByLabel('Email summary').inputValue(),'Weekly')
   await see('Weekly summary preview · Assessment reminders. Essential notices stay separate.')
   await click('Allow browser notifications')
@@ -1471,7 +1523,7 @@ try {
   await see('Step 1 of 7')
   await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Programme Outlook & Talent ID',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Programme Outlook',level:1}).waitFor()
   await click('Next')
   await page.getByRole('heading',{name:'Protocol library',level:1}).waitFor()
   await click('Next')
@@ -1490,13 +1542,29 @@ try {
   await page.locator('.chart-list').getByText('On track',{exact:true}).waitFor()
   await see('Yeka FC')
   await page.locator('.chart-list').getByText('Behind',{exact:true}).waitFor()
-  await page.locator('aside').getByRole('button',{name:'Programme Outlook & Talent ID'}).click()
-  await page.getByRole('heading',{name:'Programme Outlook & Talent ID',level:1}).waitFor()
+  await page.locator('aside').getByRole('button',{name:'Programme Outlook'}).click()
+  await page.getByRole('heading',{name:'Programme Outlook',level:1}).waitFor()
   await see('Insufficient sample')
-  await click('Talent Identification')
-  await see('ATH-0412')
-  await click('Reveal Athlete Names (Audited)')
-  await see('Samuel Tadesse')
+  assert.equal(await page.getByRole('button',{name:/Talent Identification|Reveal Athlete/}).count(),0)
+  assert.equal(await page.getByText('ATH-0412').count(),0)
+  assert(leadCalls.every(([action]) => ['executive_kpis','benchmark_ranking','paired_dumbbell','coverage_funnel','enrolled_organizations'].includes(action)))
+  const leadPage = name => page.locator('aside').getByRole('button',{name,exact:true}).click()
+  for (const [state, message] of [['empty','No shared standards yet.'], ['selection','Check your programme selection and try again.'], ['denied','Access denied for this scope.'], ['suppressed','Results withheld for privacy.'], ['failed','Could not load records. Try again.']]) {
+    catalogueState = state
+    await leadPage('Protocol library')
+    await see(message)
+    if (state !== 'failed') {
+      await leadPage('Programme reports')
+      await see('No reporting cycles yet.')
+    }
+  }
+  catalogueState = 'ready'
+  await click('Retry')
+  await see('Confirmed sprint · v2')
+  await leadPage('Programme reports')
+  await see('No reporting cycles yet.')
+  await leadPage('Protocol library')
+  await see('Confirmed sprint · v2')
   await page.locator('aside').getByRole('button',{name:'Notifications'}).click()
   await page.getByRole('heading',{name:'Notifications',level:1}).waitFor()
   assert.equal(await page.locator('.preferences').count(),0)
@@ -1505,7 +1573,38 @@ try {
   assert.equal(await page.getByRole('button',{name:'Join workspace',exact:true}).count(),0)
   assert.equal(await page.locator('.status-trigger').count(),0)
   assert.equal(await page.locator('.status').count(),1)
-  console.log('Programme Lead Dashboard, Programme Outlook & Talent ID, Enrolled Organizations, clean Notifications, and single-role static pill passed')
+  console.log('Programme Lead Dashboard, Programme Outlook, Enrolled Organizations, clean Notifications, and single-role static pill passed')
+
+  emptyEnrolment = true
+  await leadPage('Settings')
+  await page.getByText('Programme Scope', {exact:true}).first().click()
+  await see('Selected programme · Assigned programme')
+  emptyEnrolment = false
+  assert.equal(await page.getByText('2026 Cycle 1').count(),0)
+  const secondProgramme = '22222222-2222-4222-8222-222222222222'
+  platform={roles:[...fixtures.get_platform_context.roles,{role:'programme_lead',programme_id:secondProgramme}]}
+  const beforeChoice = leadCalls.length
+  const recheckAccess = () => page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await recheckAccess()
+  await see('Select an assigned programme to continue.')
+  assert.equal(leadCalls.length, beforeChoice)
+  const programmePicker = page.getByRole('combobox',{name:'Programme',exact:true})
+  await programmePicker.selectOption(secondProgramme)
+  await see('Programme Monthly Activity')
+  assert.deepEqual(leadCalls.at(-1),['executive_kpis', secondProgramme])
+  catalogueState = 'pending'
+  await leadPage('Protocol library')
+  await see('Loading records…')
+  await programmePicker.selectOption(fixtures.get_platform_context.roles[0].programme_id)
+  await see('Programme Monthly Activity')
+  releaseCatalogue()
+  assert.deepEqual(leadCalls.at(-1),['executive_kpis', fixtures.get_platform_context.roles[0].programme_id])
+  platform={roles:[]}
+  await recheckAccess()
+  await page.locator('aside').getByRole('button',{name:'Join workspace'}).waitFor()
+  assert.equal(await page.getByText('Confirmed sprint · v2').count(),0)
+  assert.equal(await page.getByText('Programme Monthly Activity').count(),0)
+  console.log('Programme selection, stale responses and reassignment checks passed')
 
   // Strict portal isolation: admin-only account on Staff sign-in is denied cleanly without hinting at admin portal
   platform={roles:[{role:'system_administrator',programme_id:null}]}
@@ -1576,6 +1675,14 @@ try {
   await page.locator('aside').getByRole('button',{name:'Users'}).click()
   await see('Platform User Directory')
   await see('Dawit Girma · lead@corefit.et')
+  await click('Manage programme assignments')
+  await page.getByLabel('Staff email').fill('lead@example.test')
+  await page.getByRole('button',{name:'Assign Programme Lead',exact:true}).click()
+  await see('Assigned Lead (lead@example.test)')
+  await click('Remove lead')
+  await see('Programme Lead assignment removed.')
+  await page.getByText('Assigned Lead (lead@example.test)').waitFor({state:'detached'})
+  assert.equal(assignedLead,false)
   await page.locator('aside').getByRole('button',{name:'Audit Logs'}).click()
   await see('Platform Audit Logs')
   await page.locator('aside').getByRole('button',{name:'Settings'}).click()
@@ -1666,7 +1773,7 @@ try {
   assert(rpcCalls.platform_user_command >= 2, 'platform_user_command RPC was not called')
   assert(rpcCalls.audit_log_command >= 4, 'audit_log_command RPC was not called')
   assert(rpcCalls.system_health_command >= 1, 'system_health_command RPC was not called')
-  console.log('Stage 3-10 live RPC contracts verified:', JSON.stringify(rpcCalls))
+  console.log('Stage 3-10 synthetic RPC calls:', JSON.stringify(rpcCalls))
 
   // Automated Mobile Responsiveness & Viewport Guardrail Verification (320 / 375 / 430 / 768 / 1280)
   const respPage = await open(true)

@@ -1,5 +1,18 @@
 # Programme Lead frontend audit
 
+## Checkpoint 2 · Programme Lead integration
+
+Checked against migration 0047 in 8d14650 and the response shapes documented in the backend audit. The original findings below describe the earlier baseline.
+
+- access.tsx rechecks workspace and platform context on reconnect, focus and assignment switches. main.tsx derives distinct programme IDs from active grants. No grant removes the Lead workspace. Multiple grants require a selection before programme data loads. Scope changes remount the page and invalidate pending reads. The selector uses IDs because get_platform_context returns no names. Settings matches the chosen programme name from enrolled_organizations even with empty rows. No read creates a programme.
+- executive-dashboard.tsx, system-outlook.tsx and enrolled-organizations.tsx send programme_id in p_payload. No Lead talent, reveal or individual profile operation is available. Organization metrics use branch_count, n_eligible, n_baseline, n_retested and last_assessment_at. These are aggregate activity metrics, not evidence of cycle compliance. Other roles keep their independent permissions.
+- programme-records.tsx sends only list_catalogue for shared versions and sends programme_id in payload for list_cycles_and_snapshots. It displays cycle metadata only, ignoring nested metrics and release data. Empty, loading, denied, selection error, suppressed and failed reads have distinct states. No fabricated snapshot, draft, district, testing window or successful write is substituted.
+- platform-ops.tsx routes Lead changes from Users to Programmes & Leads. Assignment and removal use explicit programme IDs, check returned identifiers, role and grant/revocation flags and reload. The administrator shortcuts that relied on a fake organization were removed. Platform retention requires an organization workspace pending a scoped platform interface.
+- Notifications use returned preferences and read receipts. Failed preference writes keep the last confirmed values. Organization notice links require confirmed authorization and refreshed assignment coverage. Programme-specific history is unavailable pending a dedicated contract.
+- Remaining dependencies include shared draft creation, activated cycles and notices, event receipts, and privacy-checked aggregate detail. Report previews, release controls and individual exports stay hidden for Leads. The other role-specific simulations in the checkpoint 1 inventory are outside this Lead integration and remain separate follow-up work.
+
+## Checkpoint 1 · Original inventory
+
 Checkpoint 1 · source baseline 5f7096a · local static review and synthetic browser tests only
 
 The current UI cannot establish a genuine first sign-in → published standard → active cycle → finalized event → aggregate report. The first break is scope selection. Even with a single programme, sample versions and snapshot IDs can present activity without confirmed records. No production data was inspected or changed.

@@ -1,27 +1,21 @@
+import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Building2, CheckCircle2, Clock, SlidersHorizontal } from 'lucide-react'
 import { tr } from './i18n'
 
 export interface EnrolledOrgRow {
-  organization_id?: string
-  id?: string
-  organization_name?: string
-  name?: string
-  programme_name?: string
-  district?: string
-  branches_count?: number
-  branches?: number
-  eligible_count?: number
-  n_eligible?: number
-  baseline_count?: number
-  n_baseline?: number
-  retest_count?: number
-  n_retested?: number
-  baseline_pct?: number
-  retest_pct?: number
-  last_activity_at?: string | null
-  status?: 'on_track' | 'behind' | 'no_activity' | string
+  organization_id: string
+  organization_name: string
+  district: string | null
+  branch_count: number
+  n_eligible: number
+  n_baseline: number
+  n_retested: number
+  baseline_pct: number
+  retest_pct: number
+  last_assessment_at: string | null
+  status: 'on_track' | 'behind' | 'no_activity'
 }
 
 export default function EnrolledOrganizations({
@@ -34,6 +28,7 @@ export default function EnrolledOrganizations({
   am: boolean
 }) {
   const t = tr(am)
+  const [problem, setProblem] = useState<Problem | null>(null)
   const [loading, setLoading] = useState(Boolean(api))
   const [rows, setRows] = useState<EnrolledOrgRow[]>([])
   const [districtFilter, setDistrictFilter] = useState('all')
@@ -43,6 +38,8 @@ export default function EnrolledOrganizations({
   useEffect(() => {
     if (!api) return
     let active = true
+    setProblem(null)
+    setRows([])
     setLoading(true)
     void api.rpc('system_outlook_command', {
       p_action: 'enrolled_organizations',
@@ -54,37 +51,32 @@ export default function EnrolledOrganizations({
     }).then(res => {
       if (!active) return
       setLoading(false)
-      if (!res.error && res.data && typeof res.data === 'object') {
-        const data = res.data as { organizations?: EnrolledOrgRow[]; rows?: EnrolledOrgRow[] }
-        const list = Array.isArray(data.organizations) ? data.organizations : Array.isArray(data.rows) ? data.rows : []
-        setRows(list)
-      }
+      const issue = readProblem(res)
+      if (issue) return setProblem(issue)
+      const list = res.data.rows
+      if (!Array.isArray(list) || !list.every(row =>
+        row && typeof row.organization_id === 'string' && typeof row.organization_name === 'string' &&
+        ['on_track', 'behind', 'no_activity'].includes(row.status) &&
+        [row.branch_count, row.n_eligible, row.n_baseline, row.n_retested, row.baseline_pct, row.retest_pct].every(Number.isFinite)
+      )) return setProblem('failed')
+      setRows(list)
     })
     return () => { active = false }
   }, [api, programmeId, districtFilter, statusFilter])
 
-  const normalized = useMemo(() => rows.map((r, idx) => {
-    const eligible = Number(r.eligible_count ?? r.n_eligible ?? 0) || 0
-    const baseline = Number(r.baseline_count ?? r.n_baseline ?? 0) || 0
-    const retest = Number(r.retest_count ?? r.n_retested ?? 0) || 0
-    const baselinePct = r.baseline_pct != null ? Number(r.baseline_pct) : (eligible > 0 ? Math.round((baseline / eligible) * 100) : 0)
-    const retestPct = r.retest_pct != null ? Number(r.retest_pct) : (eligible > 0 ? Math.round((retest / eligible) * 100) : 0)
-    const rawStatus = (r.status ?? (baseline === 0 ? 'no_activity' : retestPct >= 70 ? 'on_track' : 'behind')).toLowerCase()
-    return {
-      id: r.organization_id ?? r.id ?? `org-${idx}`,
-      name: r.organization_name ?? r.name ?? t('Organization', 'ድርጅት'),
-      programme: r.programme_name ?? '',
-      district: r.district ?? t('Unassigned', 'ያልተመደበ'),
-      branches: Number(r.branches_count ?? r.branches ?? 0) || 0,
-      eligible,
-      baseline,
-      retest,
-      baselinePct: Math.max(0, Math.min(100, baselinePct)),
-      retestPct: Math.max(0, Math.min(100, retestPct)),
-      lastActivity: r.last_activity_at ?? null,
-      status: rawStatus as 'on_track' | 'behind' | 'no_activity',
-    }
-  }), [rows, t])
+  const normalized = useMemo(() => rows.map(r => ({
+    id: r.organization_id,
+    name: r.organization_name,
+    district: r.district ?? t('Unassigned', 'ያልተመደበ'),
+    branches: r.branch_count,
+    eligible: r.n_eligible,
+    baseline: r.n_baseline,
+    retest: r.n_retested,
+    baselinePct: r.baseline_pct,
+    retestPct: r.retest_pct,
+    lastActivity: r.last_assessment_at,
+    status: r.status,
+  })), [rows, t])
 
   const districts = useMemo(() => [...new Set(normalized.map(r => r.district).filter(Boolean))], [normalized])
 
@@ -92,7 +84,7 @@ export default function EnrolledOrganizations({
     if (districtFilter !== 'all' && r.district !== districtFilter) return false
     if (statusFilter !== 'all' && r.status !== statusFilter) return false
     const q = query.trim().toLowerCase()
-    if (q && !`${r.name} ${r.district} ${r.programme}`.toLowerCase().includes(q)) return false
+    if (q && !`${r.name} ${r.district}`.toLowerCase().includes(q)) return false
     return true
   }), [normalized, districtFilter, statusFilter, query])
 
@@ -139,7 +131,7 @@ export default function EnrolledOrganizations({
 
         {loading && <p role="status">{t('Loading enrolled organizations…', 'የተመዘገቡ ድርጅቶችን በመጫን ላይ…')}</p>}
 
-        {!loading && !filtered.length ? (
+        {problem ? <ReadProblem problem={problem} am={am}/> : !loading && !filtered.length ? (
           <p className="chart-empty">{t('No enrolled organizations match the selected filters yet.', 'ከተመረጡት ማጣሪያዎች ጋር የሚዛመዱ ድርጅቶች ገና የሉም።')}</p>
         ) : (
           <div className="chart-list">

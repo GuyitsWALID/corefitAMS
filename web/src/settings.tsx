@@ -1,3 +1,4 @@
+import { ProgrammeScope } from './programme-records'
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -37,6 +38,7 @@ export default function Settings({
   account,
   email,
   roles,
+  programmeId,
   target,
   scopes,
   walkthroughRole,
@@ -51,6 +53,7 @@ export default function Settings({
   account: string
   email?: string
   roles: PlatformRole[]
+  programmeId?: string
   target?: WorkspaceAssignment
   scopes: WorkspaceAssignment[]
   walkthroughRole: WalkthroughRole | null
@@ -400,25 +403,13 @@ export default function Settings({
     )}
 
     {tab === 'programme_scope' && walkthroughRole === 'programme_lead' && (
-      <div className="split-layout">
-        <section className="panel">
-          <div className="row-card-head">
-            <h2>{t('Programme Scope & Districts', 'የፕሮግራም ወሰን እና ክፍለ ከተሞች')}</h2>
-            <span className="pill pill-accent">{t('Aggregate Only', 'አጠቃላይ ብቻ')}</span>
-          </div>
-          <p>{t('Addis Ababa Youth Football Programme · Districts: Bole, Yeka, Kirkos. Individual athlete and user directories are intentionally excluded.', 'የአዲስ አበባ የወጣቶች እግር ኳስ ፕሮግራም · ክፍለ ከተሞች፦ ቦሌ፣ የካ፣ ቂርቆስ።')}</p>
-          <div className="row-card">
-            <div className="row-card-head">
-              <strong>{t('Active testing window', 'ንቁ የምዘና ጊዜ')}</strong>
-              <span className="pill pill-accent">2026 Cycle 1</span>
-            </div>
-            <p>Baseline: Jan–Feb 2026 · Retest: May–Jun 2026</p>
-          </div>
-          <div className="callout">
-            <Lock aria-hidden="true"/> {t('Mandatory programme release announcements stay enabled for participating organizations.', 'አስገዳጅ የፕሮግራም ልቀት ማስታወቂያዎች ለተሳታፊ ድርጅቶች ንቁ ሆነው ይቆያሉ።')}
-          </div>
-        </section>
-      </div>
+      <section className="panel">
+        <h2>{t('Programme scope', 'የፕሮግራም ወሰን')}</h2>
+        {programmeId ? <>
+          <ProgrammeScope api={api} programmeId={programmeId} am={am}/>
+          <p>{t('Only aggregate results are available. See Enrolled Organizations for district coverage.', 'የተጠቃለሉ ውጤቶች ብቻ ይገኛሉ። ለክፍለ ከተማ ሽፋን የተመዘገቡ ድርጅቶችን ይመልከቱ።')}</p>
+        </> : <p>{t('Choose a programme', 'ፕሮግራም ይምረጡ')}</p>}
+      </section>
     )}
 
     {tab === 'org_users' && walkthroughRole === 'organization_administrator' && (

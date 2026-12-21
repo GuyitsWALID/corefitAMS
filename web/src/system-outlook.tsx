@@ -1,3 +1,4 @@
+import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
@@ -68,7 +69,8 @@ export default function SystemOutlook({
   const [sex, setSex] = useState('all')
 
   // Benchmark data
-  const [loading, setLoading] = useState(false)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [loading, setLoading] = useState(true)
   const [benchMedian, setBenchMedian] = useState<number | null>(null)
   const [unit, setUnit] = useState('s')
   const [direction, setDirection] = useState('lower_better')
@@ -106,9 +108,10 @@ export default function SystemOutlook({
   useEffect(() => {
     if (!api) return
     let active = true
+    setProblem(null)
     setLoading(true)
 
-    if (tab === 'benchmark') {
+    if (programmeMode || tab === 'benchmark') {
       void Promise.all([
         api.rpc('system_outlook_command', { p_action: 'benchmark_ranking', p_payload: basePayload }),
         api.rpc('system_outlook_command', { p_action: 'paired_dumbbell', p_payload: basePayload }),
@@ -116,6 +119,11 @@ export default function SystemOutlook({
       ]).then(([bRes, dRes, fRes]) => {
         if (!active) return
         setLoading(false)
+        for (const response of [bRes, dRes, fRes]) {
+          const issue = readProblem(response)
+          if (issue) return setProblem(issue)
+          if (!Array.isArray(response.data.rows)) return setProblem('failed')
+        }
         if (!bRes.error && bRes.data && typeof bRes.data === 'object') {
           const b = bRes.data as { benchmark_median?: number | null; unit?: string; direction?: string; method_label?: string; group_type?: string; rows?: BenchmarkRow[] }
           setBenchMedian(b.benchmark_median ?? null)
@@ -159,9 +167,10 @@ export default function SystemOutlook({
     }
 
     return () => { active = false }
-  }, [api, tab, basePayload, revealNames])
+  }, [api, tab, basePayload, revealNames, programmeMode])
 
   function inspectAthlete(pt: QuadrantPoint) {
+    if (programmeMode) return
     setSelectedAthlete(pt)
     if (!api) return
     setLoadingProfile(true)
@@ -199,7 +208,7 @@ export default function SystemOutlook({
 
   return (
     <>
-      <div className="segmented" role="group" aria-label={t('Outlook and talent views', 'የአፈጻጸም እና ተሰጥኦ ክፍሎች')} style={{ marginBottom: '1rem' }}>
+      {!programmeMode && <div className="segmented" role="group" aria-label={t('Outlook and talent views', 'የአፈጻጸም እና ተሰጥኦ ክፍሎች')} style={{ marginBottom: '1rem' }}>
         <button type="button" aria-pressed={tab === 'benchmark'} onClick={() => setTab('benchmark')}>
           {tab === 'benchmark' && <motion.span layoutId="outlook-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
           {isBranch || groupType === 'cohort'
@@ -218,7 +227,7 @@ export default function SystemOutlook({
                 ? t('Org Talent Identification', 'የድርጅት ተሰጥኦ መለያ')
                 : t('Talent Identification', 'የተሰጥኦ መለያ')}
         </button>
-      </div>
+      </div>}
 
       <section className="panel" style={{ marginBottom: '1rem' }}>
         <div className="row-card-head">
@@ -264,7 +273,7 @@ export default function SystemOutlook({
 
       {loading && <p role="status">{t('Loading analytics…', 'ትንታኔዎችን በመጫን ላይ…')}</p>}
 
-      {tab === 'benchmark' ? (
+      {loading ? null : problem ? <ReadProblem problem={problem} am={am}/> : programmeMode || tab === 'benchmark' ? (
         <div className="split-layout">
           <section className="panel">
             <div className="row-card-head">
