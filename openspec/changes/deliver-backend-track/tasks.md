@@ -122,8 +122,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 ## 16. Checkpoint 6 — aggregate reports
 
-- [ ] 16.1 Derive coverage and compatible pairs from eligible records and pinned versions. Verify attribution, exclusions and empty results.
-- [ ] 16.2 Apply primary and complementary suppression across reads and exports. Verify authorized, audited release and replacement.
+- [x] 16.1 Derive coverage and compatible pairs from eligible records and pinned versions. Verify attribution, exclusions and empty results.
+- [x] 16.2 Apply primary and complementary suppression across reads and exports. Verify authorized, audited release and replacement.
 
 ## 17. Checkpoint 7 — acceptance
 
@@ -131,6 +131,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 16.1–16.2 Migration `20261213005200_cycle_aggregate_reports.sql` adds immutable RLS-enabled `ams_private.cycle_report_releases` and strictly aggregate-only `public.cycle_report_command(jsonb)` (`monitor_cycle`, `preview_release`, `approve_release`, `list_releases`, `get_release`). Passed `python checks/workspace.py` on disposable PostgreSQL (`cycle_aggregate_reports.sql`, `races.py`, and TypeScript workspace contract). Verified genuine empty cycle state, exact pinned-version and method-compatible derivation, exclusion of incompatible methods/historical imports/unfinalized events with aggregate exception counts, mid-cycle Bole-to-Yeka baseline district attribution with 1-pair-per-athlete citywide deduplication, primary (`<10` and `<12`) and complementary suppression withholding reconstructable districts/organizations, `PT403` rejection of `athlete_id`/`include_identities`/cross-programme/non-lead calls, audited immutable `v1.0` release, post-release source correction flagging (`has_post_release_corrections`), and superseding `v1.1` replacement preserving `v1.0` intact. [Checkpoint 6 contract](programme-lead-audit.md#checkpoint-6-aggregate-reports). Checkpoint 7 remains open.
 
 - 15.1–15.2 Migration `20261213005100_cycle_delivery_measurement.sql` queues deduplicated mandatory (`administrative`) `staff_notices` on `activate_cycle` (`in_app` delivered + `email` pending for separate worker delivery), adds scoped `list_org_cycles`/`get_org_cycle` to `public.programme_cycle_command`, binds `cycle_id`/`cycle_window_id` into `assessment_events` (enforcing window dates, exact pinned approved shared versions, and cohort eligibility), and persists `protocol_version_id` + `cycle_id` onto `performance_results` across finalization and two-person independent corrections. Passed `python checks/workspace.py` on disposable PostgreSQL (`cycle_delivery_measurement.sql`, `races.py`, and TypeScript workspace contract). Verified mandatory notice delivery despite optional opt-out, zero notices for non-participating orgs and retries, separate worker email delivery, cross-org `PT403`, local-copy `PT422 protocol_not_in_cycle`, out-of-cohort `PT422`, consent/restriction blocks, idempotent sync/capture retries, Performance Coach finalization denial, and lineage-preserving two-person corrections. [Checkpoint 5 contract](programme-lead-audit.md#checkpoint-5-delivery-measurement). Checkpoints 6–7 remain open.
 

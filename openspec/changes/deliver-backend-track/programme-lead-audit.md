@@ -1,5 +1,25 @@
 # Programme Lead workflow audit
 
+## Checkpoint 6 — Aggregate Reports
+
+Migration `20261213005200_cycle_aggregate_reports.sql` adds `ams_private.cycle_report_releases` (RLS-enabled, immutable via `lock_cycle_report_releases` trigger) and `public.cycle_report_command(payload jsonb)` for strictly aggregate-only, privacy-suppressed monitoring, previews, and audited versioned releases (`v1.0`, `v1.1`, ...).
+
+Auth: Active AAL2 Programme Lead (`ams_private.selected_programme(payload)`) or System Administrator AAL2. Any request supplying `athlete_id` or `include_identities: true`, or targeting a foreign programme/cycle/release, raises `PT403 forbidden`.
+
+| operation | payload fields beyond operation | result |
+| --- | --- | --- |
+| monitor_cycle | `cycle_id`, optional `protocol_version_id`, optional `minimum_contributors` (`10\|12\|15`, default `10`), optional `programme_id` | Live privacy-suppressed monitoring & coverage report (`status: "empty"\|"ready"`, `summary`, `exceptions`, `city_metrics`, `districts[]`, `organizations[]`, `latest_release`, `next_version_label`, `has_post_release_corrections`) |
+| preview_release | `cycle_id`, `protocol_version_id`, optional `minimum_contributors`, optional `programme_id` | Exact privacy-suppressed release preview (same suppressed structure + `source_digest`, `next_version_label`, `has_post_release_corrections`) |
+| approve_release | `cycle_id`, `protocol_version_id`, `approval_note`, optional `replacement_reason` (required when superseding), optional `minimum_contributors`, optional `programme_id` | Persisted immutable release (`release_id`, `version_label` `v1.0`/`v1.1`, `status: "released"`, `supersedes_release_id`, `replacement_reason`, `minimum_contributors`, `approval_note`, `approved_at`, `source_digest`, `has_post_release_corrections: false`, `release_payload`) + `cycle_report_released` audit log |
+| list_releases | `cycle_id`, optional `protocol_version_id`, optional `programme_id` | `{ cycle_id, releases: [...] }` ordered by `release_number desc` with `has_post_release_corrections` |
+| get_release | `release_id`, optional `programme_id` | Single immutable release with `release_payload` and live `has_post_release_corrections` flag |
+
+Eligibility, attribution, and suppression guarantees:
+- Includes only finalized, verified, non-reversed, `report_eligible = true`, non-`historical_import` results matching the cycle's exact pinned `protocol_version_id`, `designated_metric`, `measurement_method`, active `assessment` consent, and cycle window dates. Local copies, incompatible methods, historical imports, and unfinalized events are excluded and surfaced only as aggregate counts in `exceptions`.
+- Mid-cycle transfer attribution: paired improvement is attributed to the athlete's primary district at baseline assessment date, while citywide pairs are deduplicated to 1 pair per athlete and citywide medians are computed directly over individual pairs.
+- Primary suppression (`0 < n < minimum_contributors` -> `status: "insufficient_sample"`, `reason: "below_threshold"`, all numeric metrics `null`) and complementary suppression (`status: "withheld"`, `reason: "complementary_suppression"`, all numeric metrics `null`) are applied consistently across districts and organizations in monitoring, previews, and frozen releases.
+- Errors: `PT403 forbidden`, `PT404 not_found` (SysAdmin), `PT409 released_report_immutable`, `PT422` (`programme_selection_required`, `protocol_not_in_cycle`, `cycle_not_active`, `replacement_reason_required`, `validation_failed`).
+
 ## Checkpoint 5 — Delivery & Measurement
 
 Migration `20261213005100_cycle_delivery_measurement.sql` connects activated assessment cycles into organization notifications, scoped staff reads, coach assessment events, and version-linked official results.
