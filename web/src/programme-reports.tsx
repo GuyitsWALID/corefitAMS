@@ -211,7 +211,7 @@ export default function ProgrammeReports({
       ))}
     </div>
 
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('District coverage & paired change', 'የክፍለ ከተማ ሽፋን እና የተጣመረ ለውጥ')}</h2>

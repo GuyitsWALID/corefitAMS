@@ -477,7 +477,7 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
               </p>
             </div>
           ) : monitorData && tab === 'overview' ? (
-            <div className="split-layout">
+            <div className="stack-col">
               <div className="setup-step">
                 <div className="row-card" style={{ marginBottom: '0.875rem' }}>
                   <div className="row-card-head" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -603,7 +603,7 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
               </div>
             </div>
           ) : monitorData && tab === 'privacy' ? (
-            <div className="split-layout">
+            <div className="stack-col">
               <div className="setup-step">
                 <div className="row-card-head" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
                   <h3>{t('Effective contributor minimum', 'ውጤታማ የተሳታፊ ዝቅተኛ ገደብ')}</h3>
@@ -669,7 +669,7 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
               </div>
             </div>
           ) : monitorData ? (
-            <div className="split-layout">
+            <div className="stack-col">
               <div className="setup-step">
                 <h3>{t('Authorize official aggregate release', 'ኦፊሴላዊ አጠቃላይ ልቀት አጽድቅ')}</h3>
                 {hasCorrection && (

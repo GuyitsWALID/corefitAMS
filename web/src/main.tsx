@@ -528,6 +528,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     : resolveRoute(destination?.required_action)
   const [view, setView] = useState<string>(initialRoute.page)
   const [staffTab, setStaffTab] = useState<'staff' | 'invitations'>(initialRoute.staffTab ?? 'staff')
+  const [plReportTab, setPlReportTab] = useState<'government' | 'benchmarks'>('government')
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(() =>
     destination && isCycleNotice(destination) ? (destination.target_id ?? null) : null
   )
@@ -839,23 +840,34 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           <ExecutiveDashboard api={api} programmeId={programmeId} programmeMode onNavigate={open} am={am}/>
         </Suspense> :
           view === 'outlook' && systemAdmin ? <Suspense fallback={<p>{t('Loading system outlook…', 'የሲስተም ዕይታ በመጫን ላይ…')}</p>}>
-          <SystemOutlook api={api} am={am}/>
+          <SystemOutlook api={api} onNavigate={open} am={am}/>
         </Suspense> :
           view === 'reports' && programmeLead && programmeId ? <Suspense fallback={<p>{t('Loading programme outlook…', 'የፕሮግራም ዕይታ በመጫን ላይ…')}</p>}>
-          <ProgrammeRecords api={api} programmeId={programmeId} am={am}/>
-          <SystemOutlook api={api} programmeId={programmeId} programmeMode am={am}/>
+          <div className="segmented" role="group" aria-label={t('Programme Lead report views', 'የፕሮግራም መሪ ሪፖርት ክፍሎች')} style={{ marginBottom: '1rem' }}>
+            <button type="button" aria-pressed={plReportTab === 'government'} onClick={() => setPlReportTab('government')}>
+              {plReportTab === 'government' && <motion.span layoutId="pl-reports-root-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+              {t('Government & Cycle Reports', 'የመንግሥት እና የዙር ሪፖርቶች')}
+            </button>
+            <button type="button" aria-pressed={plReportTab === 'benchmarks'} onClick={() => setPlReportTab('benchmarks')}>
+              {plReportTab === 'benchmarks' && <motion.span layoutId="pl-reports-root-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+              {t('Performance Benchmarks', 'የአፈጻጸም ንጽጽሮች')}
+            </button>
+          </div>
+          {plReportTab === 'government'
+            ? <ProgrammeRecords api={api} programmeId={programmeId} am={am}/>
+            : <SystemOutlook api={api} programmeId={programmeId} programmeMode onNavigate={open} am={am}/>}
         </Suspense> :
           view === 'enrolled_orgs' && programmeLead ? <Suspense fallback={<p>{t('Loading enrolled organizations…', 'የተመዘገቡ ድርጅቶችን በመጫን ላይ…')}</p>}>
           <EnrolledOrganizations api={api} programmeId={programmeId} am={am}/>
         </Suspense> :
           view === 'org_outlook' && administrator && target ? <Suspense fallback={<p>{t('Loading organization outlook…', 'የድርጅት ዕይታ በመጫን ላይ…')}</p>}>
-          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} am={am}/>
+          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} onNavigate={open} am={am}/>
         </Suspense> :
           view === 'branch_outlook' && branchManager && target ? <Suspense fallback={<p>{t('Loading branch outlook…', 'የቅርንጫፍ ዕይታ በመጫን ላይ…')}</p>}>
-          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} branchId={target.branch_id} branchName={scopeLabel(target)} am={am}/>
+          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} branchId={target.branch_id} branchName={scopeLabel(target)} onNavigate={open} am={am}/>
         </Suspense> :
           view === 'squad_outlook' && headCoach && target ? <Suspense fallback={<p>{t('Loading squad outlook…', 'የቡድን ዕይታ በመጫን ላይ…')}</p>}>
-          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} branchId={target.branch_id} branchName={scopeLabel(target)} teamId={target.team_id} squadMode am={am}/>
+          <SystemOutlook api={api} organizationId={target.organization_id} organizationName={target.organization_name} branchId={target.branch_id} branchName={scopeLabel(target)} teamId={target.team_id} squadMode onNavigate={open} am={am}/>
         </Suspense> :
           view === 'branch_staff' && branchManager && target ? <Suspense fallback={<p>{t('Loading branch staff…', 'የቅርንጫፍ ሠራተኞችን በመጫን ላይ…')}</p>}>
           <BranchStaff api={api} target={target} am={am}/>

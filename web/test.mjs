@@ -84,6 +84,7 @@ const applications = []
 const orgSetups = new Map()
 const workspacePrefs = new Map()
 let emptyEnrolment = false
+let emptyOutlook = false
 let assignedLead = false
 let failPreferenceSave = false
 let cp6Reports = new Map()
@@ -340,8 +341,9 @@ async function open(configured) {
         })
       }
       if (p_action === 'benchmark_ranking') {
+        if (emptyOutlook) return reply({ benchmark_median: null, unit: 's', direction: 'lower_better', method_label: 'timing_gate', rows: [] })
         return reply({
-          benchmark_median: 3.38, unit: 's', direction: 'lower_better', method_label: 'Timing gate',
+          benchmark_median: 3.38, unit: 's', direction: 'lower_better', method_label: 'timing_gate',
           rows: [
             { group_id: 'g1', group_label: 'Bole', value: 3.34, n_tested: 28, suppressed: false, low_sample: false },
             { group_id: 'g2', group_label: 'Small Cohort', value: null, n_tested: 6, suppressed: true, low_sample: true }
@@ -349,12 +351,14 @@ async function open(configured) {
         })
       }
       if (p_action === 'paired_dumbbell') {
+        if (emptyOutlook) return reply({ unit: 's', direction: 'lower_better', method_label: 'timing_gate', rows: [] })
         return reply({
-          unit: 's', direction: 'lower_better', method_label: 'Timing gate',
+          unit: 's', direction: 'lower_better', method_label: 'timing_gate',
           rows: [{ group_id: 'g1', group_label: 'Bole', baseline_median: 3.48, retest_median: 3.34, delta: -0.14, n_paired: 24, suppressed: false }]
         })
       }
       if (p_action === 'coverage_funnel') {
+        if (emptyOutlook) return reply({ rows: [] })
         return reply({
           rows: [{ group_id: 'g1', group_label: 'Bole', n_registered: 30, n_baseline: 28, n_retested: 24, baseline_pct: 93, retest_pct: 80, suppressed: false }]
         })
@@ -1853,10 +1857,12 @@ try {
   await page.locator('.chart-list').getByText('Behind',{exact:true}).waitFor()
   await page.locator('aside').getByRole('button',{name:'Reports & Insights'}).click()
   await page.getByRole('heading',{name:'Reports & Insights',level:1}).waitFor()
+  await click('Performance Benchmarks')
   await see('Insufficient sample')
   assert.equal(await page.getByRole('button',{name:/Talent Identification|Reveal Athlete/}).count(),0)
   assert.equal(await page.getByText('ATH-0412').count(),0)
   assert(leadCalls.every(([action]) => ['executive_kpis','benchmark_ranking','paired_dumbbell','coverage_funnel','enrolled_organizations'].includes(action)))
+  await click('Government & Cycle Reports')
   const leadPage = name => page.locator('aside').getByRole('button',{name,exact:true}).click()
   for (const [state, message] of [['empty','No shared standards yet.'], ['selection','Check your programme selection and try again.'], ['denied','Access denied for this scope.'], ['suppressed','Results withheld for privacy.'], ['failed','Could not load records. Try again.']]) {
     catalogueState = state
@@ -2912,6 +2918,22 @@ try {
   })
   assert(cp7FinalMobile.overflowOk, 'Checkpoint 7 Reports & Insights overflowed at 375px')
   assert(cp7FinalMobile.minTouchHeight >= 44, `Reports & Insights touch target ${cp7FinalMobile.minTouchHeight} < 44px`)
+  // Programme Lead 2-tab Reports & Insights + Full-Width Vertical Stack + Human-Readable Method Labels + Clean Day-1 Empty State
+  await cp7FinalPage.setViewportSize({ width: 1280, height: 800 })
+  await cp7FinalPage.getByRole('button', { name: 'Government & Cycle Reports', exact: true }).waitFor()
+  await cp7FinalPage.getByRole('button', { name: 'Performance Benchmarks', exact: true }).click()
+  await cp7FinalPage.getByText('Ranked District & Org Benchmark').waitFor()
+  assert.equal(await cp7FinalPage.locator('.split-layout').count(), 0, 'Outlook/Reports must use full-width vertical stack (no split-layout)')
+  assert.equal(await cp7FinalPage.getByText('timing_gate', { exact: false }).count(), 0, 'Raw timing_gate slug must never appear in UI')
+  await cp7FinalPage.getByText('Electronic timing gate').first().waitFor()
+  emptyOutlook = true
+  await cp7FinalPage.getByRole('button', { name: 'Government & Cycle Reports', exact: true }).click()
+  await cp7FinalPage.getByRole('button', { name: 'Performance Benchmarks', exact: true }).click()
+  await cp7FinalPage.getByRole('heading', { name: 'No finalized benchmark data yet', level: 2 }).waitFor()
+  await cp7FinalPage.getByRole('button', { name: 'Go to Assessment Cycles' }).waitFor()
+  assert.equal(await cp7FinalPage.getByText('Compatible Protocol Filters').count(), 0, 'Day-1 empty state must hide filter card and empty chart boxes')
+  emptyOutlook = false
+
   await cp7FinalPage.close()
   cp6Reports = new Map()
   cp6Releases = []

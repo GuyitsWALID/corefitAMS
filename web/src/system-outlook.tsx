@@ -2,7 +2,7 @@ import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { BarChart3, Eye, EyeOff, Lock, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { ArrowRight, BarChart3, Eye, EyeOff, Lock, RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import {
   BenchmarkBarChart,
   CoverageFunnelChart,
@@ -32,6 +32,41 @@ interface ShortlistRow {
   method_label: string
 }
 
+interface ProtocolOption {
+  code: string
+  label: string
+  method?: string
+}
+
+export function formatMethodLabel(raw: string | null | undefined, am = false): string {
+  if (!raw || !raw.trim()) return am ? 'የተረጋገጠ ዘዴ' : 'Standard method'
+  const key = raw.trim().toLowerCase().replace(/\s+/g, '_')
+  const mapEn: Record<string, string> = {
+    timing_gate: 'Electronic timing gate',
+    electronic_gate: 'Electronic timing gate',
+    electronic: 'Electronic timing gate',
+    manual_stopwatch: 'Handheld stopwatch',
+    handheld_stopwatch: 'Handheld stopwatch',
+    stopwatch: 'Handheld stopwatch',
+    jump_mat: 'Jump mat',
+    tape_measure: 'Tape measure',
+  }
+  const mapAm: Record<string, string> = {
+    timing_gate: 'የኤሌክትሮኒክ የጊዜ በር',
+    electronic_gate: 'የኤሌክትሮኒክ የጊዜ በር',
+    electronic: 'የኤሌክትሮኒክ የጊዜ በር',
+    manual_stopwatch: 'የእጅ ሰዓት',
+    handheld_stopwatch: 'የእጅ ሰዓት',
+    stopwatch: 'የእጅ ሰዓት',
+    jump_mat: 'የዝላይ ምንጣፍ',
+    tape_measure: 'መለኪያ ቴፕ',
+  }
+  if (am && mapAm[key]) return mapAm[key]
+  if (!am && mapEn[key]) return mapEn[key]
+  const cleaned = raw.trim().replace(/_/g, ' ')
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+}
+
 export default function SystemOutlook({
   api,
   organizationId,
@@ -42,6 +77,7 @@ export default function SystemOutlook({
   squadMode = false,
   programmeId,
   programmeMode = false,
+  onNavigate,
   am,
 }: {
   api?: SupabaseClient
@@ -53,6 +89,7 @@ export default function SystemOutlook({
   squadMode?: boolean
   programmeId?: string | null
   programmeMode?: boolean
+  onNavigate?: (view: string) => void
   am: boolean
 }) {
   const t = tr(am)
@@ -61,10 +98,13 @@ export default function SystemOutlook({
   const isOrg = Boolean(organizationId)
   const [tab, setTab] = useState<'benchmark' | 'talent'>('benchmark')
   const [groupType, setGroupType] = useState<string | null>(isBranch ? 'cohort' : null)
+  const [refreshTick, setRefreshTick] = useState(0)
 
-  // Shared filter bar
-  const [protocol, setProtocol] = useState('20m_sprint')
-  const [method, setMethod] = useState('timing_gate')
+  // Dynamic protocol & method options populated from live published protocols / server data
+  const [protocolOptions, setProtocolOptions] = useState<ProtocolOption[]>([])
+  const [methodOptions, setMethodOptions] = useState<string[]>([])
+  const [protocol, setProtocol] = useState('')
+  const [method, setMethod] = useState('')
   const [ageBand, setAgeBand] = useState('all')
   const [sex, setSex] = useState('all')
 
@@ -74,7 +114,7 @@ export default function SystemOutlook({
   const [benchMedian, setBenchMedian] = useState<number | null>(null)
   const [unit, setUnit] = useState('s')
   const [direction, setDirection] = useState('lower_better')
-  const [methodLabel, setMethodLabel] = useState('Timing gate')
+  const [methodLabel, setMethodLabel] = useState('')
   const [benchRows, setBenchRows] = useState<BenchmarkRow[]>([])
   const [dumbbellRows, setDumbbellRows] = useState<DumbbellRow[]>([])
   const [funnelRows, setFunnelRows] = useState<FunnelRow[]>([])
@@ -88,19 +128,65 @@ export default function SystemOutlook({
   const [shortlist, setShortlist] = useState<ShortlistRow[]>([])
   const [sortBy, setSortBy] = useState<'z_score' | 'raw_value' | 'delta'>('z_score')
 
-  // Slide-over Z-score inspector
+  // Z-score inspector
   const [selectedAthlete, setSelectedAthlete] = useState<QuadrantPoint | null>(null)
   const [zMetrics, setZMetrics] = useState<ZScoreMetric[]>([])
   const [loadingProfile, setLoadingProfile] = useState(false)
+
+  // Load live published protocols so we never fabricate fake protocol options
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    const payload: Record<string, unknown> = { operation: 'list_catalogue' }
+    if (organizationId) payload.organization_id = organizationId
+    void api.rpc('protocol_library_command', { payload }).then(res => {
+      if (!active || res.error || !res.data || typeof res.data !== 'object') return
+      const versions = (res.data as { versions?: unknown[] }).versions
+      if (!Array.isArray(versions)) return
+      const opts: ProtocolOption[] = []
+      const seenCodes = new Set<string>()
+      const methods = new Set<string>()
+      for (const raw of versions) {
+        if (!raw || typeof raw !== 'object') continue
+        const v = raw as {
+          status?: string
+          protocol_code?: string
+          protocol_id?: string
+          name_en?: string
+          name_am?: string
+          measurement_method?: string
+          definition?: { name_en?: string; name_am?: string; measurement_method?: string }
+        }
+        if (v.status !== 'published') continue
+        const nameEn = v.name_en ?? v.definition?.name_en ?? ''
+        const nameAm = v.name_am ?? v.definition?.name_am ?? ''
+        const code = v.protocol_code ?? (nameEn ? nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '_') : v.protocol_id ?? '')
+        if (!code || seenCodes.has(code)) continue
+        seenCodes.add(code)
+        const m = v.measurement_method ?? v.definition?.measurement_method ?? ''
+        if (m) methods.add(m)
+        opts.push({ code, label: (am && nameAm) ? nameAm : (nameEn || code), method: m || undefined })
+      }
+      setProtocolOptions(opts)
+      const methodList = [...methods]
+      setMethodOptions(methodList)
+      if (opts.length > 0) {
+        setProtocol(prev => (prev && opts.some(o => o.code === prev)) ? prev : opts[0].code)
+      }
+      if (methodList.length > 0) {
+        setMethod(prev => (prev && methodList.includes(prev)) ? prev : methodList[0])
+      }
+    })
+    return () => { active = false }
+  }, [api, organizationId, am])
 
   const basePayload = useMemo(() => ({
     ...(organizationId ? { organization_id: organizationId } : {}),
     ...(branchId ? { branch_id: branchId } : {}),
     ...(teamId ? { team_id: teamId } : {}),
     ...(programmeId ? { programme_id: programmeId } : {}),
-    protocol_code: protocol,
-    protocol_key: protocol,
-    method,
+    ...(protocol ? { protocol_code: protocol, protocol_key: protocol } : {}),
+    ...(method ? { method } : {}),
     age_band: ageBand === 'all' ? null : ageBand,
     sex: sex === 'all' ? null : sex,
   }), [organizationId, branchId, teamId, programmeId, protocol, method, ageBand, sex])
@@ -167,7 +253,7 @@ export default function SystemOutlook({
     }
 
     return () => { active = false }
-  }, [api, tab, basePayload, revealNames, programmeMode])
+  }, [api, tab, basePayload, revealNames, programmeMode, refreshTick])
 
   function inspectAthlete(pt: QuadrantPoint) {
     if (programmeMode) return
@@ -206,9 +292,26 @@ export default function SystemOutlook({
     return copy
   }, [shortlist, sortBy, direction])
 
+  const displayMethod = formatMethodLabel(methodLabel || method || 'timing_gate', am)
+  const isBenchmarkEmpty = !loading && !problem && benchRows.length === 0 && dumbbellRows.length === 0 && funnelRows.length === 0
+  const isTalentEmpty = !loading && !problem && points.length === 0 && shortlist.length === 0
+  const showFilters = !(programmeMode || tab === 'benchmark' ? isBenchmarkEmpty : isTalentEmpty)
+
+  const emptyCtaLabel = programmeMode
+    ? t('Go to Assessment Cycles', 'ወደ የምዘና ዙሮች ይሂዱ')
+    : (isOrg || isBranch || isSquad)
+      ? t('Go to Events & Capture', 'ወደ ክስተቶች እና ምዝገባ ይሂዱ')
+      : t('Refresh', 'አድስ')
+
+  function handleEmptyCta() {
+    if (programmeMode && onNavigate) return onNavigate('cycles')
+    if ((isOrg || isBranch || isSquad) && onNavigate) return onNavigate('events')
+    setRefreshTick(n => n + 1)
+  }
+
   return (
-    <>
-      {!programmeMode && <div className="segmented" role="group" aria-label={t('Outlook and talent views', 'የአፈጻጸም እና ተሰጥኦ ክፍሎች')} style={{ marginBottom: '1rem' }}>
+    <div className="stack-col">
+      {!programmeMode && <div className="segmented" role="group" aria-label={t('Outlook and talent views', 'የአፈጻጸም እና ተሰጥኦ ክፍሎች')}>
         <button type="button" aria-pressed={tab === 'benchmark'} onClick={() => setTab('benchmark')}>
           {tab === 'benchmark' && <motion.span layoutId="outlook-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
           {isBranch || groupType === 'cohort'
@@ -229,66 +332,86 @@ export default function SystemOutlook({
         </button>
       </div>}
 
-      <section className="panel" style={{ marginBottom: '1rem' }}>
-        <div className="row-card-head">
-          <h3><SlidersHorizontal aria-hidden="true" /> {t('Compatible Protocol Filters', 'ተነጻጻሪ የፕሮቶኮል ማጣሪያዎች')}</h3>
-          <span className="pill pill-accent">
-            {isSquad ? (branchName ?? t('Squad scope', 'የቡድን ወሰን')) : isBranch ? (branchName ?? t('Branch scope', 'የቅርንጫፍ ወሰን')) : isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {methodLabel}
-          </span>
-        </div>
-        <div className="org-grid">
-          <label>{t('Protocol', 'ፕሮቶኮል')}
-            <select value={protocol} onChange={e => setProtocol(e.target.value)}>
-              <option value="20m_sprint">20m Sprint (s)</option>
-              <option value="standing_broad_jump">Standing Broad Jump (m)</option>
-              <option value="agility_505">505 Agility (s)</option>
-              <option value="yoyo_ir1">Yo-Yo IR1 (m)</option>
-            </select>
-          </label>
-          <label>{t('Compatible method', 'ተነጻጻሪ ዘዴ')}
-            <select value={method} onChange={e => setMethod(e.target.value)}>
-              <option value="timing_gate">{t('Timing gate (Electronic)', 'የጊዜ በር (ኤሌክትሮኒክ)')}</option>
-              <option value="jump_mat">{t('Jump mat', 'የዝላይ ምንጣፍ')}</option>
-              <option value="tape_measure">{t('Tape measure', 'መለኪያ ቴፕ')}</option>
-              <option value="manual_stopwatch">{t('Manual stopwatch (separate)', 'የእጅ ሰዓት (የተለየ)')}</option>
-            </select>
-          </label>
-          <label>{t('Age band', 'የዕድሜ ቡድን')}
-            <select value={ageBand} onChange={e => setAgeBand(e.target.value)}>
-              <option value="all">{t('All age bands', 'ሁሉም የዕድሜ ቡድኖች')}</option>
-              <option value="U14">U14</option>
-              <option value="U16">U16</option>
-              <option value="U18">U18</option>
-            </select>
-          </label>
-          <label>{t('Sex', 'ጾታ')}
-            <select value={sex} onChange={e => setSex(e.target.value)}>
-              <option value="all">{t('All', 'ሁሉም')}</option>
-              <option value="male">{t('Male', 'ወንድ')}</option>
-              <option value="female">{t('Female', 'ሴት')}</option>
-            </select>
-          </label>
-        </div>
-      </section>
+      {showFilters && (
+        <section className="panel">
+          <div className="row-card-head">
+            <h3><SlidersHorizontal aria-hidden="true" /> {t('Compatible Protocol Filters', 'ተነጻጻሪ የፕሮቶኮል ማጣሪያዎች')}</h3>
+            <span className="pill pill-accent">
+              {isSquad ? (branchName ?? t('Squad scope', 'የቡድን ወሰን')) : isBranch ? (branchName ?? t('Branch scope', 'የቅርንጫፍ ወሰን')) : isOrg ? (organizationName ?? t('Organization scope', 'የድርጅት ወሰን')) : programmeMode ? t('Programme scope', 'የፕሮግራም ወሰን') : t('City-wide scope', 'ከተማ አቀፍ ወሰን')} · {displayMethod}
+            </span>
+          </div>
+          <div className="org-grid">
+            <label>{t('Protocol', 'ፕሮቶኮል')}
+              <select value={protocol} onChange={e => setProtocol(e.target.value)} disabled={!protocolOptions.length}>
+                {protocolOptions.length ? (
+                  protocolOptions.map(opt => <option key={opt.code} value={opt.code}>{opt.label}</option>)
+                ) : (
+                  <option value="">{t('All finalized protocols', 'ሁሉም የተጠናቀቁ ፕሮቶኮሎች')}</option>
+                )}
+              </select>
+            </label>
+            <label>{t('Compatible method', 'ተነጻጻሪ ዘዴ')}
+              <select value={method} onChange={e => setMethod(e.target.value)} disabled={!methodOptions.length}>
+                {methodOptions.length ? (
+                  methodOptions.map(m => <option key={m} value={m}>{formatMethodLabel(m, am)}</option>)
+                ) : (
+                  <option value="">{displayMethod}</option>
+                )}
+              </select>
+            </label>
+            <label>{t('Age band', 'የዕድሜ ቡድን')}
+              <select value={ageBand} onChange={e => setAgeBand(e.target.value)}>
+                <option value="all">{t('All age bands', 'ሁሉም የዕድሜ ቡድኖች')}</option>
+                <option value="U14">U14</option>
+                <option value="U16">U16</option>
+                <option value="U18">U18</option>
+              </select>
+            </label>
+            <label>{t('Sex', 'ጾታ')}
+              <select value={sex} onChange={e => setSex(e.target.value)}>
+                <option value="all">{t('All', 'ሁሉም')}</option>
+                <option value="male">{t('Male', 'ወንድ')}</option>
+                <option value="female">{t('Female', 'ሴት')}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+      )}
 
       {loading && <p role="status">{t('Loading analytics…', 'ትንታኔዎችን በመጫን ላይ…')}</p>}
 
       {loading ? null : problem ? <ReadProblem problem={problem} am={am}/> : programmeMode || tab === 'benchmark' ? (
-        <div className="split-layout">
+        isBenchmarkEmpty ? (
           <section className="panel">
-            <div className="row-card-head">
-              <h2><BarChart3 aria-hidden="true" /> {isBranch || groupType === 'cohort' ? t('Ranked Cohort / Age Band Benchmark', 'የዕድሜ ቡድን ደረጃ ንጽጽር') : isOrg ? t('Ranked Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ደረጃ ንጽጽር') : t('Ranked District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ደረጃ ንጽጽር')}</h2>
-              <span className="pill">{t('≥10 floor', '≥10 ገደብ')}</span>
+            <div className="empty" style={{ paddingBlock: '2rem' }}>
+              <h2>{t('No finalized benchmark data yet', 'የተጠናቀቀ የንጽጽር መረጃ ገና የለም')}</h2>
+              <p>
+                {t(
+                  'Ranked benchmarks, paired improvement (baseline → retest), and coverage funnels will appear here once assessment events are finalized.',
+                  'የምዘና ክስተቶች ሲጠናቀቁ የደረጃ ንጽጽሮች፣ የተጣመሩ መሻሻሎች እና የሽፋን ሂደቶች እዚህ ይታያሉ።'
+                )}
+              </p>
+              <button type="button" className="primary" style={{ minHeight: 44 }} onClick={handleEmptyCta}>
+                {programmeMode || isOrg || isBranch || isSquad ? <ArrowRight aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+                {emptyCtaLabel}
+              </button>
             </div>
-            <p>{t('Vertical line marks the comparable median. Cohorts below disclosure thresholds are suppressed or flagged.', 'ቀጥ ያለው መስመር ተነጻጻሪ መካከለኛውን ያሳያል። ከገደብ በታች ያሉ ቡድኖች ይደበቃሉ።')}</p>
-            <BenchmarkBarChart rows={benchRows} benchmarkMedian={benchMedian} unit={unit} direction={direction} am={am} />
           </section>
-
+        ) : (
           <div className="stack-col">
             <section className="panel">
               <div className="row-card-head">
+                <h2><BarChart3 aria-hidden="true" /> {isBranch || groupType === 'cohort' ? t('Ranked Cohort / Age Band Benchmark', 'የዕድሜ ቡድን ደረጃ ንጽጽር') : isOrg ? t('Ranked Branch & Cohort Benchmark', 'የቅርንጫፍ እና ቡድን ደረጃ ንጽጽር') : t('Ranked District & Org Benchmark', 'የክፍለ ከተማ እና ድርጅት ደረጃ ንጽጽር')}</h2>
+                <span className="pill">{t('≥10 floor', '≥10 ገደብ')}</span>
+              </div>
+              <p>{t('Vertical line marks the comparable median. Cohorts below disclosure thresholds are suppressed or flagged.', 'ቀጥ ያለው መስመር ተነጻጻሪ መካከለኛውን ያሳያል። ከገደብ በታች ያሉ ቡድኖች ይደበቃሉ።')}</p>
+              <BenchmarkBarChart rows={benchRows} benchmarkMedian={benchMedian} unit={unit} direction={direction} am={am} />
+            </section>
+
+            <section className="panel">
+              <div className="row-card-head">
                 <h2>{t('Paired Improvement (Baseline → Retest)', 'የተጣመረ መሻሻል (መነሻ → ድጋሚ ሙከራ)')}</h2>
-                <span className="pill pill-accent">{methodLabel}</span>
+                <span className="pill pill-accent">{displayMethod}</span>
               </div>
               <PairedDumbbellChart rows={dumbbellRows} unit={unit} direction={direction} am={am} />
             </section>
@@ -301,10 +424,26 @@ export default function SystemOutlook({
               <CoverageFunnelChart rows={funnelRows} am={am} />
             </section>
           </div>
-        </div>
+        )
+      ) : isTalentEmpty ? (
+        <section className="panel">
+          <div className="empty" style={{ paddingBlock: '2rem' }}>
+            <h2>{t('No finalized talent profiles yet', 'የተጠናቀቁ የተሰጥኦ መገለጫዎች ገና የሉም')}</h2>
+            <p>
+              {t(
+                'The 2D level vs. growth quadrant, diverging Z-score inspector, and objective shortlist will populate once athletes complete finalized assessments.',
+                'አትሌቶች የተጠናቀቁ ምዘናዎችን ሲያጠናቅቁ የ2D ኳድራንት፣ የZ-score መመርመሪያ እና የተጨባጭ ዝርዝር እዚህ ይታያሉ።'
+              )}
+            </p>
+            <button type="button" className="primary" style={{ minHeight: 44 }} onClick={handleEmptyCta}>
+              {isOrg || isBranch || isSquad ? <ArrowRight aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+              {emptyCtaLabel}
+            </button>
+          </div>
+        </section>
       ) : (
-        <>
-          <section className="panel" style={{ marginBottom: '1rem' }}>
+        <div className="stack-col">
+          <section className="panel">
             <div className="row-card-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <h2><Sparkles aria-hidden="true" /> {t('Objective Talent Identification', 'ተጨባጭ የተሰጥኦ መለያ')}</h2>
@@ -330,58 +469,56 @@ export default function SystemOutlook({
             </div>
           </section>
 
-          <div className="split-layout">
-            <section className="panel">
-              <div className="row-card-head">
-                <h2>{t('2D Level vs. Growth Quadrant', '2D የደረጃ እና የእድገት ኳድራንት')}</h2>
-                <div className="segmented" role="group" aria-label={t('Color encoding', 'የቀለም መለያ')}>
-                  <button type="button" aria-pressed={colorBy === 'birth_quarter'} onClick={() => setColorBy('birth_quarter')}>
-                    {t('Birth Quarter (Q1–Q4)', 'የትውልድ ሩብ ዓመት (Q1–Q4)')}
-                  </button>
-                  <button type="button" aria-pressed={colorBy === 'district'} onClick={() => setColorBy('district')}>
-                    {isBranch || groupType === 'cohort' ? t('Cohort / Age Band', 'የዕድሜ ቡድን') : isOrg ? t('Branch', 'ቅርንጫፍ') : t('District', 'ክፍለ ከተማ')}
-                  </button>
-                </div>
+          <section className="panel">
+            <div className="row-card-head">
+              <h2>{t('2D Level vs. Growth Quadrant', '2D የደረጃ እና የእድገት ኳድራንት')}</h2>
+              <div className="segmented" role="group" aria-label={t('Color encoding', 'የቀለም መለያ')}>
+                <button type="button" aria-pressed={colorBy === 'birth_quarter'} onClick={() => setColorBy('birth_quarter')}>
+                  {t('Birth Quarter (Q1–Q4)', 'የትውልድ ሩብ ዓመት (Q1–Q4)')}
+                </button>
+                <button type="button" aria-pressed={colorBy === 'district'} onClick={() => setColorBy('district')}>
+                  {isBranch || groupType === 'cohort' ? t('Cohort / Age Band', 'የዕድሜ ቡድን') : isOrg ? t('Branch', 'ቅርንጫፍ') : t('District', 'ክፍለ ከተማ')}
+                </button>
               </div>
-              <p>{t('Click any athlete dot to open their multi-metric diverging Z-score profile.', 'ባለብዙ መለኪያ Z-score መገለጫቸውን ለመክፈት ማንኛውንም የአትሌት ነጥብ ይጫኑ።')}</p>
-              <TalentQuadrantPlot
-                points={points}
-                medianX={medianX}
-                medianY={medianY}
-                colorBy={colorBy}
-                selectedId={selectedAthlete?.athlete_id ?? null}
-                onSelect={inspectAthlete}
-                am={am}
-              />
-            </section>
+            </div>
+            <p>{t('Click any athlete dot to open their multi-metric diverging Z-score profile.', 'ባለብዙ መለኪያ Z-score መገለጫቸውን ለመክፈት ማንኛውንም የአትሌት ነጥብ ይጫኑ።')}</p>
+            <TalentQuadrantPlot
+              points={points}
+              medianX={medianX}
+              medianY={medianY}
+              colorBy={colorBy}
+              selectedId={selectedAthlete?.athlete_id ?? null}
+              onSelect={inspectAthlete}
+              am={am}
+            />
+          </section>
 
-            <section className="panel">
-              <div className="row-card-head">
-                <h2>{t('Diverging Z-Score Inspector', 'የZ-Score መገለጫ መመርመሪያ')}</h2>
-                {selectedAthlete && (
-                  <button type="button" className="secondary" onClick={() => setSelectedAthlete(null)}>
-                    <X aria-hidden="true" />{t('Clear', 'አጽዳ')}
-                  </button>
-                )}
-              </div>
-              {!selectedAthlete ? (
-                <p>{t('Select an athlete from the scatter plot or shortlist table to inspect their direction-normalized Z-score profile (-2 SD to +2 SD).', 'የZ-score መገለጫቸውን (-2 SD እስከ +2 SD) ለመመርመር ከገበታው ወይም ከዝርዝሩ አትሌት ይምረጡ።')}</p>
-              ) : (
-                <>
-                  <div className="row-card" style={{ marginBottom: '0.75rem' }}>
-                    <div className="row-card-head">
-                      <strong>{selectedAthlete.display_name}</strong>
-                      <span className="pill pill-accent">{selectedAthlete.birth_quarter ?? '—'} · {selectedAthlete.age_band ?? ''}</span>
-                    </div>
-                    <p>{[selectedAthlete.organization_name, selectedAthlete.branch_name, selectedAthlete.district].filter(Boolean).join(' · ')}</p>
-                  </div>
-                  {loadingProfile ? <p role="status">{t('Loading Z-score profile…', 'የZ-score መገለጫ በመጫን ላይ…')}</p> : <ZScoreDivergingChart metrics={zMetrics} am={am} />}
-                </>
+          <section className="panel">
+            <div className="row-card-head">
+              <h2>{t('Diverging Z-Score Inspector', 'የZ-Score መገለጫ መመርመሪያ')}</h2>
+              {selectedAthlete && (
+                <button type="button" className="secondary" onClick={() => setSelectedAthlete(null)}>
+                  <X aria-hidden="true" />{t('Clear', 'አጽዳ')}
+                </button>
               )}
-            </section>
-          </div>
+            </div>
+            {!selectedAthlete ? (
+              <p>{t('Select an athlete from the scatter plot or shortlist table to inspect their direction-normalized Z-score profile (-2 SD to +2 SD).', 'የZ-score መገለጫቸውን (-2 SD እስከ +2 SD) ለመመርመር ከገበታው ወይም ከዝርዝሩ አትሌት ይምረጡ።')}</p>
+            ) : (
+              <>
+                <div className="row-card" style={{ marginBottom: '0.75rem' }}>
+                  <div className="row-card-head">
+                    <strong>{selectedAthlete.display_name}</strong>
+                    <span className="pill pill-accent">{selectedAthlete.birth_quarter ?? '—'} · {selectedAthlete.age_band ?? ''}</span>
+                  </div>
+                  <p>{[selectedAthlete.organization_name, selectedAthlete.branch_name, selectedAthlete.district].filter(Boolean).join(' · ')}</p>
+                </div>
+                {loadingProfile ? <p role="status">{t('Loading Z-score profile…', 'የZ-score መገለጫ በመጫን ላይ…')}</p> : <ZScoreDivergingChart metrics={zMetrics} am={am} />}
+              </>
+            )}
+          </section>
 
-          <section className="panel" style={{ marginTop: '1rem' }}>
+          <section className="panel">
             <div className="row-card-head">
               <h2>{t('Objective Shortlist Table', 'ተጨባጭ የአትሌቶች ዝርዝር')}</h2>
               <label style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', maxWidth: '100%' }}>
@@ -426,7 +563,7 @@ export default function SystemOutlook({
                         <td><span className={row.z_score >= 0 ? 'pill pill-accent' : 'pill'}>{row.z_score > 0 ? '+' : ''}{row.z_score.toFixed(2)} SD</span></td>
                         <td>{row.delta > 0 ? '+' : ''}{row.delta.toFixed(2)} {row.unit}</td>
                         <td>{row.age_band ?? '—'} · {row.birth_quarter ?? '—'}</td>
-                        <td><span className="pill">{row.method_label}</span></td>
+                        <td><span className="pill">{formatMethodLabel(row.method_label, am)}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -434,8 +571,8 @@ export default function SystemOutlook({
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
-    </>
+    </div>
   )
 }
