@@ -227,6 +227,7 @@ select set_config('test.copy_org',:'outside',true);
 \ir cycle_delivery_measurement.sql
 \ir ../migrations/20261213005200_cycle_aggregate_reports.sql
 \ir cycle_aggregate_reports.sql
+\ir programme_lead_acceptance.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
