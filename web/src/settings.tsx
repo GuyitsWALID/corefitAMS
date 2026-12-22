@@ -407,7 +407,7 @@ export default function Settings({
         <h2>{t('Programme scope', 'የፕሮግራም ወሰን')}</h2>
         {programmeId ? <>
           <ProgrammeScope api={api} programmeId={programmeId} am={am}/>
-          <p>{t('Only aggregate results are available. See Enrolled Organizations for district coverage.', 'የተጠቃለሉ ውጤቶች ብቻ ይገኛሉ። ለክፍለ ከተማ ሽፋን የተመዘገቡ ድርጅቶችን ይመልከቱ።')}</p>
+          <p>{t('Only aggregate results are available. See Organizations for district coverage.', 'የተጠቃለሉ ውጤቶች ብቻ ይገኛሉ። ለክፍለ ከተማ ሽፋን የተመዘገቡ ድርጅቶችን ይመልከቱ።')}</p>
         </> : <p>{t('Choose a programme', 'ፕሮግራም ይምረጡ')}</p>}
       </section>
     )}

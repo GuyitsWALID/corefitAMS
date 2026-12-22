@@ -1,5 +1,15 @@
 # Programme Lead frontend audit
 
+## Checkpoint 3 · Shared assessment authoring
+
+Reviewed migrations 0048 and 0049 at 6f89fd5, PRD P02, P74 and P75 and the draft template inventory in CORE-FIT-ASSESSMENT-RESEARCH.md. The approved workflow keeps research opt-in. The earlier checkpoint records below describe prior limitations.
+
+- main.tsx and walkthrough.tsx now lead from Dashboard to Assessment Library, Assessment Cycles, Organizations and Reports & Insights, with Notifications and Settings retained. executive-dashboard.tsx uses positive queue items for the next action, otherwise offering the shared library. Reports combine cycle metadata and aggregate comparisons. Cycle setup remains explicitly unavailable pending checkpoint 4.
+- assessment-library.tsx calls protocol_library_command without organization or programme identifiers. list_catalogue supplies history by protocol and descending version. list_templates runs only on request. Blank and template starts are unsaved forms. Only Save draft sends create_shared_draft or edit_draft. The definition carries bilingual names and coach instructions, eligibility guidance, apparatus, method, attempt limit, metrics, units, optional numeric bounds, scoring rule, direction and designated metric. Observation guidance is part of both instruction fields because the contract has no separate observation schema. The library has no requirement switch.
+- Coach preview is a local rendering of the entered definition. Approval is available only after a confirmed save. Publication requires authority, reference and date. Published content opens read-only. new_version creates a separate draft, preserving history. No direct publication from the template list. Existing organization and coach routes continue using the scoped ProtocolLibrary component.
+- Confirmed get_version and mutation responses supply draft_revision. Both edit and publish send numeric expected_revision. A draft_changed conflict keeps form values visible, blocks resubmission and offers explicit reload. Reload returns to editing for a new review. A repeated publication uses the original stored evidence. Unknown failures show no success and advise checking history.
+- Browser tests intercept requests and exercise user-visible behavior with synthetic in-memory server state. Database checks run separately against disposable PostgreSQL. This does not establish hosted persistence or real government verification. Unsaved form inputs are not persisted across navigation or access revalidation.
+
 ## Checkpoint 2 · Programme Lead integration
 
 Checked against migration 0047 in 8d14650 and the response shapes documented in the backend audit. The original findings below describe the earlier baseline.

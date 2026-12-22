@@ -17,6 +17,17 @@ let attempts=0
 let platform={roles:[]}
 const leadCalls = []
 let catalogueState = 'empty'
+const sharedVersions = []
+const sharedOps = []
+let failShared = false
+let losePublicationReceipt = false
+const sampleTest = {
+  name_en:'Synthetic sprint', name_am:'የፍጥነት ሙከራ', category:'speed', purpose:'Acceleration',
+  eligibility:'Ready to train', apparatus:'Gates', measurement_method:'Electronic',
+  instructions_en:'Watch the start', instructions_am:'መነሻውን ይመልከቱ',
+  attempt_limit:2, scoring_rule:'minimum', improvement_direction:'lower_is_better',
+  designated_metric:'time_s',metrics_schema:[{code:'time_s',unit:'s',min:1,max:10}]
+}
 let releaseCatalogue
 let required=false
 let verified=false
@@ -430,7 +441,42 @@ async function open(configured) {
         if (catalogueState === 'failed') return reply({ message: 'unavailable' }, 500)
         if (catalogueState === 'suppressed') return reply({ suppressed: true })
         if (catalogueState === 'pending') await new Promise(resolve => { releaseCatalogue = resolve })
-        return reply({ versions: [{ version_id: '99999999-9999-4999-8999-999999999999', scope: 'shared', name_en: 'Confirmed sprint', version_number: 2, status: 'published' }] })
+        return reply({versions:sharedVersions.map(({definition,...v})=>({...v,name_en:definition.name_en,name_am:definition.name_am}))})
+      }
+      if (!('organization_id' in payload)) {
+        const {operation,version_id,definition} = payload
+        sharedOps.push(operation)
+        assert(!('programme_id' in payload))
+        if (operation === 'list_templates') return reply({templates:[{template_key:'sprint',source_revision:'research',definition:sampleTest}]})
+        if (failShared) return reply({message:'validation_failed'},422)
+        const saved = sharedVersions.find(v => v.version_id === version_id)
+        if (operation === 'create_shared_draft' || operation === 'new_version') {
+          if (operation === 'new_version') assert.equal(saved.status,'published')
+          const row = {scope:'shared',version_id:crypto.randomUUID(),protocol_id:saved?.protocol_id ?? crypto.randomUUID(),
+            status:'draft',draft_revision:1,version_number:(saved?.version_number ?? 0)+1,definition:definition ?? saved.definition,
+            template_key:payload.template_key ?? saved?.template_key ?? null,reporting_designated:false,
+            approval_reference:null,approval_authority:null,approval_date:null}
+          assert(!('mandatory' in row.definition))
+          sharedVersions.push(row)
+          return reply(row)
+        }
+        assert(saved)
+        if (operation === 'get_version') return reply(saved)
+        if (operation === 'publish_version' && saved.status === 'published') return reply(saved)
+        assert.equal(saved.status,'draft')
+        if (payload.expected_revision !== saved.draft_revision) return reply({code:'PT409',message:'draft_changed'},409)
+        if (operation === 'edit_draft') {
+          saved.definition = definition
+          saved.draft_revision++
+        }
+        else {
+          assert.equal(operation,'publish_version')
+          const {approval_reference,approval_date,approval_authority} = payload
+          assert(approval_reference && approval_date && approval_authority)
+          Object.assign(saved,{approval_reference,approval_date,approval_authority,status:'published'})
+          if (losePublicationReceipt) return reply({message:'receipt_unavailable'},500)
+        }
+        return reply(saved)
       }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_catalogue', 'create_local_draft', 'duplicate_shared_to_local', 'publish_version', 'new_version'].includes(payload.operation))
@@ -1523,13 +1569,13 @@ try {
   await see('Step 1 of 7')
   await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Programme Outlook',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Assessment Library',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Protocol library',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Assessment Cycles',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Programme reports',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Organizations',level:1}).waitFor()
   await click('Next')
-  await page.getByRole('heading',{name:'Enrolled Organizations',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Reports & Insights',level:1}).waitFor()
   await click('Next')
   await page.getByRole('heading',{name:'Notifications',level:1}).waitFor()
   await click('Next')
@@ -1537,13 +1583,13 @@ try {
   await click('Skip')
   await page.locator('.walkthrough-dock').waitFor({state:'detached'})
   await see('Programme Lead Workspace')
-  await page.locator('aside').getByRole('button',{name:'Enrolled Organizations'}).click()
+  await page.locator('aside').getByRole('button',{name:'Organizations'}).click()
   await see('Bole Youth Academy')
   await page.locator('.chart-list').getByText('On track',{exact:true}).waitFor()
   await see('Yeka FC')
   await page.locator('.chart-list').getByText('Behind',{exact:true}).waitFor()
-  await page.locator('aside').getByRole('button',{name:'Programme Outlook'}).click()
-  await page.getByRole('heading',{name:'Programme Outlook',level:1}).waitFor()
+  await page.locator('aside').getByRole('button',{name:'Reports & Insights'}).click()
+  await page.getByRole('heading',{name:'Reports & Insights',level:1}).waitFor()
   await see('Insufficient sample')
   assert.equal(await page.getByRole('button',{name:/Talent Identification|Reveal Athlete/}).count(),0)
   assert.equal(await page.getByText('ATH-0412').count(),0)
@@ -1551,29 +1597,150 @@ try {
   const leadPage = name => page.locator('aside').getByRole('button',{name,exact:true}).click()
   for (const [state, message] of [['empty','No shared standards yet.'], ['selection','Check your programme selection and try again.'], ['denied','Access denied for this scope.'], ['suppressed','Results withheld for privacy.'], ['failed','Could not load records. Try again.']]) {
     catalogueState = state
-    await leadPage('Protocol library')
+    await leadPage('Assessment Library')
     await see(message)
     if (state !== 'failed') {
-      await leadPage('Programme reports')
+      await leadPage('Reports & Insights')
       await see('No reporting cycles yet.')
     }
   }
   catalogueState = 'ready'
   await click('Retry')
-  await see('Confirmed sprint · v2')
-  await leadPage('Programme reports')
+  await see('No shared standards yet.')
+  await leadPage('Reports & Insights')
   await see('No reporting cycles yet.')
-  await leadPage('Protocol library')
-  await see('Confirmed sprint · v2')
+  await leadPage('Assessment Library')
+  await see('No shared standards yet.')
+  assert.deepEqual(sharedOps,[])
+  await leadPage('Assessment Cycles')
+  await see('Cycle setup is unavailable')
+  await leadPage('Dashboard')
+  await see('Next action')
+  await click('Open Assessment Library')
+  await click('Blank draft')
+  assert.equal(await page.getByLabel('Test name (English)').inputValue(),'')
+  await leadPage('Organizations')
+  await leadPage('Assessment Library')
+  await click('Research templates')
+  await click('Synthetic sprint · research')
+  assert.deepEqual(sharedOps,['list_templates'])
+  await page.setViewportSize({width:375,height:812})
+  await page.getByLabel('Test name (English)').fill('Reviewed sprint')
+  await page.getByLabel('Maximum 1').fill('1')
+  await click('Save draft')
+  await see('Use unique metric codes, units and valid ranges.')
+  assert.equal(sharedVersions.length,0)
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await page.getByLabel('Maximum 1').fill('12')
+  failShared = true
+  await click('Save draft')
+  await see('Check the definition and approval details.')
+  assert.equal(await page.getByLabel('Test name (English)').inputValue(),'Reviewed sprint')
+  assert.equal(sharedVersions.length,0)
+  failShared = false
+  await click('Save draft')
+  await see('Draft saved.')
+  assert.equal(sharedVersions[0].template_key,'sprint')
+  await page.getByLabel('Instructions (English)').fill('Pending local edit')
+  sharedVersions[0].draft_revision++
+  sharedVersions[0].definition.purpose = 'Second tab edit'
+  await click('Save draft')
+  await page.getByText(/This draft changed elsewhere/).waitFor()
+  assert.equal(await page.getByLabel('Instructions (English)').inputValue(),'Pending local edit')
+  assert(await page.getByRole('button',{name:'Save draft'}).isDisabled())
+  await click('Reload latest version')
+  await page.getByRole('button',{name:'Reload latest version'}).waitFor({state:'detached'})
+  assert.equal(await page.getByLabel('Purpose').inputValue(),'Second tab edit')
+  await page.getByLabel('Instructions (English)').fill('Observe first contact')
+  await click('Save draft')
+  await see('Draft saved.')
+  await click('Back to library')
+  await page.getByText('Reviewed sprint · v1',{exact:true}).click()
+  await click('Coach preview')
+  await see('Observe first contact')
+  await click('Review approval')
+  await click('Publish version')
+  assert.equal(sharedVersions[0].status,'draft')
+  await page.getByLabel('Approval reference').fill('TEST-1')
+  await page.getByLabel('Approving authority').fill('Synthetic agency')
+  await page.getByLabel('Approval date').fill('2025-01-01')
+  failShared = true
+  await click('Publish version')
+  await see('Check the definition and approval details.')
+  assert.equal(sharedVersions[0].status,'draft')
+  failShared = false
+  sharedVersions[0].draft_revision++
+  sharedVersions[0].definition.instructions_en = 'New observation guidance'
+  await click('Publish version')
+  await page.getByText(/This draft changed elsewhere/).waitFor()
+  assert.equal(sharedVersions[0].status,'draft')
+  assert(await page.getByRole('button',{name:'Publish version'}).isDisabled())
+  await click('Reload latest version')
+  await click('Coach preview')
+  await see('New observation guidance')
+  await click('Review approval')
+  assert.equal(await page.getByLabel('Approval reference').inputValue(),'')
+  await page.getByLabel('Approval reference').fill('TEST-1')
+  await page.getByLabel('Approving authority').fill('Synthetic agency')
+  await page.getByLabel('Approval date').fill('2025-01-01')
+  losePublicationReceipt = true
+  await click('Publish version')
+  await see('Could not confirm this request. Check version history before retrying.')
+  assert.equal(sharedVersions[0].status,'published')
+  assert.equal(await page.getByText('Version published.').count(),0)
+  losePublicationReceipt = false
+  await page.getByLabel('Approval reference').fill('RETRY-IGNORED')
+  await click('Publish version')
+  await see('Already published. Original approval retained.')
+  assert.equal(sharedVersions[0].approval_reference,'TEST-1')
+  assert.equal(await page.getByRole('button',{name:'Edit draft'}).count(),0)
+  await click('Create new version')
+  await see('Draft saved.')
+  await page.getByLabel('Test name (English)').fill('Revised sprint')
+  await click('Save draft')
+  await see('Draft saved.')
+  await click('Back to library')
+  await see('Revised sprint · v2')
+  await page.getByText('Reviewed sprint · v1',{exact:true}).click()
+  await see('Synthetic agency · TEST-1 · 2025-01-01')
+  assert.equal(sharedVersions[0].definition.name_en,'Reviewed sprint')
+  assert.equal(sharedVersions[1].status,'draft')
+  assert.equal(sharedVersions[1].approval_reference,null)
+  await page.setViewportSize({width:1280,height:800})
+  await page.getByRole('radio',{name:'Switch to Amharic'}).click()
+  await see('መነሻውን ይመልከቱ')
+  await page.getByRole('radio',{name:'Switch to English'}).click()
+  await click('Back to library')
+  await click('Blank draft')
+  for (const [field,value] of [
+    ['Test name (English)','Blank start'],['Test name (Amharic)','ሙከራ'],
+    ['Purpose','Acceleration'],['Equipment','Gates'],['Eligibility guidance','Ready to train'],
+    ['Instructions (English)','Observe start'],['Instructions (Amharic)','መነሻውን ይመልከቱ'],
+    ['Measurement method','Electronic'],['Metric code 1','time_s'],['Unit 1','s']
+  ]) await page.getByLabel(field,{exact:true}).fill(value)
+  await page.getByLabel('Category').selectOption('speed')
+  await page.getByLabel('Scoring rule').selectOption('minimum')
+  await page.getByLabel('Improvement direction').selectOption('lower_is_better')
+  await click('Save draft')
+  await see('Draft saved.')
+  assert.equal(sharedVersions.at(-1).template_key,null)
+  assert.equal(sharedVersions.at(-1).definition.designated_metric,'time_s')
+  await page.reload()
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  await leadPage('Assessment Library')
+  await see('Blank start · v1')
+  await see('Reviewed sprint · v1')
+  await see('Revised sprint · v2')
+  console.log('Shared draft validation, retry, opt-in research, preview, approval and immutable history passed')
   await page.locator('aside').getByRole('button',{name:'Notifications'}).click()
   await page.getByRole('heading',{name:'Notifications',level:1}).waitFor()
   assert.equal(await page.locator('.preferences').count(),0)
-  assert.equal(await page.getByRole('button',{name:'Organizations',exact:true}).count(),0)
+  assert.equal(await page.getByRole('button',{name:'Organizations',exact:true}).count(),1)
   assert.equal(await page.getByRole('button',{name:'Athletes',exact:true}).count(),0)
   assert.equal(await page.getByRole('button',{name:'Join workspace',exact:true}).count(),0)
   assert.equal(await page.locator('.status-trigger').count(),0)
   assert.equal(await page.locator('.status').count(),1)
-  console.log('Programme Lead Dashboard, Programme Outlook, Enrolled Organizations, clean Notifications, and single-role static pill passed')
+  console.log('Programme Lead Dashboard, Reports & Insights, Organizations, clean Notifications, and single-role static pill passed')
 
   emptyEnrolment = true
   await leadPage('Settings')
@@ -1593,7 +1760,7 @@ try {
   await see('Programme Monthly Activity')
   assert.deepEqual(leadCalls.at(-1),['executive_kpis', secondProgramme])
   catalogueState = 'pending'
-  await leadPage('Protocol library')
+  await leadPage('Assessment Library')
   await see('Loading records…')
   await programmePicker.selectOption(fixtures.get_platform_context.roles[0].programme_id)
   await see('Programme Monthly Activity')

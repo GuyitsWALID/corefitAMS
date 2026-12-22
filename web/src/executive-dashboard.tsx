@@ -34,7 +34,7 @@ function defaultTargetView(item: ActionQueueItem, scope: 'system' | 'programme' 
     if (kind === 'orgs_behind_window' || kind === 'enrolled_orgs' || kind === 'behind_organizations') return 'enrolled_orgs'
     if (kind === 'pending_report_releases' || kind === 'pending_releases' || kind === 'report_release') return 'reports'
     if (kind === 'draft_protocols' || kind === 'protocol_review' || kind === 'testing_windows') return 'protocols'
-    return 'pl_outlook'
+    return 'reports'
   }
   const isOrg = scope === 'org'
   if (kind === 'transfer_escalation' || kind === 'overdue_transfers') return isOrg ? 'athletes' : 'escalations'
@@ -103,10 +103,24 @@ export default function ExecutiveDashboard({
 
   if (loading) return <p role="status">{t('Loading metrics…', 'መለኪያዎችን በመጫን ላይ…')}</p>
   if (problem) return <ReadProblem problem={problem} am={am}/>
-  if (!kpis.length && !trend.length && !queue.length) return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
+  if (!programmeMode && !kpis.length && !trend.length && !queue.length) return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
 
+  const next = queue.find(item => item.count > 0 && ['draft_protocols', 'orgs_behind_window', 'pending_report_releases'].includes(item.type ?? ''))
   return (
     <div className="exec-dash">
+      {programmeMode && <section className="panel">
+        <div className="row-card-head" style={{ flexWrap: 'wrap' }}>
+          <div>
+            <h2>{t('Next action', 'ቀጣይ ተግባር')}</h2>
+            <p>{next ? next.label + ' · ' + next.count : t('Review shared tests or start a new draft.', 'የጋራ ሙከራዎችን ይመልከቱ ወይም አዲስ ረቂቅ ይጀምሩ።')}</p>
+          </div>
+          <button className="primary" style={{ minHeight: 44 }} onClick={() => onNavigate(next ? defaultTargetView(next, 'programme') : 'protocols')}>
+            {next?.type === 'orgs_behind_window' ? t('Review organizations', 'ድርጅቶችን ይመልከቱ') :
+              next?.type === 'pending_report_releases' ? t('Review reports', 'ሪፖርቶችን ይመልከቱ') : t('Open Assessment Library', 'የምዘና መጻሕፍት ክፈት')}
+            <ArrowRight aria-hidden="true"/>
+          </button>
+        </div>
+      </section>}
       <div className="kpi-strip exec-kpi-strip">
         {kpis.slice(0, 4).map((item, idx) => (
           <div className="kpi-tile exec-kpi-tile" key={item.id ?? item.key ?? `kpi-${idx}`}>
@@ -127,8 +141,8 @@ export default function ExecutiveDashboard({
         <section className="panel">
           <div className="row-card-head">
             <h2>{isOrg ? t(`${organizationName ?? 'Organization'} Monthly Activity`, 'የድርጅት ወርሃዊ እንቅስቃሴ') : scope === 'programme' ? t('Programme Monthly Activity', 'የፕሮግራም ወርሃዊ እንቅስቃሴ') : t('City-Wide Monthly Activity', 'ከተማ አቀፍ ወርሃዊ እንቅስቃሴ')}</h2>
-            <button type="button" className="secondary" onClick={() => onNavigate(isOrg ? 'org_outlook' : scope === 'programme' ? 'pl_outlook' : 'outlook')}>
-              <BarChart3 aria-hidden="true" />{programmeMode ? t('Open Programme Outlook', 'የፕሮግራም ዕይታ ክፈት') : t('Open Outlook & Talent ID', 'Outlook & Talent ID ክፈት')}
+            <button type="button" className="secondary" onClick={() => onNavigate(isOrg ? 'org_outlook' : scope === 'programme' ? 'reports' : 'outlook')}>
+              <BarChart3 aria-hidden="true" />{programmeMode ? t('Reports & Insights', 'ሪፖርቶች እና ትንታኔ') : t('Open Outlook & Talent ID', 'Outlook & Talent ID ክፈት')}
             </button>
           </div>
           <p>{t('Comparable finalized assessments recorded per month across active testing windows.', 'በንቁ የምዘና ጊዜያት በየወሩ የተመዘገቡ የተጠናቀቁ ምዘናዎች።')}</p>

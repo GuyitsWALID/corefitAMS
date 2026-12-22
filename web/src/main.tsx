@@ -28,7 +28,7 @@ const actionIcons: Record<string, ComponentType> = {
   sys_dashboard: LayoutDashboard,
   pl_dashboard: LayoutDashboard,
   outlook: Sparkles,
-  pl_outlook: Sparkles,
+  cycles: CalendarClock,
   org_outlook: Sparkles,
   branch_outlook: Sparkles,
   squad_outlook: Sparkles,
@@ -91,6 +91,7 @@ const Athletes = lazy(() => import('./athletes'))
 const ProtocolLibrary = lazy(() => import('./protocol-library'))
 const AssessmentEvents = lazy(() => import('./assessment-events'))
 const DevelopmentPlan = lazy(() => import('./development-plan'))
+const AssessmentLibrary = lazy(() => import('./assessment-library'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
 const RetentionDeletion = lazy(() => import('./retention-deletion'))
 const StaffInvitations = lazy(() => import('./staff-invitations'))
@@ -533,10 +534,10 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   } else if (programmeLead) {
     actions.push(
       ['pl_dashboard', t('Dashboard', 'ዳሽቦርድ')],
-      ['pl_outlook', t('Programme Outlook', 'የፕሮግራም ዕይታ')],
-      ['protocols', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
-      ['reports', t('Programme reports', 'የፕሮግራም ሪፖርቶች')],
-      ['enrolled_orgs', t('Enrolled Organizations', 'የተመዘገቡ ድርጅቶች')],
+      ['protocols', t('Assessment Library', 'የምዘና መጻሕፍት')],
+      ['cycles', t('Assessment Cycles', 'የምዘና ዙሮች')],
+      ['enrolled_orgs', t('Organizations', 'ድርጅቶች')],
+      ['reports', t('Reports & Insights', 'ሪፖርቶች እና ትንታኔ')],
       ['notifications', t('Notifications', 'ማሳወቂያዎች')],
       ['settings', t('Settings', 'ቅንብሮች')],
     )
@@ -629,11 +630,11 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   ].filter(g => g.items.length > 0) : programmeLead ? [
     {
       label: t('Overview', 'አጠቃላይ'),
-      items: actions.filter(([id]) => ['pl_dashboard', 'pl_outlook'].includes(id))
+      items: actions.filter(([id]) => ['pl_dashboard'].includes(id))
     },
     {
       label: t('Programme Management', 'የፕሮግራም አስተዳደር'),
-      items: actions.filter(([id]) => ['protocols', 'reports', 'enrolled_orgs'].includes(id))
+      items: actions.filter(([id]) => ['protocols', 'cycles', 'enrolled_orgs', 'reports'].includes(id))
     },
     {
       label: t('Account', 'መለያ'),
@@ -799,8 +800,14 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
         <motion.div key={view + ':' + activeOptionId + ':' + programmeId} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
         {programmeLead && !programmeId && !['notifications', 'settings'].includes(view) ?
           <p role="status">{t('Select an assigned programme to continue.', 'ለመቀጠል የተመደቡበትን ፕሮግራም ይምረጡ።')}</p> :
-          programmeLead && programmeId && (view === 'protocols' || view === 'reports') ?
-          <ProgrammeRecords api={api} programmeId={programmeId} view={view} am={am}/> :
+          programmeLead && programmeId && view === 'protocols' ? <Suspense fallback={<p role="status">{t('Loading library…', 'መጻሕፍት በመጫን ላይ…')}</p>}>
+            <AssessmentLibrary api={api} am={am}/>
+          </Suspense> :
+          programmeLead && programmeId && view === 'cycles' ? <section className="panel">
+            <h2>{t('Cycle setup is unavailable', 'የዙር ቅንብር አይገኝም')}</h2>
+            <p>{t('A cycle sets participating organizations, dates and required or optional tests. Review published standards in the library.', 'ዙር ተሳታፊ ድርጅቶችን፣ ቀናትን እና አስገዳጅ ወይም አማራጭ ሙከራዎችን ይወስናል።')}</p>
+            <button onClick={() => open('protocols')}>{t('Open Assessment Library', 'የምዘና መጻሕፍት ክፈት')}</button>
+          </section> :
           view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
         </Suspense> :
@@ -810,7 +817,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'outlook' && systemAdmin ? <Suspense fallback={<p>{t('Loading system outlook…', 'የሲስተም ዕይታ በመጫን ላይ…')}</p>}>
           <SystemOutlook api={api} am={am}/>
         </Suspense> :
-          view === 'pl_outlook' && programmeLead ? <Suspense fallback={<p>{t('Loading programme outlook…', 'የፕሮግራም ዕይታ በመጫን ላይ…')}</p>}>
+          view === 'reports' && programmeLead && programmeId ? <Suspense fallback={<p>{t('Loading programme outlook…', 'የፕሮግራም ዕይታ በመጫን ላይ…')}</p>}>
+          <ProgrammeRecords api={api} programmeId={programmeId} am={am}/>
           <SystemOutlook api={api} programmeId={programmeId} programmeMode am={am}/>
         </Suspense> :
           view === 'enrolled_orgs' && programmeLead ? <Suspense fallback={<p>{t('Loading enrolled organizations…', 'የተመዘገቡ ድርጅቶችን በመጫን ላይ…')}</p>}>
