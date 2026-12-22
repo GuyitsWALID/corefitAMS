@@ -1,6 +1,6 @@
 import { keyFor, loadLayout } from './layout'
 import { notices } from './notice-source'
-import { history, type Notice } from './notices'
+import { history, isCycleNotice, type Notice } from './notices'
 import { usePreferences } from './preferences'
 import { Accept } from './invitations'
 import { Reminder } from './security'
@@ -93,6 +93,7 @@ const AssessmentEvents = lazy(() => import('./assessment-events'))
 const DevelopmentPlan = lazy(() => import('./development-plan'))
 const AssessmentLibrary = lazy(() => import('./assessment-library'))
 const AssessmentCycles = lazy(() => import('./assessment-cycles'))
+const OrgCycles = lazy(() => import('./org-cycles'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
 const RetentionDeletion = lazy(() => import('./retention-deletion'))
 const StaffInvitations = lazy(() => import('./staff-invitations'))
@@ -488,7 +489,16 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
       finish(t('This task is no longer available. Choose an authorized workspace.', 'ይህ ተግባር አይገኝም። የተፈቀደ የሥራ ቦታ ይምረጡ።'))
       return
     }
-    refresh(item.assignment_id, item)
+    const enriched: Notice = {
+      ...item,
+      target_id: typeof data.target_id === 'string' ? data.target_id : item.target_id ?? null,
+      target_kind: typeof data.target_kind === 'string' ? data.target_kind : item.target_kind ?? null,
+    }
+    if (isCycleNotice(enriched)) {
+      setSelectedCycleId(enriched.target_id ?? null)
+      if (item.assignment_id === activeOptionId) setView('org_cycles')
+    }
+    refresh(item.assignment_id, enriched)
   }
 
   const role = target?.role
@@ -507,14 +517,27 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     return landing === 'notifications' ? 'notifications' : 'dashboard'
   }
   function resolveRoute(raw?: string): { page: string; staffTab?: 'staff' | 'invitations' } {
+    if (raw === 'view_cycle' || raw === 'org_cycles') return { page: 'org_cycles' }
     if (raw === 'entry' || raw === 'finalize') return { page: 'events' }
     if (raw === 'manage_invitations' || raw === 'manage') return { page: 'staff_invites', staffTab: 'invitations' }
     if (raw === 'staff' || raw === 'staff_invites') return { page: 'staff_invites', staffTab: 'staff' }
     return { page: raw ?? initialPage() }
   }
-  const initialRoute = resolveRoute(destination?.required_action)
+  const initialRoute = destination && isCycleNotice(destination)
+    ? { page: 'org_cycles' }
+    : resolveRoute(destination?.required_action)
   const [view, setView] = useState<string>(initialRoute.page)
   const [staffTab, setStaffTab] = useState<'staff' | 'invitations'>(initialRoute.staffTab ?? 'staff')
+  const [selectedCycleId, setSelectedCycleId] = useState<string | null>(() =>
+    destination && isCycleNotice(destination) ? (destination.target_id ?? null) : null
+  )
+  const [eventCycleId, setEventCycleId] = useState<string | null>(null)
+  useEffect(() => {
+    if (destination && isCycleNotice(destination)) {
+      setSelectedCycleId(destination.target_id ?? null)
+      setView('org_cycles')
+    }
+  }, [destination])
 
   const actions: Array<[string, string]> = []
   if (systemAdmin) {
@@ -607,8 +630,10 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
   const drawer = useRef<HTMLDialogElement>(null)
   const title = view === 'accept'
     ? t('Join workspace', 'የሥራ ቦታ ተቀላቀል')
-    : view ? actions.find(([id]) => id === view)?.[1] ?? t('Dashboard', 'ዳሽቦርድ')
-    : platform ? platformLabel : t('Assessments', 'ምዘናዎች')
+    : view === 'org_cycles'
+      ? t('Assessment Cycle Requirements', 'የምዘና ዙር መስፈርቶች')
+      : view ? actions.find(([id]) => id === view)?.[1] ?? t('Dashboard', 'ዳሽቦርድ')
+      : platform ? platformLabel : t('Assessments', 'ምዘናዎች')
   const spring = { type: 'spring' as const, bounce: 0, duration: 0.35 }
   const descriptions = actionDescriptions(am)
   const navGroups = systemAdmin ? [
@@ -862,8 +887,21 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
           <ProtocolLibrary api={api} account={account} target={target} readOnly={branchManager || performanceCoach} am={am}/>
         </Suspense> :
+          view === 'org_cycles' && target ? <Suspense fallback={<p role="status">{t('Loading cycle requirements…', 'የዙር መስፈርቶች በመጫን ላይ…')}</p>}>
+          <OrgCycles
+            api={api}
+            target={target}
+            cycleId={selectedCycleId}
+            am={am}
+            onBack={() => open('notifications')}
+            onOpenEvents={cycle => {
+              setEventCycleId(cycle.cycle_id)
+              open('events')
+            }}
+          />
+        </Suspense> :
           view === 'events' && target ? <Suspense fallback={<p>{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}>
-          <AssessmentEvents api={api} account={account} target={target} am={am}/>
+          <AssessmentEvents api={api} account={account} target={target} initialCycleId={eventCycleId} am={am}/>
         </Suspense> :
           view === 'development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan api={api} target={target} am={am}/>

@@ -2,49 +2,83 @@ import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CloudDownload, RefreshCw, ShieldAlert, Wifi, WifiOff } from 'lucide-react'
 import { tr } from './i18n'
+import type { AthleteAttendance } from './assessment-events'
 
 type SyncState = 'saved_device' | 'syncing' | 'synced' | 'conflict' | 'rejected'
 
 interface OfflineChange {
   id: string
+  request_id: string
   athlete: string
   detail: string
   relayed: boolean
   state: SyncState
+  reason?: string
 }
 
-export default function OfflineCapture({ api, orgId, eventId, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; am: boolean }) {
+export default function OfflineCapture({
+  api,
+  orgId,
+  eventId,
+  roster,
+  am,
+}: {
+  api?: SupabaseClient
+  orgId?: string
+  eventId?: string
+  roster?: AthleteAttendance[]
+  am: boolean
+}) {
   const t = tr(am)
+  const athleteNames = roster && roster.length
+    ? roster.map(r => r.name)
+    : ['Abebe Tilahun Kebede', 'Samuel Tadesse Girma', 'Meron Kebede Tesfaye']
   const [prepared, setPrepared] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
   const [offline, setOffline] = useState(false)
-  const [athlete, setAthlete] = useState('Abebe Tilahun Kebede')
+  const [athlete, setAthlete] = useState(() => athleteNames[0])
   const [concern, setConcern] = useState('')
   const [changes, setChanges] = useState<OfflineChange[]>([])
   const [status, setStatus] = useState('')
 
   const pendingCount = changes.filter(c => c.state === 'saved_device' || c.state === 'syncing').length
 
-  function prepareOffline() {
+  async function prepareOffline() {
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+    if (api && orgId) {
+      const res = await api.rpc('offline_sync_command', {
+        payload: { operation: 'prepare_offline_bundle', organization_id: orgId, event_id: eventId }
+      })
+      if (res.error) {
+        setStatus(t('Could not download offline bundle. Check connection and access.', 'ከመስመር ውጭ ጥቅሉን ማውረድ አልተቻለም። ግንኙነትን እና መዳረሻን ያረጋግጡ።'))
+        return
+      }
+    }
     setPrepared(true)
     setRefreshedAt(now)
     setStale(false)
     setStatus(t('Assigned roster, current restrictions and protocol instructions are ready for offline use.', 'የተመደበው ዝርዝር፣ ወቅታዊ ገደቦች እና የፕሮቶኮል መመሪያዎች ከመስመር ውጭ ለመጠቀም ዝግጁ ናቸው።'))
-    if (api && orgId) {
-      void api.rpc('offline_sync_command', {
-        payload: { operation: 'prepare_offline_bundle', organization_id: orgId, event_id: eventId }
-      }).then(() => {})
-    }
   }
 
-  function recordConcern() {
+  async function recordConcern() {
     if (!concern.trim()) return setStatus(t('Describe the new availability concern or deferral.', 'አዲሱን የዝግጁነት ችግር ወይም ማዘግየት ይግለጹ።'))
+    const reqId = crypto.randomUUID()
+    const detail = concern.trim()
+    if (!offline && api && orgId) {
+      const res = await api.rpc('offline_sync_command', {
+        payload: { operation: 'record_concern', organization_id: orgId, event_id: eventId, athlete, detail, request_id: reqId }
+      })
+      if (res.error) {
+        setStatus(t('Could not relay concern to server. Save offline or retry.', 'ችግሩን ወደ አገልጋዩ ማስተላለፍ አልተቻለም። ከመስመር ውጭ ያስቀምጡ ወይም እንደገና ይሞክሩ።'))
+        return
+      }
+    }
     const entry: OfflineChange = {
-      id: crypto.randomUUID(),
+      id: reqId,
+      request_id: reqId,
       athlete,
-      detail: concern.trim(),
+      detail,
       relayed: !offline,
       state: offline ? 'saved_device' : 'synced',
     }
@@ -53,24 +87,55 @@ export default function OfflineCapture({ api, orgId, eventId, am }: { api?: Supa
     setStatus(offline
       ? t('Saved on this device. Local drafts are not visible to the lead until synced and eligibility is rechecked.', 'በዚህ መሣሪያ ላይ ተቀምጧል። ረቂቆች እስኪመሳሰሉ እና ብቁነት እንደገና እስኪረጋገጥ ለመሪው አይታዩም።')
       : t('Concern recorded and relayed to the event lead across stations.', 'ችግሩ ተመዝግቦ በሁሉም ጣቢያዎች ለክስተቱ መሪ ተላልፏል።'))
-    if (!offline && api && orgId) {
-      void api.rpc('offline_sync_command', {
-        payload: { operation: 'record_concern', organization_id: orgId, event_id: eventId, athlete, detail: entry.detail, request_id: entry.id }
-      }).then(() => {})
-    }
   }
 
-  function syncPending() {
+  async function syncPending() {
     if (offline) return setStatus(t('Reconnect to sync pending local changes.', 'በመጠባበቅ ላይ ያሉ ለውጦችን ለማመሳሰል እንደገና ይገናኙ።'))
-    setChanges(list => list.map(c => c.state === 'saved_device' ? { ...c, state: 'synced', relayed: true } : c))
+    const toSync = changes.filter(c => c.state === 'saved_device')
+    if (!toSync.length) return
+
+    const results = new Map<string, { state: SyncState; reason?: string }>()
+    if (api && orgId) {
+      for (const item of toSync) {
+        const res = await api.rpc('offline_sync_command', {
+          payload: {
+            operation: 'sync_entry',
+            organization_id: orgId,
+            event_id: eventId,
+            athlete: item.athlete,
+            detail: item.detail,
+            request_id: item.request_id,
+          }
+        })
+        if (res.error) {
+          results.set(item.id, {
+            state: 'rejected',
+            reason: res.error.message || t('Rejected during server eligibility recheck.', 'በአገልጋይ ብቁነት ፍተሻ ወቅት ውድቅ ተደርጓል።')
+          })
+        } else {
+          results.set(item.id, { state: 'synced' })
+        }
+      }
+    } else {
+      for (const item of toSync) results.set(item.id, { state: 'synced' })
+    }
+
+    setChanges(list => list.map(c => {
+      const outcome = results.get(c.id)
+      if (!outcome) return c
+      return {
+        ...c,
+        state: outcome.state,
+        relayed: outcome.state === 'synced',
+        reason: outcome.reason,
+      }
+    }))
     setRefreshedAt(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
     setStale(false)
-    setStatus(t('Pending changes synced, restrictions rechecked and relayed across stations.', 'በመጠባበቅ ላይ የነበሩ ለውጦች ተመሳስለዋል፤ ገደቦችም ተረጋግጠው ለጣቢያዎች ተላልፈዋል።'))
-    if (api && orgId) {
-      void api.rpc('offline_sync_command', {
-        payload: { operation: 'sync_entry', organization_id: orgId, event_id: eventId, count: pendingCount, request_id: crypto.randomUUID() }
-      }).then(() => {})
-    }
+    const rejectedCount = [...results.values()].filter(r => r.state === 'rejected').length
+    setStatus(rejectedCount > 0
+      ? t('Sync completed with rejected entries. Review eligibility or consent notices below.', 'ማመሳሰሉ ውድቅ ከተደረጉ ምዝገባዎች ጋር ተጠናቋል። ከታች ያሉትን የብቁነት ወይም የፈቃድ ማሳወቂያዎች ይገምግሙ።')
+      : t('Pending changes synced, restrictions rechecked and relayed across stations.', 'በመጠባበቅ ላይ የነበሩ ለውጦች ተመሳስለዋል፤ ገደቦችም ተረጋግጠው ለጣቢያዎች ተላልፈዋል።'))
   }
 
   const stateLabel = (s: SyncState) => am ? ({
@@ -105,7 +170,7 @@ export default function OfflineCapture({ api, orgId, eventId, am }: { api?: Supa
       </div>
 
       <div className="actions">
-        <button type="button" className="primary" disabled={offline} onClick={prepareOffline}>
+        <button type="button" className="primary" disabled={offline} onClick={() => { void prepareOffline() }}>
           <CloudDownload aria-hidden="true"/>{t('Prepare for offline use', 'ከመስመር ውጭ ለመጠቀም አዘጋጅ')}
         </button>
         <button type="button" className="secondary" onClick={() => setOffline(o => !o)}>
@@ -117,7 +182,7 @@ export default function OfflineCapture({ api, orgId, eventId, am }: { api?: Supa
           </button>
         )}
         {pendingCount > 0 && (
-          <button type="button" className="secondary" disabled={offline} onClick={syncPending}>
+          <button type="button" className="secondary" disabled={offline} onClick={() => { void syncPending() }}>
             <RefreshCw aria-hidden="true"/>{t('Sync pending changes', 'በመጠባበቅ ላይ ያሉትን አመሳስል')}
           </button>
         )}
@@ -150,16 +215,14 @@ export default function OfflineCapture({ api, orgId, eventId, am }: { api?: Supa
       <div className="setup-step">
         <label>{t('Athlete', 'አትሌት')}
           <select aria-label={t('Concern athlete', 'አትሌት')} value={athlete} onChange={e => setAthlete(e.target.value)}>
-            <option>Abebe Tilahun Kebede</option>
-            <option>Samuel Tadesse Girma</option>
-            <option>Meron Kebede Tesfaye</option>
+            {athleteNames.map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
         <label>{t('Concern or deferral reason', 'የችግር ወይም የማዘግየት ምክንያት')}
           <input value={concern} onChange={e => setConcern(e.target.value)} placeholder={t('Ankle soreness during warm-up — deferred', 'በማሟሟቂያ ወቅት የቁርጭምጭሚት ህመም — ተላልፏል')}/>
         </label>
         <div className="actions">
-          <button type="button" className="primary" onClick={recordConcern}>
+          <button type="button" className="primary" onClick={() => { void recordConcern() }}>
             {t('Record deferral', 'ማዘግየት መዝግብ')}
           </button>
         </div>
@@ -172,6 +235,7 @@ export default function OfflineCapture({ api, orgId, eventId, am }: { api?: Supa
             <span className={c.state === 'synced' ? 'pill pill-accent' : 'pill'}>{stateLabel(c.state)}</span>
           </div>
           <p>{c.detail}</p>
+          {c.reason && <p role="alert">{c.reason}</p>}
           <p>{c.relayed ? t('Relayed to lead across stations.', 'በሁሉም ጣቢያዎች ለመሪው ተላልፏል።') : t('Local only — not yet visible to event lead.', 'በመሣሪያው ላይ ብቻ — ገና ለክስተቱ መሪ አይታይም።')}</p>
         </article>
       ))}

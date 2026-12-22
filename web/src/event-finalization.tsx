@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertTriangle, CheckCircle2, Clock, Lock, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Lock, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
+import type { PinnedProtocolInfo } from './assessment-events'
 
 interface StationStatus {
   id: string
@@ -19,7 +20,31 @@ interface LateSubmission {
   state: 'pending_review' | 'accepted' | 'rejected'
 }
 
-export default function EventFinalization({ api, orgId, eventId, canFinalize, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; canFinalize: boolean; am: boolean }) {
+interface CorrectionRecord {
+  id: string
+  athlete: string
+  newValue: string
+  reason: string
+  state: 'pending_second_approval' | 'approved'
+}
+
+export default function EventFinalization({
+  api,
+  orgId,
+  eventId,
+  canFinalize,
+  cycleTitle,
+  pinnedProtocol,
+  am,
+}: {
+  api?: SupabaseClient
+  orgId?: string
+  eventId?: string
+  canFinalize: boolean
+  cycleTitle?: string
+  pinnedProtocol?: PinnedProtocolInfo | null
+  am: boolean
+}) {
   const t = tr(am)
   const [stations, setStations] = useState<StationStatus[]>([
     { id: 's1', name: '20m Linear Sprint', coach: 'Coach Dawit', state: 'synced' },
@@ -32,6 +57,11 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
   const [finalized, setFinalized] = useState<{ at: string; override?: string; officialHash: string } | null>(null)
   const [reconnects, setReconnects] = useState(0)
   const [status, setStatus] = useState('')
+  const [alertMsg, setAlertMsg] = useState('')
+  const [corrAthlete, setCorrAthlete] = useState('Samuel Tadesse Girma')
+  const [corrValue, setCorrValue] = useState('')
+  const [corrReason, setCorrReason] = useState('')
+  const [corrections, setCorrections] = useState<CorrectionRecord[]>([])
 
   const unconfirmed = stations.filter(s => s.state !== 'confirmed')
 
@@ -40,35 +70,55 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
     setStatus(t('Conflict resolved with unsaved input preserved. Station is now synced and ready to confirm.', 'ግጭቱ ያልተቀመጠው ግብዓት ተጠብቆ ተፈቷል። ጣቢያው አሁን ተመሳስሎ ለማረጋገጥ ዝግጁ ነው።'))
   }
 
-  function confirmStation(id: string) {
+  async function confirmStation(id: string) {
+    setAlertMsg('')
+    if (api && orgId) {
+      const res = await api.rpc('event_finalization_command', {
+        payload: { operation: 'confirm_station', organization_id: orgId, event_id: eventId, station_id: id, request_id: crypto.randomUUID() }
+      })
+      if (res.error) {
+        setAlertMsg(t('Could not confirm station on server.', 'ጣቢያውን በአገልጋዩ ላይ ማረጋገጥ አልተቻለም።'))
+        return
+      }
+    }
     setStations(list => list.map(s => s.id === id && s.state === 'synced' ? { ...s, state: 'confirmed' } : s))
     setStatus(t('Station confirmed.', 'ጣቢያው ተረጋግጧል።'))
-    if (api && orgId) {
-      void api.rpc('event_finalization_command', {
-        payload: { operation: 'confirm_station', organization_id: orgId, event_id: eventId, station_id: id, request_id: crypto.randomUUID() }
-      }).then(() => {})
-    }
   }
 
-  function decideLate(id: string, next: 'accepted' | 'rejected') {
+  async function decideLate(id: string, next: 'accepted' | 'rejected') {
+    setAlertMsg('')
+    if (api && orgId) {
+      const res = await api.rpc('event_finalization_command', {
+        payload: { operation: 'review_late_sync', organization_id: orgId, event_id: eventId, submission_id: id, decision: next, request_id: crypto.randomUUID() }
+      })
+      if (res.error) {
+        setAlertMsg(t('Could not record late-entry decision.', 'የዘገየ ምዝገባ ውሳኔን ማስቀመጥ አልተቻለም።'))
+        return
+      }
+    }
     setLate(list => list.map(l => l.id === id ? { ...l, state: next } : l))
     setStatus(next === 'accepted'
       ? t('Late entry accepted into review record.', 'ዘግይቶ የገባው ምዝገባ ተቀባይነት አግኝቷል።')
       : t('Late entry rejected; official results unchanged.', 'ዘግይቶ የገባው ምዝገባ ውድቅ ተደርጓል፤ ኦፊሴላዊ ውጤቶች አልተቀየሩም።'))
-    if (api && orgId) {
-      void api.rpc('event_finalization_command', {
-        payload: { operation: 'review_late_sync', organization_id: orgId, event_id: eventId, submission_id: id, decision: next, request_id: crypto.randomUUID() }
-      }).then(() => {})
-    }
   }
 
-  function finalize(useOverride: boolean) {
+  async function finalize(useOverride: boolean) {
+    setAlertMsg('')
     if (!canFinalize) return setStatus(t('Only an authorized lead with finalization permission can finalize.', 'የማጠናቀቅ ፈቃድ ያለው የተፈቀደ መሪ ብቻ ማጠናቀቅ ይችላል።'))
     if (useOverride && !overrideReason.trim()) {
       return setStatus(t('Provide a reason before finalizing with unconfirmed stations.', 'ያልተረጋገጡ ጣቢያዎች እያሉ ከማጠናቀቅዎ በፊት ምክንያት ያስገቡ።'))
     }
     if (!useOverride && unconfirmed.length > 0) {
       return setStatus(t('Confirm all stations or use reasoned override.', 'ሁሉንም ጣቢያዎች ያረጋግጡ ወይም በምክንያት ማለፍን ይጠቀሙ።'))
+    }
+    if (api && orgId) {
+      const res = await api.rpc('event_finalization_command', {
+        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, override_reason: useOverride ? overrideReason.trim() : null, request_id: crypto.randomUUID() }
+      })
+      if (res.error) {
+        setAlertMsg(t('Finalization rejected by server. Verify finalization permission and station status.', 'ማጠናቀቅ በአገልጋዩ ውድቅ ተደርጓል። የማጠናቀቅ ፈቃድን እና የጣቢያ ሁኔታን ያረጋግጡ።'))
+        return
+      }
     }
     const at = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     setFinalized({
@@ -79,21 +129,53 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
     setStatus(useOverride
       ? t('Event finalized with reasoned override. Official results locked.', 'ክስተቱ በምክንያት ማለፍ ተጠናቋል። ኦፊሴላዊ ውጤቶች ተቆልፈዋል።')
       : t('Event finalized. Official results locked.', 'ክስተቱ ተጠናቋል። ኦፊሴላዊ ውጤቶች ተቆልፈዋል።'))
-    if (api && orgId) {
-      void api.rpc('event_finalization_command', {
-        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, override_reason: useOverride ? overrideReason.trim() : null, request_id: crypto.randomUUID() }
-      }).then(() => {})
-    }
   }
 
-  function simulateReconnect() {
+  async function simulateReconnect() {
+    setAlertMsg('')
+    if (api && orgId) {
+      await api.rpc('event_finalization_command', {
+        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, idempotent_reconnect: true, request_id: crypto.randomUUID() }
+      })
+    }
     setReconnects(n => n + 1)
     setStatus(t('Reconnected after finalization — official results remain locked and unchanged.', 'ከተጠናቀቀ በኋላ እንደገና ተገናኝቷል — ኦፊሴላዊ ውጤቶች ተቆልፈው እንዳሉ ይቆያሉ።'))
-    if (api && orgId) {
-      void api.rpc('event_finalization_command', {
-        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, idempotent_reconnect: true, request_id: crypto.randomUUID() }
-      }).then(() => {})
+  }
+
+  async function submitCorrection() {
+    setAlertMsg('')
+    if (!corrValue.trim() || !corrReason.trim()) {
+      setAlertMsg(t('Enter both the corrected value and an audit reason.', 'የተስተካከለውን ዋጋ እና የኦዲት ምክንያት ያስገቡ።'))
+      return
     }
+    const reqId = crypto.randomUUID()
+    if (api && orgId) {
+      const res = await api.rpc('event_finalization_command', {
+        payload: {
+          operation: 'request_correction',
+          organization_id: orgId,
+          event_id: eventId,
+          athlete: corrAthlete,
+          corrected_value: corrValue.trim(),
+          reason: corrReason.trim(),
+          request_id: reqId,
+        }
+      })
+      if (res.error) {
+        setAlertMsg(t('Could not submit result correction request.', 'የውጤት ማስተካከያ ጥያቄውን ማቅረብ አልተቻለም።'))
+        return
+      }
+    }
+    setCorrections(list => [{
+      id: reqId,
+      athlete: corrAthlete,
+      newValue: corrValue.trim(),
+      reason: corrReason.trim(),
+      state: 'pending_second_approval',
+    }, ...list])
+    setCorrValue('')
+    setCorrReason('')
+    setStatus(t('Correction submitted for independent second approval. Original finalized result remains preserved.', 'ማስተካከያው ለሁለተኛ ገለልተኛ ማጽደቂያ ቀርቧል። የመጀመሪያው የተጠናቀቀ ውጤት እንደተጠበቀ ይቆያል።'))
   }
 
   return <div className="split-layout">
@@ -104,6 +186,15 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
           {finalized ? <><Lock aria-hidden="true"/> {t('Finalized', 'ተጠናቋል')}</> : `${unconfirmed.length} ${t('outstanding', 'ቀሪ')}`}
         </span>
       </div>
+      {cycleTitle && (
+        <div className="callout" style={{ marginBottom: '0.75rem' }}>
+          <ShieldCheck aria-hidden="true" />{' '}
+          <span>
+            <strong>{cycleTitle}</strong>
+            {pinnedProtocol ? ` · ${pinnedProtocol.name} v${pinnedProtocol.version_number}` : ''}
+          </span>
+        </div>
+      )}
       <p>{t('Synced is distinct from Confirmed. Resolve conflicts before confirming each station.', 'መመሳሰል ከማረጋገጥ የተለየ ነው። እያንዳንዱን ጣቢያ ከማረጋገጥዎ በፊት ግጭቶችን ይፍቱ።')}</p>
 
       {stations.map(st => (
@@ -123,7 +214,7 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
                 </button>
               )}
               {st.state === 'synced' && (
-                <button type="button" className="primary" onClick={() => confirmStation(st.id)}>
+                <button type="button" className="primary" onClick={() => { void confirmStation(st.id) }}>
                   <CheckCircle2 aria-hidden="true"/>{t('Confirm station', 'ጣቢያ አረጋግጥ')}
                 </button>
               )}
@@ -144,8 +235,8 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
             </div>
             {item.state === 'pending_review' && canFinalize && (
               <div className="actions">
-                <button type="button" className="secondary" onClick={() => decideLate(item.id, 'accepted')}>{t('Accept late entry', 'ዘግይቶ የገባውን ተቀበል')}</button>
-                <button type="button" className="secondary" onClick={() => decideLate(item.id, 'rejected')}>{t('Reject late entry', 'ዘግይቶ የገባውን ውድቅ አድርግ')}</button>
+                <button type="button" className="secondary" onClick={() => { void decideLate(item.id, 'accepted') }}>{t('Accept late entry', 'ዘግይቶ የገባውን ተቀበል')}</button>
+                <button type="button" className="secondary" onClick={() => { void decideLate(item.id, 'rejected') }}>{t('Reject late entry', 'ዘግይቶ የገባውን ውድቅ አድርግ')}</button>
               </div>
             )}
           </div>
@@ -169,11 +260,11 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
           )}
           <div className="actions">
             {unconfirmed.length === 0 ? (
-              <button type="button" className="primary" disabled={!canFinalize} onClick={() => finalize(false)}>
+              <button type="button" className="primary" disabled={!canFinalize} onClick={() => { void finalize(false) }}>
                 <Lock aria-hidden="true"/>{t('Finalize event', 'ክስተቱን አጠናቅቅ')}
               </button>
             ) : canFinalize ? (
-              <button type="button" className="primary" onClick={() => finalize(true)}>
+              <button type="button" className="primary" onClick={() => { void finalize(true) }}>
                 <ShieldAlert aria-hidden="true"/>{t('Finalize with reasoned override', 'በምክንያት ማለፍ አጠናቅቅ')}
               </button>
             ) : (
@@ -189,12 +280,48 @@ export default function EventFinalization({ api, orgId, eventId, canFinalize, am
           {finalized.override && <p><strong>{t('Recorded override', 'የተመዘገበ ማለፍ')}:</strong> {finalized.override}</p>}
           <p>{t('Post-finalization reconnect checks', 'ከተጠናቀቀ በኋላ የተደረጉ የዳግም ግንኙነት ፍተሻዎች')}: <strong>{reconnects}</strong></p>
           <div className="actions">
-            <button type="button" className="secondary" onClick={simulateReconnect}>
+            <button type="button" className="secondary" onClick={() => { void simulateReconnect() }}>
               {t('Simulate reconnect after finalization', 'ከተጠናቀቀ በኋላ ዳግም ግንኙነት ሞክር')}
             </button>
           </div>
+
+          {canFinalize && (
+            <div className="setup-step" style={{ marginTop: '1rem' }}>
+              <h3>{t('Audited result correction', 'የኦዲት የውጤት ማስተካከያ')}</h3>
+              <p>{t('Original finalized values stay preserved. Corrections require an audit reason and independent second approval.', 'የመጀመሪያው የተጠናቀቀ ውጤት እንደተጠበቀ ይቆያል። ማስተካከያዎች የኦዲት ምክንያት እና ሁለተኛ ገለልተኛ ማጽደቂያ ይፈልጋሉ።')}</p>
+              <div className="org-grid">
+                <label>{t('Athlete', 'አትሌት')}
+                  <select aria-label={t('Correction athlete', 'የማስተካከያ አትሌት')} value={corrAthlete} onChange={e => setCorrAthlete(e.target.value)}>
+                    <option>Samuel Tadesse Girma</option>
+                    <option>Abebe Tilahun Kebede</option>
+                  </select>
+                </label>
+                <label>{t('Corrected value', 'የተስተካከለ ዋጋ')}
+                  <input value={corrValue} onChange={e => setCorrValue(e.target.value)} placeholder="3.35 s"/>
+                </label>
+              </div>
+              <label>{t('Correction reason', 'የማስተካከያ ምክንያት')}
+                <input value={corrReason} onChange={e => setCorrReason(e.target.value)} placeholder={t('Gate calibration offset verified on video', 'የበር መለኪያ ልዩነት በቪዲዮ ተረጋግጧል')}/>
+              </label>
+              <div className="actions">
+                <button type="button" className="secondary" onClick={() => { void submitCorrection() }}>
+                  {t('Submit correction request', 'የማስተካከያ ጥያቄ አቅርብ')}
+                </button>
+              </div>
+              {corrections.map(c => (
+                <div className="row-card" key={c.id}>
+                  <div className="row-card-head">
+                    <strong>{c.athlete} → {c.newValue}</strong>
+                    <span className="pill">{t('Pending second approval', 'ሁለተኛ ማጽደቂያ ይጠብቃል')}</span>
+                  </div>
+                  <p>{c.reason}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
+      {alertMsg && <p role="alert">{alertMsg}</p>}
       <p role="status">{status}</p>
     </section>
   </div>

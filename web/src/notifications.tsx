@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { tr } from './i18n'
-import type { Notice } from './notices'
+import { isCycleNotice, type Notice } from './notices'
 
 const categories = ['Assessment reminders','Development reviews','Report updates'] as const
 const categoriesAm: Record<Category, string> = {
@@ -27,8 +27,18 @@ function confirmedChoices(data: unknown): Choices | null {
   return { email: categories.filter(c => selected.includes(c)), summary: fromBackendSummary(data.summary), push: data.push_enabled }
 }
 
-const labelsEn = {entry:'Record attempts', finalize:'Finalize results', manage_invitations:'Staff invitations'}
-const labelsAm = {entry:'ሙከራዎችን መዝግብ', finalize:'ውጤቶችን አጠናቅቅ', manage_invitations:'የሠራተኞች ግብዣዎች'}
+const labelsEn = {
+  entry: 'Record attempts',
+  finalize: 'Finalize results',
+  manage_invitations: 'Staff invitations',
+  view_cycle: 'Assessment cycle activated',
+}
+const labelsAm = {
+  entry: 'ሙከራዎችን መዝግብ',
+  finalize: 'ውጤቶችን አጠናቅቅ',
+  manage_invitations: 'የሠራተኞች ግብዣዎች',
+  view_cycle: 'የምዘና ዙር ነቅቷል',
+}
 interface Props {
   api?: SupabaseClient
   account: string
@@ -111,17 +121,26 @@ export default function Notifications({ api, account, items, connected, read, ma
     </div>
     {!connected && <p>{t('Notification history is not connected yet.', 'የማሳወቂያ ታሪክ ገና አልተገናኘም።')}</p>}
     {connected && !items.length && <p>{t('No notifications in this workspace.', 'በዚህ የሥራ ቦታ ውስጥ ማሳወቂያ የለም።')}</p>}
-    {items.map(item=><div className="row-card" key={item.id}>
+    {items.map(item => {
+      const cycleNotice = isCycleNotice(item)
+      const heading = item.title
+        ? item.title
+        : cycleNotice
+          ? t('Assessment cycle activated', 'የምዘና ዙር ነቅቷል')
+          : labels[item.required_action]
+      return <div className="row-card" key={item.id}>
       <div className="row-card-head">
-        <strong>{!(item.read_at || read.has(item.id)) && <span className="unread-dot" aria-hidden="true"/>}{labels[item.required_action]}</strong>
+        <strong>{!(item.read_at || read.has(item.id)) && <span className="unread-dot" aria-hidden="true"/>}{heading}</strong>
         {item.read_at || read.has(item.id) ? <span className="pill">{t('Read', 'ተነቧል')}</span> : <span className="pill pill-accent">{t('Unread', 'ያልተነበበ')}</span>}
       </div>
       <p>{item.category} · {t('Due', 'የመጨረሻ ቀን')} <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
       <div className="actions">
-        <button className="secondary" onClick={()=>open(item)}>{t('Open workspace task', 'የሥራ ቦታ ተግባር ክፈት')}</button>
+        <button className="secondary" onClick={()=>open(item)}>
+          {cycleNotice ? t('View cycle requirements', 'የዙር መስፈርቶችን ይመልከቱ') : t('Open workspace task', 'የሥራ ቦታ ተግባር ክፈት')}
+        </button>
         {!(item.read_at || read.has(item.id)) && <button onClick={()=>mark(item.id)}>{t('Mark as read', 'እንደተነበበ ምልክት አድርግ')}</button>}
       </div>
-    </div>)}
+    </div>})}
   </section>
   <section className="panel notifications-prefs-panel">
     <h2>{t('Notification preferences', 'የማሳወቂያ ምርጫዎች')}</h2>

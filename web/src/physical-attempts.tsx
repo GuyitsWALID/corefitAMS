@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertTriangle, CheckCircle2, GitMerge, ListOrdered, Timer } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, GitMerge, ListOrdered, ShieldAlert, ShieldCheck, Timer } from 'lucide-react'
 import { tr } from './i18n'
+import type { AthleteAttendance, PinnedProtocolInfo } from './assessment-events'
 
 interface RunAttempt {
   id: string
@@ -12,6 +13,7 @@ interface RunAttempt {
   source: string
   recorded_at: string
   kind: 'single' | 'agreed_same_run' | 'separate_ordered'
+  protocolVersion?: string
 }
 
 interface AmbiguousPair {
@@ -21,18 +23,91 @@ interface AmbiguousPair {
   second: { source: string; time: string; value: string }
 }
 
-export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: SupabaseClient; orgId?: string; eventId?: string; am: boolean }) {
+const defaultAthletes: AthleteAttendance[] = [
+  { id: 'a1', name: 'Samuel Tadesse Girma', ageGroup: 'U16', consentActive: true, restrictionStatus: 'clear', attendance: 'present' },
+  { id: 'a2', name: 'Abebe Tilahun Kebede', ageGroup: 'U16', consentActive: true, restrictionStatus: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
+  { id: 'a3', name: 'Meron Kebede Tesfaye', ageGroup: 'U16', consentActive: true, restrictionStatus: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
+  { id: 'a4', name: 'Yonas Alemu Desta', ageGroup: 'U19', consentActive: false, restrictionStatus: 'clear', attendance: 'absent', restriction: 'Assessment consent not active' },
+]
+
+export default function PhysicalAttempts({
+  api,
+  orgId,
+  eventId,
+  roster,
+  pinnedProtocol,
+  eligibleCohorts,
+  cycleTitle,
+  am,
+}: {
+  api?: SupabaseClient
+  orgId?: string
+  eventId?: string
+  roster?: AthleteAttendance[]
+  pinnedProtocol?: PinnedProtocolInfo | null
+  eligibleCohorts?: string[]
+  cycleTitle?: string
+  am: boolean
+}) {
   const t = tr(am)
-  const [athlete, setAthlete] = useState('Samuel Tadesse Girma')
+  const athletes = roster && roster.length ? roster : defaultAthletes
+  const [athlete, setAthlete] = useState(() => athletes[0].name)
   const [value, setValue] = useState('3.38')
   const [runs, setRuns] = useState<RunAttempt[]>([])
   const [ambiguous, setAmbiguous] = useState<AmbiguousPair | null>(null)
   const [lastRequestId, setLastRequestId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
+  const [blockError, setBlockError] = useState('')
 
-  function saveNormal() {
+  const selectedAthlete = athletes.find(a => a.name === athlete) ?? athletes[0]
+  const isRestricted = selectedAthlete?.restrictionStatus === 'restricted'
+  const consentMissing = selectedAthlete?.consentActive === false
+  const cohortIneligible = Boolean(
+    eligibleCohorts && eligibleCohorts.length > 0 && selectedAthlete?.ageGroup && !eligibleCohorts.includes(selectedAthlete.ageGroup)
+  )
+  const eligibilityBlockReason = isRestricted
+    ? t(
+        'Recording blocked: athlete has an active participation restriction. Record a deferral in Offline & readiness instead.',
+        'ምዝገባ ታግዷል፡ አትሌቱ ንቁ የተሳትፎ ገደብ አለበት። በምትኩ በከመስመር ውጭ እና ዝግጁነት ውስጥ ማዘግየት ይመዝግቡ።'
+      )
+    : consentMissing
+      ? t(
+          'Recording blocked: active assessment consent is required before recording official cycle attempts.',
+          'ምዝገባ ታግዷል፡ ኦፊሴላዊ የዙር ሙከራዎችን ከመመዝገብዎ በፊት ንቁ የምዘና ፈቃድ ያስፈልጋል።'
+        )
+      : cohortIneligible
+        ? t(
+            `Recording blocked: athlete cohort (${selectedAthlete?.ageGroup}) is outside eligible cycle cohorts (${eligibleCohorts?.join(', ')}).`,
+            `ምዝገባ ታግዷል፡ የአትሌቱ የዕድሜ ቡድን (${selectedAthlete?.ageGroup}) ከተፈቀዱት የዙር ቡድኖች (${eligibleCohorts?.join(', ')}) ውጭ ነው።`
+          )
+        : null
+
+  async function saveNormal() {
+    setBlockError('')
+    if (eligibilityBlockReason) {
+      setBlockError(eligibilityBlockReason)
+      return
+    }
     if (!value.trim()) return setStatus(t('Enter a valid reading.', 'ትክክለኛ ንባብ ያስገቡ።'))
     const reqId = crypto.randomUUID()
+    if (api && orgId) {
+      const res = await api.rpc('attempt_capture_command', {
+        payload: {
+          operation: 'record_capture',
+          organization_id: orgId,
+          event_id: eventId,
+          athlete,
+          athlete_id: selectedAthlete?.id,
+          protocol_version_id: pinnedProtocol?.protocol_version_id ?? null,
+          value: `${value.trim()} s`,
+          request_id: reqId,
+        }
+      })
+      if (res.error) {
+        setBlockError(t('Server rejected this attempt. Verify athlete eligibility, consent, and active restrictions.', 'አገልጋዩ ይህን ሙከራ ውድቅ አድርጓል። የአትሌቱን ብቁነት፣ ፈቃድ እና ንቁ ገደቦችን ያረጋግጡ።'))
+        return
+      }
+    }
     const entry: RunAttempt = {
       id: crypto.randomUUID(),
       request_id: reqId,
@@ -42,18 +117,19 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
       source: 'Coach Phone A',
       recorded_at: '09:14:02 UTC',
       kind: 'single',
+      protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
     }
     setRuns(list => [...list, entry])
     setLastRequestId(reqId)
     setStatus(t('Attempt saved directly. No disambiguation needed for an unambiguous save.', 'ሙከራው በቀጥታ ተቀምጧል። ለግልጽ ምዝገባ ማጣሪያ አያስፈልግም።'))
-    if (api && orgId) {
-      void api.rpc('attempt_capture_command', {
-        payload: { operation: 'record_capture', organization_id: orgId, event_id: eventId, athlete, value: entry.value, request_id: reqId }
-      }).then(() => {})
-    }
   }
 
   function triggerAmbiguous() {
+    setBlockError('')
+    if (eligibilityBlockReason) {
+      setBlockError(eligibilityBlockReason)
+      return
+    }
     setAmbiguous({
       request_id: crypto.randomUUID(),
       athlete,
@@ -63,8 +139,17 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
     setStatus(t('Ambiguous save detected from two devices. Choose Same run or Separate runs.', 'ከሁለት መሣሪያዎች አሻሚ ምዝገባ ተገኝቷል። ተመሳሳይ ሩጫ ወይም የተለያዩ ሩጫዎች የሚለውን ይምረጡ።'))
   }
 
-  function resolve(choice: 'same' | 'separate') {
+  async function resolve(choice: 'same' | 'separate') {
     if (!ambiguous) return
+    if (api && orgId) {
+      const res = await api.rpc('attempt_capture_command', {
+        payload: { operation: 'resolve_collision', organization_id: orgId, event_id: eventId, resolution: choice, request_id: ambiguous.request_id }
+      })
+      if (res.error) {
+        setBlockError(t('Could not confirm collision resolution on server.', 'የግጭት ውሳኔውን በአገልጋዩ ላይ ማረጋገጥ አልተቻለም።'))
+        return
+      }
+    }
     if (choice === 'same') {
       const entry: RunAttempt = {
         id: crypto.randomUUID(),
@@ -75,6 +160,7 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
         source: `${ambiguous.first.source} + ${ambiguous.second.source}`,
         recorded_at: ambiguous.first.time,
         kind: 'agreed_same_run',
+        protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
       }
       setRuns(list => [...list, entry])
       setLastRequestId(ambiguous.request_id)
@@ -90,6 +176,7 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
         source: ambiguous.first.source,
         recorded_at: ambiguous.first.time,
         kind: 'separate_ordered',
+        protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
       }
       const r2: RunAttempt = {
         id: crypto.randomUUID(),
@@ -100,25 +187,21 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
         source: ambiguous.second.source,
         recorded_at: ambiguous.second.time,
         kind: 'separate_ordered',
+        protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
       }
       setRuns(list => [...list, r1, r2])
       setLastRequestId(r2.request_id)
       setAmbiguous(null)
       setStatus(t('Recorded as two separate physical runs in chronological performance order.', 'በጊዜ ቅደም ተከተል እንደ ሁለት የተለያዩ ሩጫዎች ተመዝግበዋል።'))
     }
-    if (api && orgId) {
-      void api.rpc('attempt_capture_command', {
-        payload: { operation: 'resolve_collision', organization_id: orgId, event_id: eventId, resolution: choice, request_id: ambiguous.request_id }
-      }).then(() => {})
-    }
   }
 
-  function retryLast() {
+  async function retryLast() {
     if (!lastRequestId) return
     if (api && orgId) {
-      void api.rpc('attempt_capture_command', {
+      await api.rpc('attempt_capture_command', {
         payload: { operation: 'record_capture', organization_id: orgId, event_id: eventId, request_id: lastRequestId }
-      }).then(() => {})
+      })
     }
     if (runs.some(r => r.request_id === lastRequestId)) {
       setStatus(t('Retry acknowledged with same request ID — no duplicate attempt created.', 'እንደገና መሞከር በተመሳሳይ መለያ ተረጋግጧል — ድግግሞሽ ሙከራ አልተፈጠረም።'))
@@ -129,31 +212,73 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Station entry and physical runs', 'የጣቢያ ምዝገባ እና ሩጫዎች')}</h2>
-        <span className="pill"><Timer aria-hidden="true"/> 20m Linear Sprint (s)</span>
+        <span className="pill">
+          <Timer aria-hidden="true"/>{' '}
+          {pinnedProtocol
+            ? `${pinnedProtocol.name} · v${pinnedProtocol.version_number} (${pinnedProtocol.is_required ? t('Required', 'አስገዳጅ') : t('Optional', 'አማራጭ')})`
+            : '20m Linear Sprint (s)'}
+        </span>
       </div>
+      {cycleTitle && (
+        <div className="callout" style={{ marginBottom: '0.75rem' }}>
+          <ShieldCheck aria-hidden="true" />{' '}
+          <span>
+            <strong>{cycleTitle}</strong> · {t('Approved shared version pinned', 'የጸደቀ የጋራ ስሪት ተሰክቷል')}
+            {eligibleCohorts?.length ? ` · ${t('Cohorts', 'ቡድኖች')}: ${eligibleCohorts.join(', ')}` : ''}
+          </span>
+        </div>
+      )}
       <p>{t('One physical run produces one agreed result. Separate runs stay distinct in performance order, even with equal times. Disambiguation appears only for ambiguous saves.', 'አንድ ሩጫ አንድ የተስማሙበት ውጤት ያመጣል። የተለያዩ ሩጫዎች ተመሳሳይ ጊዜ ቢኖራቸውም በቅደም ተከተል ይቀመጣሉ። ማጣሪያ የሚታየው ለአሻሚ ምዝገባ ብቻ ነው።')}</p>
 
       <div className="setup-step">
         <div className="org-grid">
           <label>{t('Athlete', 'አትሌት')}
-            <select aria-label={t('Run athlete', 'አትሌት')} value={athlete} onChange={e => setAthlete(e.target.value)}>
-              <option>Samuel Tadesse Girma</option>
-              <option>Abebe Tilahun Kebede</option>
+            <select aria-label={t('Run athlete', 'አትሌት')} value={athlete} onChange={e => { setAthlete(e.target.value); setBlockError('') }}>
+              {athletes.map(a => (
+                <option key={a.id} value={a.name}>
+                  {a.name}{a.ageGroup ? ` (${a.ageGroup})` : ''}
+                </option>
+              ))}
             </select>
           </label>
           <label>{t('20m sprint reading (s)', 'የ20ሜ ሩጫ ንባብ (ሰ)')}
             <input value={value} onChange={e => setValue(e.target.value)}/>
           </label>
         </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem', marginTop: '0.5rem' }}>
+          <span className={consentMissing ? 'pill' : 'pill pill-accent'}>
+            {consentMissing ? t('Consent missing', 'ፈቃድ የለም') : t('Consent active', 'ፈቃድ ንቁ ነው')}
+          </span>
+          <span className={isRestricted ? 'pill' : 'pill pill-accent'}>
+            {isRestricted
+              ? t('Restricted', 'የተገደበ')
+              : selectedAthlete?.restrictionStatus === 'conditional'
+                ? t('Conditional clearance', 'ሁኔታዊ ፈቃድ')
+                : t('Cleared', 'ተፈቅዷል')}
+          </span>
+          {selectedAthlete?.ageGroup && (
+            <span className={cohortIneligible ? 'pill' : 'pill pill-accent'}>
+              {selectedAthlete.ageGroup} · {cohortIneligible ? t('Ineligible cohort', 'ብቁ ያልሆነ ቡድን') : t('Eligible', 'ብቁ')}
+            </span>
+          )}
+        </div>
+
+        {eligibilityBlockReason && (
+          <div className="callout" role="alert" style={{ marginTop: '0.75rem' }}>
+            <ShieldAlert aria-hidden="true" /> {eligibilityBlockReason}
+          </div>
+        )}
+
         <div className="actions">
-          <button type="button" className="primary" onClick={saveNormal}>
+          <button type="button" className="primary" disabled={Boolean(eligibilityBlockReason)} onClick={() => { void saveNormal() }}>
             <CheckCircle2 aria-hidden="true"/>{t('Save attempt', 'ሙከራ አስቀምጥ')}
           </button>
-          <button type="button" className="secondary" onClick={triggerAmbiguous}>
+          <button type="button" className="secondary" disabled={Boolean(eligibilityBlockReason)} onClick={triggerAmbiguous}>
             <AlertTriangle aria-hidden="true"/>{t('Simulate concurrent device save', 'የሁለት መሣሪያ አሻሚ ምዝገባ ሞክር')}
           </button>
           {lastRequestId && (
-            <button type="button" className="secondary" onClick={retryLast}>
+            <button type="button" className="secondary" onClick={() => { void retryLast() }}>
               {t('Retry last submission', 'የመጨረሻውን ምዝገባ እንደገና ሞክር')}
             </button>
           )}
@@ -168,16 +293,17 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
             <p><strong>{ambiguous.second.source}</strong> · {ambiguous.second.time} · <strong>{ambiguous.second.value}</strong></p>
           </div>
           <div className="actions">
-            <button type="button" className="primary" onClick={() => resolve('same')}>
+            <button type="button" className="primary" onClick={() => { void resolve('same') }}>
               <GitMerge aria-hidden="true"/>{t('Same run', 'ተመሳሳይ ሩጫ')}
             </button>
-            <button type="button" className="secondary" onClick={() => resolve('separate')}>
+            <button type="button" className="secondary" onClick={() => { void resolve('separate') }}>
               <ListOrdered aria-hidden="true"/>{t('Separate runs', 'የተለያዩ ሩጫዎች')}
             </button>
           </div>
         </div>
       )}
 
+      {blockError && <p role="alert">{blockError}</p>}
       <p role="status">{status}</p>
     </section>
 
@@ -193,7 +319,7 @@ export default function PhysicalAttempts({ api, orgId, eventId, am }: { api?: Su
             <strong>#{r.order} · {r.athlete} · {r.value}</strong>
             <span className="pill">{r.kind === 'agreed_same_run' ? t('Agreed same run', 'የተስማሙበት ሩጫ') : r.kind === 'separate_ordered' ? t('Separate run', 'የተለየ ሩጫ') : t('Direct save', 'ቀጥታ ምዝገባ')}</span>
           </div>
-          <p>{r.source} · {r.recorded_at}</p>
+          <p>{r.source} · {r.recorded_at}{r.protocolVersion ? ` · ${r.protocolVersion}` : ''}</p>
         </article>
       ))}
     </section>

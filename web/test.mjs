@@ -231,7 +231,7 @@ async function open(configured) {
         assert.match(payload.notice_id, /^[a-f0-9-]{36}$/)
         const row = noticeSeed.find(n => n.id === payload.notice_id && n.recipient === user.id && activeFor(n))
         if (!row) return reply({ message: 'forbidden' }, 403)
-        return reply({ authorized: true, notice_id: row.id, target_id: row.target_id, organization_id: row.organization_id, assignment_id: row.assignment_id, required_action: row.required_action, category: row.category })
+        return reply({ authorized: true, notice_id: row.id, target_id: row.target_id, target_kind: row.target_kind ?? null, organization_id: row.organization_id, assignment_id: row.assignment_id, required_action: row.required_action, category: row.category })
       }
       if (payload.operation === 'get_preferences') {
         const saved = noticePrefs.get(user.id) ?? { mandatory_enabled: true, optional_enabled: true, optional_categories: [], push_enabled: false, summary: 'none' }
@@ -486,6 +486,28 @@ async function open(configured) {
       }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_catalogue', 'create_local_draft', 'duplicate_shared_to_local', 'publish_version', 'new_version'].includes(payload.operation))
+      if (payload.operation === 'list_catalogue') {
+        return reply({
+          ok: true,
+          operation: payload.operation,
+          versions: [
+            ...sharedVersions.filter(v => v.status === 'published').map(({ definition, ...v }) => ({
+              ...v,
+              name_en: definition.name_en,
+              name_am: definition.name_am,
+            })),
+            {
+              version_id: '77777777-7777-4777-8777-777777777771',
+              protocol_id: '77777777-7777-4777-8777-777777777770',
+              version_number: 1,
+              scope: 'local',
+              status: 'published',
+              name_en: 'Local 20m Sprint Copy',
+              name_am: 'አካባቢያዊ 20ሜ ሩጫ ቅጂ',
+            }
+          ]
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/assessment_scoring_command'){
@@ -505,6 +527,26 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/programme_cycle_command'){
       rpcCalls.programme_cycle_command++
       const { payload } = request.postDataJSON()
+      if (payload.operation === 'list_org_cycles') {
+        assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+        if (denyCycleProgramme) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        const matching = assessmentCycles.filter(c =>
+          c.status === 'active' && c.organizations.some(o => o.organization_id === payload.organization_id)
+        )
+        return reply({ organization_id: payload.organization_id, cycles: matching })
+      }
+      if (payload.operation === 'get_org_cycle') {
+        assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+        assert.match(payload.cycle_id, /^[a-f0-9-]{36}$/)
+        if (denyCycleProgramme) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        const found = assessmentCycles.find(c =>
+          c.cycle_id === payload.cycle_id &&
+          c.status === 'active' &&
+          c.organizations.some(o => o.organization_id === payload.organization_id)
+        )
+        if (!found) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        return reply(found)
+      }
       assert.match(payload.programme_id, /^[a-f0-9-]{36}$/)
       if (denyCycleProgramme) return reply({ code: 'PT403', message: 'forbidden' }, 403)
       const orgCatalog = [
@@ -2117,6 +2159,183 @@ try {
   console.log('Stage 3-10 synthetic RPC calls:', JSON.stringify(rpcCalls))
 
   // Automated Mobile Responsiveness & Viewport Guardrail Verification (320 / 375 / 430 / 768 / 1280)
+  // --- Checkpoint 5 (11.5): Admin Activation Notice -> Authorized Cycle Details -> Coach Events & Validated Capture ---
+  const cp5OrgId = '44444444-4444-4444-4444-444444444444'
+  const cp5AdminAssignId = '44444444-4444-4444-8444-444444444401'
+  const cp5CycleId = '66666666-6666-4666-8666-666666666601'
+  const cp5VersionId = sharedVersions.find(v => v.status === 'published')?.version_id ?? '88888888-8888-4888-8888-888888888801'
+  assessmentCycles.unshift({
+    cycle_id: cp5CycleId,
+    programme_id: '11111111-1111-1111-1111-111111111111',
+    title: '2026 Youth Football Cycle',
+    sport_code: 'football',
+    age_groups: ['U14', 'U16'],
+    baseline_window: { window_id: '66666666-6666-4666-8666-666666666611', starts_on: '2026-10-01', ends_on: '2026-10-31' },
+    retest_window: { window_id: '66666666-6666-4666-8666-666666666612', starts_on: '2026-12-01', ends_on: '2026-12-20' },
+    organizations: [{ organization_id: cp5OrgId, organization_name: 'Bole Youth Academy' }],
+    requirements: [{
+      protocol_id: '88888888-8888-4888-8888-888888888800',
+      protocol_version_id: cp5VersionId,
+      version_number: 1,
+      name_en: '20m Linear Sprint',
+      name_am: '20ሜ ሩጫ',
+      category: 'speed',
+      is_required: true,
+      approval_reference: 'MOYS-2026-01',
+      approval_authority: 'Addis Ababa Youth Sport Bureau',
+      approval_date: '2026-09-15',
+    }],
+    status: 'active',
+    draft_revision: 2,
+    activation_request_id: crypto.randomUUID(),
+    activated_at: '2026-09-20T08:00:00Z',
+    created_at: '2026-09-18T08:00:00Z',
+    updated_at: '2026-09-20T08:00:00Z',
+  })
+  const cp5AdminAssignment = {
+    assignment_id: cp5AdminAssignId,
+    organization_id: cp5OrgId,
+    organization_name: 'Bole Youth Academy',
+    role: 'organization_administrator',
+    branch_id: null,
+    site_id: null,
+    team_id: null,
+    actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'],
+  }
+  const cp5NoticeId = crypto.randomUUID()
+  noticeSeed.unshift({
+    ...cp5AdminAssignment,
+    id: cp5NoticeId,
+    occurrence_id: cp5CycleId,
+    target_id: cp5CycleId,
+    recipient: user.id,
+    required_action: 'manage_invitations',
+    category: 'administrative',
+    channel: 'in_app',
+    state: 'delivered',
+    due_at: '2026-10-31T12:00:00Z',
+    read_at: null,
+  })
+
+  expired = false
+  verified = true
+  required = false
+  platform = { roles: [] }
+  context = { assignments: [cp5AdminAssignment] }
+
+  const cp5Page = await open(true)
+  await cp5Page.setViewportSize({ width: 1280, height: 800 })
+  await cp5Page.getByLabel('Staff email').fill(email)
+  await cp5Page.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp5Page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp5Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp5Page.locator('.walkthrough-dock').count()) {
+    await cp5Page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp5Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+
+  // 1. Open activation notice -> authorized cycle details (and check 375px mobile overflow)
+  await cp5Page.locator('aside').getByRole('button', { name: 'Notifications' }).click()
+  await cp5Page.getByText('Assessment cycle activated').waitFor()
+  await cp5Page.getByRole('button', { name: 'View cycle requirements' }).click()
+  await cp5Page.getByRole('heading', { name: 'Assessment Cycle Requirements', level: 1 }).waitFor()
+  await cp5Page.getByRole('heading', { name: '2026 Youth Football Cycle', level: 2 }).waitFor()
+  await cp5Page.getByText('2026-10-01 → 2026-10-31').waitFor()
+  await cp5Page.getByText('2026-12-01 → 2026-12-20').waitFor()
+  await cp5Page.getByText('MOYS-2026-01').waitFor()
+  await cp5Page.getByText(/Local protocol copies cannot satisfy required government cycle tests/).waitFor()
+
+  await cp5Page.setViewportSize({ width: 375, height: 812 })
+  const cp5CycleOverflow = await cp5Page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
+  assert(cp5CycleOverflow, 'OrgCycles overflowed at 375px')
+  await cp5Page.setViewportSize({ width: 1280, height: 800 })
+
+  // 2. Revoked / non-participating denial check
+  denyCycleProgramme = true
+  await cp5Page.getByRole('button', { name: 'Refresh requirements' }).click()
+  await cp5Page.getByText(/Your organization is not participating in this assessment cycle or access has been revoked/).waitFor()
+  denyCycleProgramme = false
+  await cp5Page.getByRole('button', { name: 'Try again' }).click()
+  await cp5Page.getByRole('heading', { name: '2026 Youth Football Cycle', level: 2 }).waitFor()
+
+  // 3. Open in Events & Capture -> create cycle-linked event -> block local copy pinning
+  await cp5Page.getByRole('button', { name: 'Open in Events & Capture' }).click()
+  await cp5Page.getByRole('heading', { name: 'Events & Capture', level: 1 }).waitFor()
+  await cp5Page.getByLabel('Event title').fill('Bole U16 Cycle Baseline')
+  await cp5Page.getByRole('button', { name: 'Create event' }).click()
+  await cp5Page.getByText('Cycle-linked event created with pinned approved shared protocol versions.').waitFor()
+  await cp5Page.getByLabel('Pin protocol to event').selectOption('77777777-7777-4777-8777-777777777771')
+  await cp5Page.getByRole('button', { name: 'Pin protocol version' }).click()
+  await cp5Page.getByText(/Local protocol copies cannot satisfy required programme cycle tests/).waitFor()
+
+  // 4. Station entry & runs -> eligibility, consent & restriction enforcement + idempotent retry
+  await cp5Page.getByRole('button', { name: 'Station entry & runs' }).click()
+  await cp5Page.getByText(/v1 \(Required\)/).waitFor()
+  // Restricted athlete blocked
+  await cp5Page.getByLabel('Run athlete').selectOption('Meron Kebede Tesfaye')
+  assert(await cp5Page.getByRole('button', { name: 'Save attempt' }).isDisabled())
+  await cp5Page.getByText(/active participation restriction/).waitFor()
+  // Unconsented / out-of-cohort athlete blocked
+  await cp5Page.getByLabel('Run athlete').selectOption('Yonas Alemu Desta')
+  assert(await cp5Page.getByRole('button', { name: 'Save attempt' }).isDisabled())
+  await cp5Page.getByText(/active assessment consent is required/).waitFor()
+  // Eligible athlete saves cleanly and idempotent retry creates zero duplicates
+  await cp5Page.getByLabel('Run athlete').selectOption('Samuel Tadesse Girma')
+  assert(!(await cp5Page.getByRole('button', { name: 'Save attempt' }).isDisabled()))
+  await cp5Page.getByRole('button', { name: 'Save attempt' }).click()
+  await cp5Page.getByText('#1 · Samuel Tadesse Girma · 3.38 s').waitFor()
+  await cp5Page.getByRole('button', { name: 'Retry last submission' }).click()
+  await cp5Page.getByText(/no duplicate attempt created/).waitFor()
+  assert.equal(await cp5Page.getByText(/#2 · Samuel Tadesse Girma/).count(), 0)
+
+  // 5. Offline & readiness -> save offline deferral & reconcile on sync
+  await cp5Page.getByRole('button', { name: 'Offline & readiness' }).click()
+  await cp5Page.getByRole('button', { name: 'Prepare for offline use' }).click()
+  await cp5Page.getByRole('button', { name: 'Simulate offline' }).click()
+  await cp5Page.getByLabel('Concern or deferral reason').fill('Tight calf — deferred until medical check')
+  await cp5Page.getByRole('button', { name: 'Record deferral' }).click()
+  await cp5Page.getByText('Saved on this device').first().waitFor()
+  await cp5Page.getByRole('button', { name: 'Go online' }).click()
+  await cp5Page.getByRole('button', { name: 'Sync pending changes' }).click()
+  await cp5Page.getByText('Pending changes synced, restrictions rechecked and relayed across stations.').waitFor()
+
+  // 6. Confirm & finalize -> lock event & submit audited result correction
+  await cp5Page.getByRole('button', { name: 'Confirm & finalize' }).click()
+  await cp5Page.getByRole('button', { name: 'Resolve conflict' }).click()
+  await cp5Page.getByRole('button', { name: 'Confirm station' }).first().click()
+  await cp5Page.getByRole('button', { name: 'Confirm station' }).first().click()
+  await cp5Page.getByRole('button', { name: 'Finalize event' }).click()
+  await cp5Page.getByText(/Official results locked at/).waitFor()
+  await cp5Page.getByLabel('Corrected value').fill('3.35 s')
+  await cp5Page.getByLabel('Correction reason').fill('Gate calibration offset verified on video')
+  await cp5Page.getByRole('button', { name: 'Submit correction request' }).click()
+  await cp5Page.getByText('Pending second approval').waitFor()
+
+  // 7. Performance Coach permissions unchanged (no Confirm & finalize tab, read-only Athletes & Protocol Library)
+  context = {
+    assignments: [{
+      assignment_id: '44444444-4444-4444-8444-444444444402',
+      organization_id: cp5OrgId,
+      organization_name: 'Bole Youth Academy',
+      role: 'performance_coach',
+      branch_id: '44444444-4444-4444-8444-444444444410',
+      site_id: null,
+      team_id: null,
+      actions: ['entry'],
+    }]
+  }
+  await cp5Page.reload()
+  await cp5Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp5Page.locator('.walkthrough-dock').count()) {
+    await cp5Page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp5Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+  await cp5Page.locator('aside').getByRole('button', { name: 'Events & Capture' }).click()
+  await cp5Page.getByRole('heading', { name: 'Events & Capture', level: 1 }).waitFor()
+  assert.equal(await cp5Page.getByRole('button', { name: 'Confirm & finalize' }).count(), 0, 'Performance Coach without finalize must not see Confirm & finalize')
+  await cp5Page.close()
+  console.log('Checkpoint 5 (11.5) admin notices, authorized cycle details, version pinning, eligibility/consent/restrictions, offline sync, finalization & coach permissions passed')
+
   const respPage = await open(true)
   const checkNoOverflow = async (label) => {
     const metrics = await respPage.evaluate(() => ({
