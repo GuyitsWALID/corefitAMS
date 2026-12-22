@@ -112,8 +112,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 ## 14. Checkpoint 4 — cycle configuration
 
-- [ ] 14.1 Bind eligible cohorts, enrolled organizations and baseline/retest windows to one authorized programme.
-- [ ] 14.2 Pin exact approved versions and required/optional flags. Validate dates and membership before atomic activation.
+- [x] 14.1 Bind eligible cohorts, enrolled organizations and baseline/retest windows to one authorized programme.
+- [x] 14.2 Pin exact approved versions and required/optional flags. Validate dates and membership before atomic activation.
 
 ## 15. Checkpoint 5 — delivery and measurement
 
@@ -131,6 +131,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 14.1–14.2 Migration `20261213005000_assessment_cycles.sql` adds `ams_private.assessment_cycles`, `ams_private.assessment_cycle_organizations`, `ams_private.assessment_cycle_requirements` (all RLS-enabled, revoked from web roles, child-table guard triggers for active cycles) and `public.programme_cycle_command(jsonb)`. Passed `python checks/workspace.py` on disposable PostgreSQL (SQL suites, competing-client `races.py`, and TypeScript workspace contract). `assessment_cycles.sql` verifies privilege hygiene, genuine empty `list_cycles`, AAL1/non-lead/cross-programme `PT403`, multi-programme selection `PT422`, enrolled vs non-enrolled org rejection, sport/age-group/date ordering validation, rejection of drafts/templates/local copies, pinning of approved shared versions with required/optional flags, `draft_revision` increment and stale `PT409 draft_changed`, atomic activation materializing published Baseline + Retest `programme_windows` and `programme_window_tests` with zero notices queued, and idempotent retry by `request_id`. `races.py` (`exercise_cycle_race`) verified two competing PostgreSQL clients blocking on the `FOR UPDATE` cycle lock while a winning edit held it uncommitted, both returning `PT409 draft_changed` after commit with zero windows created. [Checkpoint 4 contract](programme-lead-audit.md#checkpoint-4-assessment-cycles). Checkpoints 5–7 remain open.
 
 - 13.3 Migration 20261213004900 checks the numeric revision under the shared version row lock. Passed `python checks/workspace.py` including disposable PostgreSQL and the TypeScript workspace contract. In `races.py` both stale clients waited on locks until the winning editor committed. Edit and publish each returned PT409 draft_changed. The winning definition remained a draft at revision 2 with no approval or publication metadata. `shared_authoring.sql` covers missing and incorrectly typed revisions, edit increment, published retry, new version reset and unchanged local publication. Reviewed the RPC changes against 0048. Browser integration remains a joint check.
 

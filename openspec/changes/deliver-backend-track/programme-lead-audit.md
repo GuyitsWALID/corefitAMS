@@ -1,5 +1,29 @@
 # Programme Lead workflow audit
 
+## Checkpoint 4 — Assessment Cycles
+
+Migration `20261213005000_assessment_cycles.sql` adds `public.programme_cycle_command(payload jsonb)` backed by `ams_private.assessment_cycles`, `ams_private.assessment_cycle_organizations`, and `ams_private.assessment_cycle_requirements` (all RLS-enabled and revoked from web roles). Callers require an active Programme Lead grant for the target `programme_id` with AAL2 (resolved via `ams_private.selected_programme(payload)` — single grant implicit, multiple require explicit `programme_id`, foreign returns `PT403`) or System Administrator AAL2 with explicit `programme_id`.
+
+| operation | payload fields beyond operation | result |
+| --- | --- | --- |
+| list_cycles | optional `programme_id` | `{programme_id, cycles: [<cycle>]}` (`cycles: []` when empty) |
+| get_cycle | `cycle_id`, optional `programme_id` | `<cycle>` |
+| create_cycle_draft | `title`, `sport_code`, `age_groups[]`, `baseline_window:{starts_on,ends_on}`, `retest_window:{starts_on,ends_on}`, optional `organization_ids[]`, optional `requirements:[{protocol_version_id,is_required?}]`, optional `programme_id` | `<cycle>` (`status:"draft"`, `draft_revision:1`) |
+| edit_cycle_draft | `cycle_id`, `expected_revision`, optional `title`, `sport_code`, `age_groups[]`, `organization_ids[]`, `baseline_window`, `retest_window`, `requirements[]`, optional `programme_id` | updated `<cycle>` (`draft_revision` incremented) |
+| activate_cycle | `cycle_id`, `expected_revision`, optional `request_id` (UUID), optional `programme_id` | active `<cycle>` with materialized `baseline_window.window_id` and `retest_window.window_id` |
+
+`<cycle>` response keys: `cycle_id`, `programme_id`, `title`, `sport_code`, `age_groups` (deduplicated/ordered subset of `U13`, `U15`, `U17`, `U19`, `Senior`), `baseline_window` (`{window_id,starts_on,ends_on}`), `retest_window` (`{window_id,starts_on,ends_on}`), `organizations` (`[{organization_id,organization_name}]`), `requirements` (`[{protocol_id,protocol_version_id,version_number,name_en,name_am,category,is_required,approval_reference,approval_authority,approval_date}]`), `status` (`draft|active|closed`), `draft_revision`, `activation_request_id`, `activated_at`, `created_at`, `updated_at`.
+
+Validation and error codes:
+- `PT403 forbidden`: missing AAL2, non-lead role, or foreign programme/cycle.
+- `PT404 not_found`: unknown `cycle_id` for System Administrator.
+- `PT409 draft_changed`: missing, stale, or wrongly typed `expected_revision` under `FOR UPDATE` row lock on `edit_cycle_draft` or `activate_cycle`.
+- `PT409 cycle_already_active`: editing an active/closed cycle or re-activating with a different `request_id`.
+- `PT409 request_id_conflict`: `request_id` already used on a different cycle.
+- `PT422`: `programme_selection_required`, `sport_unavailable` (must be selectable/available in `sports_catalog`), `invalid_window_dates` (requires `baseline.starts_on <= baseline.ends_on < retest.starts_on <= retest.ends_on`), `organization_not_enrolled` (must be active in `programme_participants` and `organizations`), `approved_shared_version_required` (strictly requires `scope='shared'`, `status='published'`, and non-null approval metadata; rejects drafts, templates, and local copies), `duplicate_requirement`, `organizations_required` / `requirements_required` on activation, or `validation_failed`.
+
+Atomic activation creates two published `ams_private.programme_windows` rows (Baseline and Retest) and populates `ams_private.programme_window_tests` with the pinned `(protocol_version_id, is_required)` rows without queuing staff notices (deferred to Checkpoint 5 §15.1). Retrying `activate_cycle` with the same `request_id` (or matching `expected_revision` when `request_id` is omitted) returns the exact persisted active `<cycle>` receipt without creating duplicates.
+
 ## Checkpoint 3 shared authoring
 
 Migration `20261213004800_shared_protocol_authoring.sql` extends `public.protocol_library_command(payload jsonb)`. Shared authors need an active Programme Lead or System Administrator grant with AAL2. The library is independent of cycle selection.

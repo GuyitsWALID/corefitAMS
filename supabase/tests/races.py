@@ -82,6 +82,7 @@ def exercise(psql, contract):
                   org=issue["organization_id"], actor=recipient)
 
     exercise_shared_draft(psql, query)
+    exercise_cycle_race(psql, query)
 
 
 def exercise_shared_draft(psql, query):
@@ -149,3 +150,84 @@ def exercise_shared_draft(psql, query):
         and published_by is null and published_at is null
         from ams_private.protocol_versions where id=:'key';""", key=key) == "t"
     print("Concurrent stale draft edit and publication both denied without attaching evidence")
+
+
+def exercise_cycle_race(psql, query):
+    """Hold a winning cycle edit uncommitted until stale edit and activate both wait."""
+    actor = str(uuid.uuid4())
+    query("""
+        insert into auth.users(id,email) values (:'actor','cycle-writer@example.invalid');
+        insert into auth.sessions(id,user_id) values (:'actor',:'actor');
+        insert into auth.mfa_factors(user_id,status,factor_type) values (:'actor','verified','totp');
+        with prog as (insert into ams_private.programmes(name) values ('Cycle race prog') returning id),
+             org as (insert into ams_private.organizations(name,org_type) values ('Cycle race org','academy') returning id),
+             part as (insert into ams_private.programme_participants(programme_id,organization_id,active)
+                      select prog.id,org.id,true from prog,org)
+        insert into ams_private.platform_assignments(user_id,role,programme_id)
+        select :'actor','programme_lead',id from prog;
+        create function public.try_cycle(body jsonb) returns text language plpgsql as $$
+        begin
+          perform public.programme_cycle_command(body);
+          return 'unexpected success';
+        exception when sqlstate 'PT409' then return sqlerrm;
+        end $$;
+    """, actor=actor)
+    org_id = query("select id from ams_private.organizations where name='Cycle race org';")
+    login = """
+        set application_name='cycle-draft-race';
+        set role authenticated;
+        set request.jwt.claim.sub=:'actor';
+        set test.claims='{"aal":"aal2","amr":[{"method":"totp"}]}';
+    """
+    ver_id = query(login + """
+        with d as (
+          select public.protocol_library_command(
+            '{"operation":"create_shared_draft","template_key":"sprint_30m_splits"}') as j
+        )
+        select public.protocol_library_command(jsonb_build_object(
+          'operation','publish_version','version_id',d.j->>'version_id','expected_revision',(d.j->>'draft_revision')::int,
+          'approval_reference','RACE-APP-1','approval_authority','Race Authority','approval_date',current_date::text
+        ))->>'version_id' from d;
+    """, actor=actor)
+    cycle_id = query(login + """
+        select public.programme_cycle_command(jsonb_build_object(
+          'operation','create_cycle_draft','title','Race Cycle','sport_code','football',
+          'age_groups',jsonb_build_array('U15'),
+          'organization_ids',jsonb_build_array(:'org'::text),
+          'baseline_window',jsonb_build_object('starts_on','2026-09-01','ends_on','2026-09-30'),
+          'retest_window',jsonb_build_object('starts_on','2026-11-01','ends_on','2026-11-30'),
+          'requirements',jsonb_build_array(jsonb_build_object('protocol_version_id',:'ver'::text,'is_required',true))
+        ))->>'cycle_id';
+    """, actor=actor, org=org_id, ver=ver_id)
+    stale = login + """
+        select public.try_cycle(jsonb_build_object(
+          'operation',:'op'::text,'cycle_id',:'cid'::text,'expected_revision',1,
+          'title','Stale title','request_id',gen_random_uuid()::text));
+    """
+    with subprocess.Popen([*psql, "-qAt", "-v", "actor="+actor, "-v", "cid="+cycle_id],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as editor:
+        editor.stdin.write(login + """
+            begin;
+            select public.programme_cycle_command(jsonb_build_object(
+              'operation','edit_cycle_draft','cycle_id',:'cid'::text,'expected_revision',1,
+              'title','Winning Cycle Title'))->>'draft_revision';
+        """ + "\n")
+        editor.stdin.flush()
+        assert editor.stdout.readline().strip() == "2"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                attempts = [pool.submit(query, stale, actor=actor, cid=cycle_id, op=op)
+                            for op in ("edit_cycle_draft", "activate_cycle")]
+                deadline = time.monotonic()+10
+                while query("""select count(*) from pg_stat_activity where
+                        application_name='cycle-draft-race' and wait_event_type='Lock';""") != "2":
+                    if time.monotonic() > deadline:
+                        raise AssertionError("both stale cycle writers must wait on the cycle lock")
+                    time.sleep(.05)
+            finally:
+                editor.communicate("commit;\n", timeout=10)
+            assert [a.result() for a in attempts] == ["draft_changed", "draft_changed"]
+    assert query("""select status='draft' and draft_revision=2 and title='Winning Cycle Title'
+        and baseline_window_id is null and retest_window_id is null and activated_at is null
+        from ams_private.assessment_cycles where id=:'cid';""", cid=cycle_id) == "t"
+    print("Concurrent stale cycle edit and activation both denied without activating cycle")

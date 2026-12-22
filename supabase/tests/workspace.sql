@@ -221,6 +221,8 @@ rollback to stage3_review;
 select set_config('test.copy_org',:'outside',true);
 \ir ../migrations/20261213004900_shared_draft_revision.sql
 \ir shared_authoring.sql
+\ir ../migrations/20261213005000_assessment_cycles.sql
+\ir assessment_cycles.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
