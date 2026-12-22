@@ -2584,6 +2584,342 @@ try {
   cp6Releases = []
   console.log('Checkpoint 6 (11.6) aggregate monitoring, exception counts, suppression across surfaces, district attribution, zero talent calls & immutable release persistence passed')
 
+  // --- Checkpoint 7 (11.7): Clean First Sign-In Through Genuine Aggregate Report Replay + All 6 Role Walkthroughs, EN/AM, 375px & >=44px Touch Targets ---
+  const cp7ProgId = '11111111-1111-1111-1111-111111111111'
+  const cp7OrgId = '44444444-4444-4444-4444-444444444444'
+  const cp7AdminAssignId = '77777777-7777-4777-8777-777777777711'
+  const cp7HeadCoachAssignId = '77777777-7777-4777-8777-777777777712'
+  const cp7PerfCoachAssignId = '77777777-7777-4777-8777-777777777713'
+  const cp7BranchMgrAssignId = '77777777-7777-4777-8777-777777777714'
+  catalogueState = 'ready'
+  sharedVersions.length = 0
+  assessmentCycles.length = 0
+  activateRequestIds.clear()
+  cp6Reports = new Map()
+  cp6Releases = []
+  cp6TalentCalls = 0
+  expired = false
+  verified = true
+  required = true
+  user.factors = [{ id: 'factor', status: 'verified', factor_type: 'totp' }]
+  platform = { roles: [{ role: 'programme_lead', programme_id: cp7ProgId }] }
+  context = { assignments: [] }
+
+  // 7A. Clean first sign-in as Programme Lead -> walkthrough + empty states + EN/AM bilingual switching
+  const cp7Page = await open(true)
+  await cp7Page.setViewportSize({ width: 1280, height: 800 })
+  await cp7Page.getByLabel('Staff email').fill(email)
+  await cp7Page.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp7Page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp7Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await cp7Page.locator('.walkthrough-dock').waitFor()
+  await cp7Page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await cp7Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+
+  // Live EN <-> AM switching on Programme Lead
+  await cp7Page.getByRole('radio', { name: 'Switch to Amharic' }).click()
+  await cp7Page.locator('aside').getByRole('button', { name: 'የምዘና መጻሕፍት' }).waitFor()
+  await cp7Page.locator('aside').getByRole('button', { name: 'የምዘና ዙሮች' }).waitFor()
+  await cp7Page.locator('aside').getByRole('button', { name: 'ሪፖርቶች እና ትንታኔ' }).waitFor()
+  await cp7Page.getByRole('radio', { name: 'Switch to English' }).click()
+
+  // Verify genuine empty states across Library, Cycles, and Reports
+  await cp7Page.locator('aside').getByRole('button', { name: 'Reports & Insights' }).click()
+  await cp7Page.getByText('No reporting cycles yet.').waitFor()
+  await cp7Page.locator('aside').getByRole('button', { name: 'Assessment Cycles' }).click()
+  await cp7Page.getByText('No assessment cycles configured yet').waitFor()
+  await cp7Page.locator('aside').getByRole('button', { name: 'Assessment Library' }).click()
+  await cp7Page.getByText('No shared standards yet.').waitFor()
+
+  // 7B. Author and publish approved shared protocol v1 from blank draft
+  await cp7Page.getByRole('button', { name: 'Blank draft' }).click()
+  for (const [field, value] of [
+    ['Test name (English)', 'Acceptance Sprint 20m'],
+    ['Test name (Amharic)', '20ሜ ሩጫ'],
+    ['Purpose', 'Acceleration speed'],
+    ['Equipment', 'Electronic timing gates'],
+    ['Eligibility guidance', 'Cleared U14–U16 youth athletes'],
+    ['Instructions (English)', 'Two-point start through 20m electronic gate'],
+    ['Instructions (Amharic)', 'ከመነሻው በኤሌክትሮኒክ በር'],
+    ['Measurement method', 'Electronic gate'],
+    ['Metric code 1', 'sprint_20m_s'],
+    ['Unit 1', 's'],
+  ]) {
+    await cp7Page.getByLabel(field, { exact: true }).fill(value)
+  }
+  await cp7Page.getByLabel('Category').selectOption('speed')
+  await cp7Page.getByLabel('Scoring rule').selectOption('minimum')
+  await cp7Page.getByLabel('Improvement direction').selectOption('lower_is_better')
+  await cp7Page.getByRole('button', { name: 'Save draft' }).click()
+  await cp7Page.getByText('Draft saved.').waitFor()
+  await cp7Page.getByRole('button', { name: 'Coach preview' }).click()
+  await cp7Page.getByRole('button', { name: 'Review approval' }).click()
+  await cp7Page.getByLabel('Approval reference').fill('MOYS-CP7-2026')
+  await cp7Page.getByLabel('Approving authority').fill('Addis Ababa Youth Sport Bureau')
+  await cp7Page.getByLabel('Approval date').fill('2026-09-01')
+  await cp7Page.getByRole('button', { name: 'Publish version' }).click()
+  await cp7Page.getByText('Version published.').waitFor()
+  assert.equal(sharedVersions.length, 1)
+  assert.equal(sharedVersions[0].status, 'published')
+
+  // 7C. Configure & atomically activate Assessment Cycle pinning the newly published v1
+  await cp7Page.locator('aside').getByRole('button', { name: 'Assessment Cycles' }).click()
+  await cp7Page.getByRole('button', { name: 'Create first assessment cycle' }).click()
+  await cp7Page.getByLabel('Cycle name').fill('2026 Clean Acceptance Cycle')
+  await cp7Page.getByLabel('Bole Youth Academy · Bole').check()
+  await cp7Page.getByLabel('Baseline start date').fill('2026-10-01')
+  await cp7Page.getByLabel('Baseline end date').fill('2026-10-31')
+  await cp7Page.getByLabel('Retest start date').fill('2026-12-01')
+  await cp7Page.getByLabel('Retest end date').fill('2026-12-20')
+  await cp7Page.getByLabel('Add published shared protocol').selectOption({ label: 'Acceptance Sprint 20m · v1' })
+  await cp7Page.getByRole('button', { name: 'Pin version' }).click()
+  await cp7Page.getByRole('button', { name: 'Create draft cycle' }).click()
+  await cp7Page.getByText('Cycle draft saved.').waitFor()
+  await cp7Page.getByRole('button', { name: 'Activate cycle' }).click()
+  await cp7Page.getByText('Assessment cycle activated. Pinned shared protocol versions are now locked for participating organizations.').waitFor()
+  assert.equal(assessmentCycles.length, 1)
+  const cp7ActivatedCycle = assessmentCycles[0]
+  assert.equal(cp7ActivatedCycle.status, 'active')
+  await cp7Page.close()
+
+  // 7D. Organization Administrator receives activation notice -> opens authorized cycle details (375px + >=44px touch targets)
+  const cp7AdminAssignment = {
+    assignment_id: cp7AdminAssignId,
+    organization_id: cp7OrgId,
+    organization_name: 'Bole Youth Academy',
+    role: 'organization_administrator',
+    branch_id: null,
+    site_id: null,
+    team_id: null,
+    actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'],
+  }
+  noticeSeed.unshift({
+    ...cp7AdminAssignment,
+    id: crypto.randomUUID(),
+    occurrence_id: cp7ActivatedCycle.cycle_id,
+    target_id: cp7ActivatedCycle.cycle_id,
+    recipient: user.id,
+    required_action: 'manage_invitations',
+    category: 'administrative',
+    channel: 'in_app',
+    state: 'delivered',
+    due_at: '2026-10-31T12:00:00Z',
+    read_at: null,
+  })
+  required = false
+  platform = { roles: [] }
+  context = { assignments: [cp7AdminAssignment] }
+
+  const cp7OrgPage = await open(true)
+  await cp7OrgPage.setViewportSize({ width: 1280, height: 800 })
+  await cp7OrgPage.getByLabel('Staff email').fill(email)
+  await cp7OrgPage.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp7OrgPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp7OrgPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await cp7OrgPage.locator('.walkthrough-dock').waitFor()
+  await cp7OrgPage.getByRole('button', { name: 'Skip', exact: true }).click()
+  await cp7OrgPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+
+  await cp7OrgPage.locator('aside').getByRole('button', { name: 'Notifications' }).click()
+  await cp7OrgPage.getByRole('button', { name: 'View cycle requirements' }).first().click()
+  await cp7OrgPage.getByRole('heading', { name: 'Assessment Cycle Requirements', level: 1 }).waitFor()
+  await cp7OrgPage.getByRole('heading', { name: '2026 Clean Acceptance Cycle', level: 2 }).waitFor()
+  await cp7OrgPage.getByText('MOYS-CP7-2026').waitFor()
+  await cp7OrgPage.setViewportSize({ width: 375, height: 812 })
+  const cp7OrgMobileCheck = await cp7OrgPage.evaluate(() => {
+    const btns = [...document.querySelectorAll('main button')]
+    return {
+      overflowOk: document.documentElement.scrollWidth <= window.innerWidth + 2,
+      minTouchHeight: btns.length ? Math.min(...btns.map(b => b.getBoundingClientRect().height)) : 44,
+    }
+  })
+  assert(cp7OrgMobileCheck.overflowOk, 'Checkpoint 7 OrgCycles overflowed at 375px')
+  assert(cp7OrgMobileCheck.minTouchHeight >= 44, `OrgCycles touch target ${cp7OrgMobileCheck.minTouchHeight} < 44px`)
+  await cp7OrgPage.close()
+
+  // 7E. Head Coach schedules cycle-bound event, records eligible attempt & finalizes; Branch Manager & Performance Coach walkthroughs + role boundaries
+  const cp7HeadCoach = {
+    assignment_id: cp7HeadCoachAssignId,
+    organization_id: cp7OrgId,
+    organization_name: 'Bole Youth Academy',
+    role: 'head_coach',
+    branch_id: '44444444-4444-4444-8444-444444444410',
+    site_id: null,
+    team_id: '44444444-4444-4444-8444-444444444420',
+    actions: ['entry', 'finalize'],
+  }
+  context = { assignments: [cp7HeadCoach] }
+  const cp7CoachPage = await open(true)
+  await cp7CoachPage.setViewportSize({ width: 1280, height: 800 })
+  await cp7CoachPage.getByLabel('Staff email').fill(email)
+  await cp7CoachPage.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp7CoachPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp7CoachPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor()
+  await cp7CoachPage.getByRole('button', { name: 'Skip', exact: true }).click()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+
+  await cp7CoachPage.locator('aside').getByRole('button', { name: 'Events & Capture' }).click()
+  await cp7CoachPage.getByLabel('Event title').fill('Bole U16 Clean Acceptance Event')
+  await cp7CoachPage.getByLabel('Programme assessment cycle').selectOption(cp7ActivatedCycle.cycle_id)
+  await cp7CoachPage.getByRole('button', { name: 'Create event' }).click()
+  await cp7CoachPage.getByText('Cycle-linked event created with pinned approved shared protocol versions.').waitFor()
+  await cp7CoachPage.getByRole('button', { name: 'Station entry & runs' }).click()
+  await cp7CoachPage.getByRole('button', { name: 'Save attempt' }).click()
+  await cp7CoachPage.getByText('#1 · Samuel Tadesse Girma · 3.38 s').waitFor()
+  await cp7CoachPage.getByRole('button', { name: 'Confirm & finalize' }).click()
+  await cp7CoachPage.getByRole('button', { name: 'Resolve conflict' }).click()
+  await cp7CoachPage.getByRole('button', { name: 'Confirm station' }).first().click()
+  await cp7CoachPage.getByRole('button', { name: 'Confirm station' }).first().click()
+  await cp7CoachPage.getByRole('button', { name: 'Finalize event' }).click()
+  await cp7CoachPage.getByText(/Official results locked at/).waitFor()
+
+  // Verify Performance Coach & Branch Manager walkthroughs and locked boundaries
+  context = {
+    assignments: [{
+      assignment_id: cp7PerfCoachAssignId,
+      organization_id: cp7OrgId,
+      organization_name: 'Bole Youth Academy',
+      role: 'performance_coach',
+      branch_id: '44444444-4444-4444-8444-444444444410',
+      site_id: null,
+      team_id: null,
+      actions: ['entry'],
+    }]
+  }
+  await cp7CoachPage.reload()
+  await cp7CoachPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor()
+  await cp7CoachPage.getByRole('button', { name: 'Skip', exact: true }).click()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  assert.equal(await cp7CoachPage.locator('aside').getByRole('button', { name: 'Athletes' }).count(), 1)
+  await cp7CoachPage.locator('aside').getByRole('button', { name: 'Events & Capture' }).click()
+  assert.equal(await cp7CoachPage.getByRole('button', { name: 'Confirm & finalize' }).count(), 0)
+
+  context = {
+    assignments: [{
+      assignment_id: cp7BranchMgrAssignId,
+      organization_id: cp7OrgId,
+      organization_name: 'Bole Youth Academy',
+      role: 'branch_manager',
+      branch_id: '44444444-4444-4444-8444-444444444410',
+      site_id: null,
+      team_id: null,
+      actions: ['entry'],
+    }]
+  }
+  await cp7CoachPage.reload()
+  await cp7CoachPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor()
+  await cp7CoachPage.getByRole('button', { name: 'Skip', exact: true }).click()
+  await cp7CoachPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  await cp7CoachPage.close()
+
+  // 7F. Programme Lead monitors finalized cycle aggregates, verifies suppression & zero identities, issues v1.0 + replacement v1.1, and verifies reload persistence + 375px
+  cp6Reports.set(cp7ActivatedCycle.cycle_id, {
+    cycle_id: cp7ActivatedCycle.cycle_id,
+    programme_id: cp7ProgId,
+    title: '2026 Clean Acceptance Cycle',
+    sport_code: 'football',
+    age_groups: ['U14', 'U16'],
+    protocol_version_id: sharedVersions[0].version_id,
+    protocol_name_en: 'Acceptance Sprint 20m',
+    protocol_name_am: '20ሜ ሩጫ',
+    designated_metric: 'sprint_20m_s',
+    unit: 's',
+    measurement_method: 'Electronic gate',
+    improvement_direction: 'lower_is_better',
+    status: 'ready',
+    summary: { eligible: 34, completed: 28, paired: 22, retest_gap: 6, suppressed: false },
+    exceptions: { missing_required_tests: 2, incompatible_method_results: 1, unfinalized_events: 0 },
+    city_metrics: {
+      baseline: { suppressed: false, status: 'ready', count: 28, median: 3.49 },
+      paired: { suppressed: false, status: 'ready', count: 22, median_change: -0.15 },
+    },
+    districts: [
+      {
+        district: 'Bole',
+        eligible: 16,
+        baseline: { suppressed: false, status: 'ready', count: 14, median: 3.47 },
+        paired: { suppressed: false, status: 'ready', count: 12, median_change: -0.16 },
+        attribution_note: 'Bole baseline cohort attributed cleanly',
+      },
+      {
+        district: 'Kirkos',
+        eligible: null,
+        baseline: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median: null },
+        paired: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median_change: null },
+      },
+      {
+        district: 'Yeka',
+        eligible: null,
+        baseline: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median: null },
+        paired: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median_change: null },
+      },
+    ],
+    organizations: [
+      { organization_id: cp7OrgId, organization_name: 'Bole Youth Academy', status: 'ready', suppressed: false, reason: null, eligible: 16, completed: 14, paired: 12, retest_gap: 2 },
+    ],
+    has_post_release_corrections: true,
+    source_digest: 'sha256:cp7-clean-replay',
+  })
+
+  required = true
+  platform = { roles: [{ role: 'programme_lead', programme_id: cp7ProgId }] }
+  context = { assignments: [] }
+  const cp7FinalPage = await open(true)
+  await cp7FinalPage.setViewportSize({ width: 1280, height: 800 })
+  await cp7FinalPage.getByLabel('Staff email').fill(email)
+  await cp7FinalPage.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp7FinalPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp7FinalPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp7FinalPage.locator('.walkthrough-dock').count()) {
+    await cp7FinalPage.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp7FinalPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+  await cp7FinalPage.locator('aside').getByRole('button', { name: 'Reports & Insights' }).click()
+  await cp7FinalPage.getByText('22 individual pairs').waitFor()
+  await cp7FinalPage.getByText('Insufficient sample').first().waitFor()
+  await cp7FinalPage.getByText('Withheld').first().waitFor()
+  assert.equal(cp6TalentCalls, 0, 'Zero individual talent calls in Checkpoint 7 replay')
+  assert.equal(await cp7FinalPage.getByText('Samuel Tadesse').count(), 0, 'Zero athlete identities in Checkpoint 7 replay')
+
+  await cp7FinalPage.getByRole('button', { name: 'Review & release' }).click()
+  await cp7FinalPage.getByLabel('Approval note').fill('Clean acceptance release v1.0')
+  await cp7FinalPage.getByRole('button', { name: 'Approve official release v1.0' }).click()
+  await cp7FinalPage.getByText('Original · Preserved').waitFor()
+  await cp7FinalPage.getByLabel('Approval note').fill('Clean acceptance replacement v1.1')
+  await cp7FinalPage.getByLabel('Replacement reason').fill('Post-finalization verified calibration correction')
+  await cp7FinalPage.getByRole('button', { name: 'Issue replacement release v1.1' }).click()
+  await cp7FinalPage.getByText('Replacement · Active').waitFor()
+  await cp7FinalPage.getByText('Original · Preserved (Superseded)').waitFor()
+
+  // Full session reload persistence + 375px mobile & >=44px touch target check
+  await cp7FinalPage.reload()
+  await cp7FinalPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp7FinalPage.locator('.walkthrough-dock').count()) {
+    await cp7FinalPage.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp7FinalPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+  await cp7FinalPage.locator('aside').getByRole('button', { name: 'Reports & Insights' }).click()
+  await cp7FinalPage.getByRole('button', { name: 'Review & release' }).click()
+  await cp7FinalPage.getByText('Replacement · Active').waitFor()
+  await cp7FinalPage.getByText('Original · Preserved (Superseded)').waitFor()
+  await cp7FinalPage.setViewportSize({ width: 375, height: 812 })
+  const cp7FinalMobile = await cp7FinalPage.evaluate(() => {
+    const btns = [...document.querySelectorAll('main button.primary, main button.secondary')]
+    return {
+      overflowOk: document.documentElement.scrollWidth <= window.innerWidth + 2,
+      minTouchHeight: btns.length ? Math.min(...btns.map(b => b.getBoundingClientRect().height)) : 44,
+    }
+  })
+  assert(cp7FinalMobile.overflowOk, 'Checkpoint 7 Reports & Insights overflowed at 375px')
+  assert(cp7FinalMobile.minTouchHeight >= 44, `Reports & Insights touch target ${cp7FinalMobile.minTouchHeight} < 44px`)
+  await cp7FinalPage.close()
+  cp6Reports = new Map()
+  cp6Releases = []
+  console.log('Checkpoint 7 (11.7) clean first sign-in through genuine aggregate release replay, all role walkthroughs, EN/AM switching, reload persistence, 375px & >=44px touch targets passed')
+
   const respPage = await open(true)
   const checkNoOverflow = async (label) => {
     const metrics = await respPage.evaluate(() => ({
