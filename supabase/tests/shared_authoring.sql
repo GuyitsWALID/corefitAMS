@@ -51,8 +51,19 @@ begin
   created := public.protocol_library_command(jsonb_build_object('operation','create_shared_draft','definition',d));
   assert created->'definition'=d and created->>'template_key' is null;
   ref := jsonb_build_object('version_id',created->>'version_id');
+  assert created->'draft_revision'='1'::jsonb;
+  foreach bad in array array['{"operation":"edit_draft"}'::jsonb,
+    '{"operation":"publish_version"}'::jsonb,'{"operation":"edit_draft","expected_revision":"1"}'::jsonb] loop
+    begin
+      perform public.protocol_library_command(ref || bad || evidence);
+      raise exception 'missing or invalid revision accepted';
+    exception when sqlstate 'PT409' then assert sqlerrm='draft_changed'; end;
+  end loop;
+  ref := ref || jsonb_build_object('expected_revision',created->'draft_revision');
   d := templates->3->'definition' || '{"name_en":"Edited name","eligibility":"U17"}'::jsonb;
-  perform public.protocol_library_command(ref || jsonb_build_object('operation','edit_draft','definition',d));
+  draft := public.protocol_library_command(ref || jsonb_build_object('operation','edit_draft','definition',d));
+  assert draft->'draft_revision'='2'::jsonb;
+  ref := ref || jsonb_build_object('expected_revision',draft->'draft_revision');
   assert public.protocol_library_command(ref || '{"operation":"get_version"}')->'definition'=d;
   begin
     perform public.protocol_library_command(ref || '{"operation":"new_version"}');
@@ -68,17 +79,17 @@ begin
   end loop;
   published := public.protocol_library_command(ref || evidence);
   assert published @> evidence and published->>'status'='published' and published->'definition'=d;
-  assert public.protocol_library_command(ref || '{"approval_reference":"changed"}')=published;
+  assert public.protocol_library_command((ref-'expected_revision') || '{"approval_reference":"changed"}')=published;
   begin
     perform public.protocol_library_command(ref || '{"operation":"edit_draft","purpose":"overwrite"}');
     raise exception 'edited publication';
   exception when sqlstate 'PT409' then null; end;
   next_draft := public.protocol_library_command(ref || '{"operation":"new_version"}');
-  assert next_draft->'definition'=d and next_draft->>'version_number'='2'
+  assert next_draft->'draft_revision'='1'::jsonb and next_draft->'definition'=d and next_draft->>'version_number'='2'
     and next_draft->>'approval_reference' is null and next_draft->>'status'='draft'
     and next_draft->>'reporting_designated'='false';
   perform public.protocol_library_command(jsonb_build_object('operation','edit_draft',
-    'version_id',next_draft->>'version_id','definition',d || '{"name_en":"Revised"}'));
+    'version_id',next_draft->>'version_id','expected_revision',next_draft->'draft_revision','definition',d || '{"name_en":"Revised"}'));
   assert public.protocol_library_command(ref || '{"operation":"get_version"}')=published;
   perform set_config('test.published',published->>'version_id',true);
   perform set_config('test.draft',next_draft->>'version_id',true);

@@ -108,6 +108,7 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 - [x] 13.1 Support blank drafts and explicit template selection. Preserve existing work and verify draft round trips.
 - [x] 13.2 Record government approval, lock published definitions and fork revisions. Exclude local copies from shared requirements.
+- [x] 13.3 Bind shared edits and publication to the reviewed draft revision. Reject stale writes and preserve successful publication retries.
 
 ## 14. Checkpoint 4 — cycle configuration
 
@@ -130,6 +131,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 13.3 Migration 20261213004900 checks the numeric revision under the shared version row lock. Passed `python checks/workspace.py` including disposable PostgreSQL and the TypeScript workspace contract. In `races.py` both stale clients waited on locks until the winning editor committed. Edit and publish each returned PT409 draft_changed. The winning definition remained a draft at revision 2 with no approval or publication metadata. `shared_authoring.sql` covers missing and incorrectly typed revisions, edit increment, published retry, new version reset and unchanged local publication. Reviewed the RPC changes against 0048. Browser integration remains a joint check.
 
 - 13.1–13.2 Passed `python checks/workspace.py` with disposable PostgreSQL and TypeScript workspace contract. Migration 20261213004800 keeps existing IDs and classifies only pristine, unreferenced research seeds as templates. `shared_upgrade.sql` exercises reviewer flags, unflagged edits and earlier publication before rolling back the upgrade fixture. `shared_authoring.sql` verifies clean catalogue and draft counts, all four templates, full draft retrieval and edits, metric validation, AAL2 and revoked access, immutable approval and version history, fresh revisions, and local copy rejection versus shared version acceptance in a window. Reviewed private grants and publication retry behavior. [Checkpoint 3 interface](programme-lead-audit.md#checkpoint-3-shared-authoring) records the frontend contract and remaining limits. Checkpoints 4–7 remain open.
 

@@ -10,13 +10,15 @@ Migration `20261213004800_shared_protocol_authoring.sql` extends `public.protoco
 | list_templates | none | templates[] with template_key, source_revision, definition |
 | create_shared_draft | definition, template_key, or both for a customized template | draft version |
 | get_version | version_id | shared version |
-| edit_draft | version_id, definition | saved draft version |
-| publish_version | version_id, approval_reference, approval_authority, approval_date | published version |
+| edit_draft | version_id, expected_revision, definition | saved draft version |
+| publish_version | version_id, expected_revision, approval_reference, approval_authority, approval_date | published version |
 | new_version | published version_id | new draft without approval or reporting designation |
 
 Version responses contain protocol_id, version_id, version_number, status, scope, reporting_designated, template_key, definition, approval_reference, approval_authority, approval_date, published_at and reviewer_edited. Approval and template fields can be null. Send both names (name_en, name_am), both instructions (instructions_en, instructions_am), category, purpose, eligibility, apparatus, measurement_method, attempt_limit (1–20), scoring_rule, improvement_direction, designated_metric and metrics_schema in definition. Each metric has a unique lowercase code, unit and optional numeric min and max with min below max. The designated code must be present except for derived asymmetry_cm using left_cm and right_cm in cm.
 
 PT403 denies unauthorized access. PT404 indicates an unknown template or unavailable shared version. PT409 protects published versions and requires a publication to start a revision. PT422 indicates validation_failed or approval_required. Approval requires a reference, authority and ISO date no later than today. The database records the authenticated publisher and time. Retrying publication returns the existing evidence. The application does not independently verify government documents. Legacy publications remain intact without invented approval data. Cycle eligibility and activation are separate work for checkpoint 4.
+
+Migration `20261213004900_shared_draft_revision.sql` adds numeric `draft_revision` to shared catalogue and version responses. It starts at 1 for each version and increments on each saved edit. Use the revision from the reviewed definition as `expected_revision`. Missing, stale or wrongly typed revisions on draft writes return PT409 draft_changed. Reload and review the current definition before resubmitting. A publication retry after success returns the original approval unchanged. Local protocols retain their previous interface.
 
 ## Checkpoint 2 interface changes
 

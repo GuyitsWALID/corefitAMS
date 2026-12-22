@@ -80,3 +80,72 @@ def exercise(psql, contract):
         if rival == "accept":
             query("update ams_private.staff_assignments set revoked_at=now() where organization_id=:'org' and user_id=:'actor';",
                   org=issue["organization_id"], actor=recipient)
+
+    exercise_shared_draft(psql, query)
+
+
+def exercise_shared_draft(psql, query):
+    """Hold the winning edit uncommitted until stale edit and publish both wait."""
+    actor = str(uuid.uuid4())
+    query("""
+        insert into auth.users(id,email) values (:'actor','writer@example.invalid');
+        insert into auth.sessions(id,user_id) values (:'actor',:'actor');
+        insert into auth.mfa_factors(user_id,status,factor_type) values (:'actor','verified','totp');
+        with programme as (insert into ams_private.programmes(name) values ('Review race') returning id)
+        insert into ams_private.platform_assignments(user_id,role,programme_id)
+        select :'actor','programme_lead',id from programme;
+        create function public.try_review(body jsonb) returns text language plpgsql as $$
+        begin
+          perform public.protocol_library_command(body);
+          return 'unexpected success';
+        exception when sqlstate 'PT409' then return sqlerrm;
+        end $$;
+    """, actor=actor)
+    login = """
+        set application_name='shared-draft-race';
+        set role authenticated;
+        set request.jwt.claim.sub=:'actor';
+        set test.claims='{"aal":"aal2","amr":[{"method":"totp"}]}';
+    """
+    key = query(login + """
+        select public.protocol_library_command(
+          '{"operation":"create_shared_draft","template_key":"cmj_jump"}')->>'version_id';
+    """, actor=actor)
+    read = login + """
+        select public.protocol_library_command(jsonb_build_object(
+          'operation','get_version','version_id',:'key'::text))->>'draft_revision';
+    """
+    assert query(read, actor=actor, key=key) == "1"
+    stale = login + """
+        select public.try_review(jsonb_build_object(
+          'operation',:'op'::text,'version_id',:'key'::text,'expected_revision',1,
+          'purpose','Stale edit','approval_reference','Stale evidence',
+          'approval_authority','Synthetic authority','approval_date',current_date));
+    """
+    with subprocess.Popen([*psql, "-qAt", "-v", "actor="+actor, "-v", "key="+key],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as editor:
+        editor.stdin.write(login + """
+            begin;
+            select public.protocol_library_command(jsonb_build_object('operation','edit_draft',
+              'version_id',:'key'::text,'expected_revision',1,'purpose','Winning edit'))->>'draft_revision';
+        """ + "\n")
+        editor.stdin.flush()
+        assert editor.stdout.readline().strip() == "2"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                attempts = [pool.submit(query, stale, actor=actor, key=key, op=op)
+                            for op in ("edit_draft", "publish_version")]
+                deadline = time.monotonic()+10
+                while query("""select count(*) from pg_stat_activity where
+                        application_name='shared-draft-race' and wait_event_type='Lock';""") != "2":
+                    if time.monotonic() > deadline:
+                        raise AssertionError("both stale writers must wait on the draft")
+                    time.sleep(.05)
+            finally:
+                editor.communicate("commit;\n", timeout=10)
+            assert [a.result() for a in attempts] == ["draft_changed", "draft_changed"]
+    assert query("""select status='draft' and draft_revision=2 and purpose='Winning edit'
+        and approval_reference is null and approval_authority is null and approval_date is null
+        and published_by is null and published_at is null
+        from ams_private.protocol_versions where id=:'key';""", key=key) == "t"
+    print("Concurrent stale draft edit and publication both denied without attaching evidence")
