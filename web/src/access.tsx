@@ -61,7 +61,7 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
-  async function submit(value: string, google = false) {
+  async function submit(value: string) {
     setBusy(true)
     setError(false)
     onClearAlert?.()
@@ -71,12 +71,11 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
       else sessionStorage.removeItem(ADMIN_KEY_VERIFIED_KEY)
     } catch {}
     try {
-      const result = google ? await api.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
-        : method === 'password' ? await api.auth.signInWithPassword({ email, password: value })
+      const result = method === 'password' ? await api.auth.signInWithPassword({ email, password: value })
         : method === 'email' ? await api.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
         : await api.auth.verifyOtp({ email, token: value.trim(), type: 'email' })
       if (result.error) throw result.error
-      if (!google && method === 'email') setMethod('verify')
+      if (method === 'email') setMethod('verify')
     } catch { setError(true) } finally { setBusy(false) }
   }
   return <form onSubmit={event => {
@@ -115,7 +114,6 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
       <button type="button" onClick={() => { setError(false); setMethod(method === 'password' ? 'email' : 'password') }}>
         {method === 'password' ? 'Use an email code' : 'Use a password'}
       </button>
-      {!admin && <button type="button" onClick={() => submit('', true)}>Continue with Google</button>}
       {admin && onExitAdmin && <button type="button" className="admin-back" onClick={onExitAdmin}><ArrowLeft aria-hidden="true"/><span>Back to staff sign-in</span></button>}
     </fieldset>
   </form>
