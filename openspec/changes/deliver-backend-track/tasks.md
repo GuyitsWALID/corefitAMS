@@ -106,8 +106,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 ## 13. Checkpoint 3 — shared standards
 
-- [ ] 13.1 Support blank drafts and explicit template selection. Preserve existing work and verify draft round trips.
-- [ ] 13.2 Record government approval, lock published definitions and fork revisions. Exclude local copies from shared requirements.
+- [x] 13.1 Support blank drafts and explicit template selection. Preserve existing work and verify draft round trips.
+- [x] 13.2 Record government approval, lock published definitions and fork revisions. Exclude local copies from shared requirements.
 
 ## 14. Checkpoint 4 — cycle configuration
 
@@ -130,6 +130,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 13.1–13.2 Passed `python checks/workspace.py` with disposable PostgreSQL and TypeScript workspace contract. Migration 20261213004800 keeps existing IDs and classifies only pristine, unreferenced research seeds as templates. `shared_upgrade.sql` exercises reviewer flags, unflagged edits and earlier publication before rolling back the upgrade fixture. `shared_authoring.sql` verifies clean catalogue and draft counts, all four templates, full draft retrieval and edits, metric validation, AAL2 and revoked access, immutable approval and version history, fresh revisions, and local copy rejection versus shared version acceptance in a window. Reviewed private grants and publication retry behavior. [Checkpoint 3 interface](programme-lead-audit.md#checkpoint-3-shared-authoring) records the frontend contract and remaining limits. Checkpoints 4–7 remain open.
 
 - 12.1–12.2 Migration 20261213004700 and [checkpoint 2 interfaces](programme-lead-audit.md#checkpoint-2-interface-changes). Passed `python supabase/tests/run.py` and final `python checks/workspace.py` with disposable PostgreSQL, synthetic Auth and the TypeScript workspace contract. programme_access.sql verifies a fresh session, AAL2, zero/one/two grants, revocation, inactive programme, selected versus actual owner on windows, cycles, snapshots, privacy and releases, and private function grants. Replayed lead, branch, head/performance coach, governance, window, release and export tests including six named/masked denials, announcement replay, multi-role export denial and successful release replacement. Reviewed stale scope and implicit grant paths. Provider reconnect and hosted delivery remain untested. Checkpoints 3–7 remain open.
 

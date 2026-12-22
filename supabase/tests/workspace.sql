@@ -216,6 +216,10 @@ rollback to stage3_review;
 \ir branch_manager_outlook.sql
 \ir analytics_governance_suite.sql
 \ir report_exports.sql
+\ir shared_upgrade.sql
+\ir ../migrations/20261213004800_shared_protocol_authoring.sql
+select set_config('test.copy_org',:'outside',true);
+\ir shared_authoring.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
