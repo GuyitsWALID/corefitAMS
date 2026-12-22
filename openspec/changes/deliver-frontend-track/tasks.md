@@ -106,6 +106,13 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 11.6 Verify aggregate monitoring, exception counts, suppression, district attribution and authorized reports from finalized data. Assert no athlete identities or individual requests and verify release persistence.
 - [x] 11.7 Run clean first sign-in through a genuine aggregate report with isolated synthetic records. Verify persistence across sessions, all role walkthroughs, English and Amharic, mobile at 375px, touch targets and regression coverage. Document provider-dependent checks separately.
 
+## 12. Sprint 1 — Full Live-DB Wiring & Zero-Seed Purge (Org, Coach & Governance)
+
+- [ ] 12.1 Batch 1A: Remove all `sessionStorage`, seed arrays, and ignored `.then(() => {})` RPC calls from `athletes.tsx`, `consent.tsx`, `transfers.tsx`, `roster-import.tsx`, and `historical-import.tsx`; wire confirmed live Supabase RPC reads/writes with clean loading/empty/error/retry states.
+- [ ] 12.2 Batch 1B: Remove all `sessionStorage`, seed arrays, and ignored `.then(() => {})` RPC calls from `protocol-library.tsx`, `assessment-events.tsx`, `scoring-preview.tsx`, `validation-exceptions.tsx`, and `library-notices.tsx`; wire confirmed live Supabase RPC reads/writes.
+- [ ] 12.3 Batch 1C: Remove all seed arrays and ignored `.then(() => {})` RPC calls from `development-plan.tsx`, `recovery-availability.tsx`, `recovery-reference.tsx`, `peer-comparison.tsx`, `programme-reports.tsx`, `report-templates.tsx`, `reporting-privacy.tsx`, and `report-release.tsx`; wire confirmed live Supabase RPC reads/writes.
+- [ ] 12.4 Batch 1D: Remove all seed arrays and ignored `.then(() => {})` RPC calls from `identity-resolution.tsx`, `retention-deletion.tsx`, `release-readiness.tsx`, and `athlete-portal.tsx`; verify 0 ignored RPC handlers and 0 operational runtime seeds across `web/src/*.tsx`, plus full `npm run build`, `npm test` (`320–1280px`), `python checks/workspace.py`, and strict OpenSpec.
+
 ## Evidence
 
 - 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.
