@@ -59,6 +59,7 @@ const rpcCalls = {
   protocol_validation_command: 0,
   programme_window_command: 0,
   programme_cycle_command: 0,
+  cycle_report_command: 0,
   assessment_event_command: 0,
   offline_sync_command: 0,
   attempt_capture_command: 0,
@@ -85,6 +86,9 @@ const workspacePrefs = new Map()
 let emptyEnrolment = false
 let assignedLead = false
 let failPreferenceSave = false
+let cp6Reports = new Map()
+let cp6Releases = []
+let cp6TalentCalls = 0
 const noticePrefs = new Map()
 const noticeRow = fixtures.get_workspace_context.assignments[0]
 const noticeSeed = [{
@@ -307,7 +311,10 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/system_outlook_command'){
       rpcCalls.system_outlook_command++
       const { p_action, p_payload } = request.postDataJSON()
-      if (p_payload?.programme_id) leadCalls.push([p_action, p_payload.programme_id])
+      if (p_payload?.programme_id) {
+        leadCalls.push([p_action, p_payload.programme_id])
+        if (['talent_quadrant', 'talent_shortlist', 'athlete_zscore_profile'].includes(p_action)) cp6TalentCalls++
+      }
       assert(['executive_kpis', 'benchmark_ranking', 'paired_dumbbell', 'coverage_funnel', 'talent_quadrant', 'athlete_zscore_profile', 'talent_shortlist', 'enrolled_organizations'].includes(p_action))
       if (p_action === 'enrolled_organizations') {
         const programmes = [{programme_id:p_payload.programme_id, name:'Assigned programme'}]
@@ -718,11 +725,111 @@ async function open(configured) {
       assert(['publish_standard', 'interpret_result', 'peer_comparison'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
     }
+    if(pathname==='/rest/v1/rpc/cycle_report_command'){
+      rpcCalls.cycle_report_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.programme_id, /^[a-f0-9-]{36}$/)
+      if ('athlete_id' in payload || payload.include_identities === true) {
+        return reply({ code: 'PT403', message: 'forbidden' }, 403)
+      }
+      assert(['monitor_cycle', 'preview_release', 'approve_release', 'list_releases', 'get_release'].includes(payload.operation))
+      if (payload.operation === 'list_releases') {
+        const list = cp6Releases.filter(r =>
+          r.cycle_id === payload.cycle_id &&
+          (!payload.protocol_version_id || r.protocol_version_id === payload.protocol_version_id)
+        )
+        return reply({ cycle_id: payload.cycle_id, releases: list })
+      }
+      if (payload.operation === 'approve_release') {
+        if (!payload.approval_note?.trim()) return reply({ code: 'PT422', message: 'validation_failed' }, 422)
+        const existing = cp6Releases.filter(r => r.cycle_id === payload.cycle_id && r.protocol_version_id === payload.protocol_version_id)
+        if (existing.length > 0 && !payload.replacement_reason?.trim()) {
+          return reply({ code: 'PT422', message: 'replacement_reason_required' }, 422)
+        }
+        const prev = existing[0] ?? null
+        if (prev) prev.status = 'superseded'
+        const release_number = existing.length + 1
+        const created = {
+          release_id: crypto.randomUUID(),
+          programme_id: payload.programme_id,
+          cycle_id: payload.cycle_id,
+          protocol_version_id: payload.protocol_version_id,
+          release_number,
+          version_label: `v1.${release_number - 1}`,
+          status: 'released',
+          supersedes_release_id: prev?.release_id ?? null,
+          replacement_reason: payload.replacement_reason?.trim() || null,
+          minimum_contributors: Number(payload.minimum_contributors ?? 10),
+          approval_note: payload.approval_note.trim(),
+          approved_at: new Date().toISOString(),
+          source_digest: 'sha256:cp6-verified',
+          has_post_release_corrections: false,
+          release_payload: {},
+        }
+        cp6Releases.unshift(created)
+        return reply(created)
+      }
+      if (payload.operation === 'monitor_cycle' || payload.operation === 'preview_release') {
+        const min = Number(payload.minimum_contributors ?? 10)
+        const base = cp6Reports.get(payload.cycle_id)
+        if (!base) {
+          return reply({
+            cycle_id: payload.cycle_id,
+            programme_id: payload.programme_id,
+            title: 'Active Cycle',
+            minimum_contributors: min,
+            status: 'empty',
+            summary: { eligible: 0, completed: 0, paired: 0, retest_gap: 0, suppressed: false },
+            exceptions: { missing_required_tests: 0, incompatible_method_results: 0, unfinalized_events: 0 },
+            city_metrics: { baseline: null, paired: null },
+            districts: [],
+            organizations: [],
+            latest_release: null,
+            next_version_label: 'v1.0',
+            has_post_release_corrections: false,
+            source_digest: null,
+          })
+        }
+        const existing = cp6Releases.filter(r => r.cycle_id === payload.cycle_id && r.protocol_version_id === payload.protocol_version_id)
+        const evaluatedDistricts = base.districts.map(d => {
+          if (d.paired?.reason === 'complementary_suppression') {
+            return {
+              district: d.district,
+              eligible: null,
+              baseline: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median: null },
+              paired: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median_change: null },
+              attribution_note: d.attribution_note ?? null,
+            }
+          }
+          const n = d.paired?.count ?? 0
+          if (d.paired?.suppressed || n < min) {
+            return {
+              district: d.district,
+              eligible: null,
+              baseline: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median: null },
+              paired: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median_change: null },
+              attribution_note: d.attribution_note ?? null,
+            }
+          }
+          return d
+        })
+        return reply({
+          ...base,
+          programme_id: payload.programme_id,
+          protocol_version_id: payload.protocol_version_id,
+          minimum_contributors: min,
+          districts: evaluatedDistricts,
+          latest_release: existing[0] ?? null,
+          next_version_label: `v1.${existing.length}`,
+        })
+      }
+      return reply({ code: 'PT422', message: 'validation_failed' }, 422)
+    }
     if(pathname==='/rest/v1/rpc/programme_snapshot_command'){
       rpcCalls.programme_snapshot_command++
       const { payload } = request.postDataJSON()
       if (payload.operation === 'list_cycles_and_snapshots') {
-        assert.equal(payload.programme_id, fixtures.get_platform_context.roles[0].programme_id)
+        assert.match(payload.programme_id, /^[a-f0-9-]{36}$/)
         assert.equal(payload.organization_id, undefined)
         return reply({ cycles: [] })
       }
@@ -2335,6 +2442,147 @@ try {
   assert.equal(await cp5Page.getByRole('button', { name: 'Confirm & finalize' }).count(), 0, 'Performance Coach without finalize must not see Confirm & finalize')
   await cp5Page.close()
   console.log('Checkpoint 5 (11.5) admin notices, authorized cycle details, version pinning, eligibility/consent/restrictions, offline sync, finalization & coach permissions passed')
+
+  // --- Checkpoint 6 (11.6): Programme Lead Aggregate Monitoring, Suppression, Attribution & Immutable Release Persistence ---
+  const cp6ProgId = '11111111-1111-1111-1111-111111111111'
+  cp6Reports = new Map()
+  cp6Releases = []
+  cp6TalentCalls = 0
+  expired = false
+  verified = true
+  required = true
+  user.factors = [{ id: 'factor', status: 'verified', factor_type: 'totp' }]
+  platform = { roles: [{ role: 'programme_lead', programme_id: cp6ProgId }] }
+  context = { assignments: [] }
+
+  const cp6Page = await open(true)
+  await cp6Page.setViewportSize({ width: 1280, height: 800 })
+  await cp6Page.getByLabel('Staff email').fill(email)
+  await cp6Page.getByLabel('Password', { exact: true }).fill('synthetic')
+  await cp6Page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await cp6Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp6Page.locator('.walkthrough-dock').count()) {
+    await cp6Page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp6Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+
+  // 1. Empty state before finalized measurements exist for the active cycle
+  await cp6Page.locator('aside').getByRole('button', { name: 'Reports & Insights' }).click()
+  await cp6Page.getByRole('heading', { name: 'Reports & Insights', level: 1 }).waitFor()
+  await cp6Page.getByText(/No finalized cycle measurements recorded yet/).waitFor()
+
+  // 2. Live aggregate monitoring with district attribution, primary + complementary suppression & exception counts
+  cp6Reports.set(cp5CycleId, {
+    cycle_id: cp5CycleId,
+    programme_id: cp6ProgId,
+    title: '2026 Youth Football Cycle',
+    sport_code: 'football',
+    age_groups: ['U14', 'U16'],
+    protocol_version_id: cp5VersionId,
+    protocol_name_en: '20m Linear Sprint',
+    protocol_name_am: '20ሜ ሩጫ',
+    designated_metric: 'sprint_20m_s',
+    unit: 's',
+    measurement_method: 'Electronic gate',
+    improvement_direction: 'lower_is_better',
+    status: 'ready',
+    summary: { eligible: 36, completed: 30, paired: 24, retest_gap: 6, suppressed: false },
+    exceptions: {
+      missing_required_tests: 3,
+      incompatible_method_results: 2,
+      unfinalized_events: 1,
+    },
+    city_metrics: {
+      baseline: { suppressed: false, status: 'ready', count: 30, median: 3.48 },
+      paired: { suppressed: false, status: 'ready', count: 24, median_change: -0.14 },
+    },
+    districts: [
+      {
+        district: 'Bole',
+        eligible: 16,
+        baseline: { suppressed: false, status: 'ready', count: 14, median: 3.46 },
+        paired: { suppressed: false, status: 'ready', count: 12, median_change: -0.16 },
+        attribution_note: 'Includes 1 Bole → Yeka mid-cycle transfer attributed to Bole baseline',
+      },
+      {
+        district: 'Kirkos',
+        eligible: null,
+        baseline: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median: null },
+        paired: { suppressed: true, status: 'insufficient_sample', reason: 'below_threshold', count: null, median_change: null },
+      },
+      {
+        district: 'Yeka',
+        eligible: null,
+        baseline: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median: null },
+        paired: { suppressed: true, status: 'withheld', reason: 'complementary_suppression', count: null, median_change: null },
+      },
+    ],
+    organizations: [
+      { organization_id: cp5OrgId, organization_name: 'Bole Youth Academy', status: 'ready', suppressed: false, reason: null, eligible: 16, completed: 14, paired: 12, retest_gap: 2 },
+    ],
+    has_post_release_corrections: true,
+    source_digest: 'sha256:cp6-initial',
+  })
+
+  await cp6Page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await cp6Page.getByText('24 individual pairs').waitFor()
+  await cp6Page.getByText(/Includes 1 Bole → Yeka mid-cycle transfer attributed to Bole baseline/).waitFor()
+  await cp6Page.getByText('Insufficient sample').first().waitFor()
+  await cp6Page.getByText('Withheld').first().waitFor()
+  await cp6Page.getByText('Missing required tests').waitFor()
+  await cp6Page.getByText('Incompatible methods').waitFor()
+  await cp6Page.getByText('Unfinalized events').waitFor()
+  // Assert zero athlete identities and zero talent RPC calls
+  assert.equal(cp6TalentCalls, 0, 'Programme Lead must never trigger individual talent RPCs')
+  assert.equal(await cp6Page.getByText('Samuel Tadesse').count(), 0, 'No athlete identities in Programme Lead reports')
+
+  // 3. Privacy & suppression consistency across Preview, Tooltip, PDF, Excel + stricter minimum (15)
+  await cp6Page.getByRole('button', { name: 'Privacy & suppression' }).click()
+  for (const surfaceName of ['Preview', 'Tooltip', 'PDF', 'Excel']) {
+    await cp6Page.getByRole('button', { name: surfaceName, exact: true }).click()
+    assert((await cp6Page.getByText('Insufficient sample').count()) >= 1, `Insufficient sample missing on ${surfaceName}`)
+    assert((await cp6Page.getByText('Withheld').count()) >= 1, `Withheld missing on ${surfaceName}`)
+  }
+  await cp6Page.getByLabel('Effective contributor minimum').selectOption('15')
+  // Bole (12 pairs) now becomes Insufficient sample as well after preview_release returns
+  await cp6Page.getByText('Insufficient sample').nth(1).waitFor()
+  await cp6Page.getByLabel('Effective contributor minimum').selectOption('10')
+
+  // 4. Review & release -> approve v1.0, issue replacement v1.1, and verify persistence across reload
+  await cp6Page.getByRole('button', { name: 'Review & release' }).click()
+  await cp6Page.getByText('Correction indicator').waitFor()
+  await cp6Page.getByLabel('Approval note').fill('Verified Cycle 1 district aggregates and suppression')
+  await cp6Page.getByRole('button', { name: 'Approve official release v1.0' }).click()
+  await cp6Page.getByText('Original · Preserved').waitFor()
+
+  await cp6Page.getByLabel('Approval note').fill('Verified corrected timing-gate aggregate')
+  await cp6Page.getByLabel('Replacement reason').fill('Approved timing-gate calibration correction')
+  await cp6Page.getByRole('button', { name: 'Issue replacement release v1.1' }).click()
+  await cp6Page.getByText('Replacement · Active').waitFor()
+  await cp6Page.getByText('Original · Preserved (Superseded)').waitFor()
+
+  // Reload persistence check
+  await cp6Page.reload()
+  await cp6Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await cp6Page.locator('.walkthrough-dock').count()) {
+    await cp6Page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await cp6Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+  await cp6Page.locator('aside').getByRole('button', { name: 'Reports & Insights' }).click()
+  await cp6Page.getByRole('button', { name: 'Review & release' }).click()
+  await cp6Page.getByText('Replacement · Active').waitFor()
+  await cp6Page.getByText('Original · Preserved (Superseded)').waitFor()
+  assert.equal(cp6TalentCalls, 0, 'Programme Lead must never trigger individual talent RPCs across reload')
+  assert(rpcCalls.cycle_report_command >= 6, 'cycle_report_command RPC was not called enough times')
+
+  // Mobile 375px responsiveness check on Reports & Insights
+  await cp6Page.setViewportSize({ width: 375, height: 812 })
+  const cp6Overflow = await cp6Page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
+  assert(cp6Overflow, 'Checkpoint 6 Reports & Insights overflowed at 375px')
+  await cp6Page.close()
+  cp6Reports = new Map()
+  cp6Releases = []
+  console.log('Checkpoint 6 (11.6) aggregate monitoring, exception counts, suppression across surfaces, district attribution, zero talent calls & immutable release persistence passed')
 
   const respPage = await open(true)
   const checkNoOverflow = async (label) => {

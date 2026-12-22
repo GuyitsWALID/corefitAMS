@@ -16,6 +16,8 @@ export interface EnrolledOrgRow {
   retest_pct: number
   last_assessment_at: string | null
   status: 'on_track' | 'behind' | 'no_activity'
+  missing_required_count?: number
+  incompatible_method_count?: number
 }
 
 export default function EnrolledOrganizations({
@@ -76,6 +78,8 @@ export default function EnrolledOrganizations({
     retestPct: r.retest_pct,
     lastActivity: r.last_assessment_at,
     status: r.status,
+    missingRequired: typeof r.missing_required_count === 'number' ? r.missing_required_count : null,
+    incompatibleMethod: typeof r.incompatible_method_count === 'number' ? r.incompatible_method_count : null,
   })), [rows, t])
 
   const districts = useMemo(() => [...new Set(normalized.map(r => r.district).filter(Boolean))], [normalized])
@@ -151,6 +155,12 @@ export default function EnrolledOrganizations({
                     <span className="pill">{t('Eligible', 'ብቁ')}: {org.eligible}</span>
                     <span className="pill">{t('Baseline', 'መነሻ')}: {org.baseline} ({org.baselinePct}%)</span>
                     <span className="pill pill-accent">{t('Retest', 'ድጋሚ')}: {org.retest} ({org.retestPct}%)</span>
+                    {org.missingRequired !== null && org.missingRequired > 0 && (
+                      <span className="pill">{t('Missing required', 'የጎደሉ አስገዳጅ')}: {org.missingRequired}</span>
+                    )}
+                    {org.incompatibleMethod !== null && org.incompatibleMethod > 0 && (
+                      <span className="pill">{t('Incompatible method', 'የማይጣጣም ዘዴ')}: {org.incompatibleMethod}</span>
+                    )}
                   </div>
                 </div>
                 <div className="funnel-track" aria-label={`${org.name} ${org.baselinePct}% / ${org.retestPct}%`}>
