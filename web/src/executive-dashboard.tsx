@@ -33,7 +33,8 @@ function defaultTargetView(item: ActionQueueItem, scope: 'system' | 'programme' 
   if (scope === 'programme') {
     if (kind === 'orgs_behind_window' || kind === 'enrolled_orgs' || kind === 'behind_organizations') return 'enrolled_orgs'
     if (kind === 'pending_report_releases' || kind === 'pending_releases' || kind === 'report_release') return 'reports'
-    if (kind === 'draft_protocols' || kind === 'protocol_review' || kind === 'testing_windows') return 'protocols'
+    if (kind === 'testing_windows' || kind === 'draft_cycles' || kind === 'no_active_cycle') return 'cycles'
+    if (kind === 'draft_protocols' || kind === 'protocol_review') return 'protocols'
     return 'reports'
   }
   const isOrg = scope === 'org'
@@ -105,18 +106,20 @@ export default function ExecutiveDashboard({
   if (problem) return <ReadProblem problem={problem} am={am}/>
   if (!programmeMode && !kpis.length && !trend.length && !queue.length) return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
 
-  const next = queue.find(item => item.count > 0 && ['draft_protocols', 'orgs_behind_window', 'pending_report_releases'].includes(item.type ?? ''))
+  const next = queue.find(item => item.count > 0 && ['draft_protocols', 'draft_cycles', 'no_active_cycle', 'testing_windows', 'orgs_behind_window', 'pending_report_releases'].includes(item.type ?? ''))
   return (
     <div className="exec-dash">
       {programmeMode && <section className="panel">
         <div className="row-card-head" style={{ flexWrap: 'wrap' }}>
           <div>
             <h2>{t('Next action', 'ቀጣይ ተግባር')}</h2>
-            <p>{next ? next.label + ' · ' + next.count : t('Review shared tests or start a new draft.', 'የጋራ ሙከራዎችን ይመልከቱ ወይም አዲስ ረቂቅ ይጀምሩ።')}</p>
+            <p>{next ? next.label + ' · ' + next.count : t('Review shared tests or configure an assessment cycle.', 'የጋራ ሙከራዎችን ይመልከቱ ወይም የምዘና ዙር ያዋቅሩ።')}</p>
           </div>
           <button className="primary" style={{ minHeight: 44 }} onClick={() => onNavigate(next ? defaultTargetView(next, 'programme') : 'protocols')}>
             {next?.type === 'orgs_behind_window' ? t('Review organizations', 'ድርጅቶችን ይመልከቱ') :
-              next?.type === 'pending_report_releases' ? t('Review reports', 'ሪፖርቶችን ይመልከቱ') : t('Open Assessment Library', 'የምዘና መጻሕፍት ክፈት')}
+              next?.type === 'pending_report_releases' ? t('Review reports', 'ሪፖርቶችን ይመልከቱ') :
+              ['draft_cycles', 'no_active_cycle', 'testing_windows'].includes(next?.type ?? '') ? t('Open Assessment Cycles', 'የምዘና ዙሮችን ክፈት') :
+              t('Open Assessment Library', 'የምዘና መጻሕፍት ክፈት')}
             <ArrowRight aria-hidden="true"/>
           </button>
         </div>

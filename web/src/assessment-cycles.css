@@ -1,0 +1,90 @@
+.cycles { display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.cycles, .cycles > *, .cycles fieldset, .cycles label { min-width: 0; }
+.cycles fieldset { display: grid; gap: 1rem; border: 0; padding: 0; margin: 0; }
+.cycles :is(button, input, select) { min-height: 44px; max-width: 100%; }
+.cycles button { white-space: normal; }
+.cycles button svg { width: 18px; height: 18px; flex-shrink: 0; }
+.cycles .row-card-head { flex-wrap: wrap; gap: 0.5rem; }
+.cycle-grid { display: grid; gap: 0.875rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cycle-checks { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.cycle-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+  cursor: pointer;
+  margin: 0;
+}
+.cycle-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: none;
+}
+.cycle-test-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.875rem;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.cycle-test-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cycle-test-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.cycle-list { display: grid; gap: 0.75rem; }
+.cycle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  width: 100%;
+  text-align: left;
+  padding: 0.875rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+}
+.cycle-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-muted);
+}
+.cycle-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.cycle-card-meta small {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+.cycle-summary-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+@media (max-width: 639px) {
+  .cycle-grid { grid-template-columns: minmax(0, 1fr); }
+  .cycles .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .cycle-test-actions { width: 100%; justify-content: flex-start; }
+}

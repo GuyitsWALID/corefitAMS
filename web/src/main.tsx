@@ -92,6 +92,7 @@ const ProtocolLibrary = lazy(() => import('./protocol-library'))
 const AssessmentEvents = lazy(() => import('./assessment-events'))
 const DevelopmentPlan = lazy(() => import('./development-plan'))
 const AssessmentLibrary = lazy(() => import('./assessment-library'))
+const AssessmentCycles = lazy(() => import('./assessment-cycles'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
 const RetentionDeletion = lazy(() => import('./retention-deletion'))
 const StaffInvitations = lazy(() => import('./staff-invitations'))
@@ -803,11 +804,9 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           programmeLead && programmeId && view === 'protocols' ? <Suspense fallback={<p role="status">{t('Loading library…', 'መጻሕፍት በመጫን ላይ…')}</p>}>
             <AssessmentLibrary api={api} am={am}/>
           </Suspense> :
-          programmeLead && programmeId && view === 'cycles' ? <section className="panel">
-            <h2>{t('Cycle setup is unavailable', 'የዙር ቅንብር አይገኝም')}</h2>
-            <p>{t('A cycle sets participating organizations, dates and required or optional tests. Review published standards in the library.', 'ዙር ተሳታፊ ድርጅቶችን፣ ቀናትን እና አስገዳጅ ወይም አማራጭ ሙከራዎችን ይወስናል።')}</p>
-            <button onClick={() => open('protocols')}>{t('Open Assessment Library', 'የምዘና መጻሕፍት ክፈት')}</button>
-          </section> :
+          programmeLead && programmeId && view === 'cycles' ? <Suspense fallback={<p role="status">{t('Loading assessment cycles…', 'የምዘና ዙሮችን በመጫን ላይ…')}</p>}>
+            <AssessmentCycles api={api} programmeId={programmeId} am={am} onNavigate={open}/>
+          </Suspense> :
           view === 'sys_dashboard' && systemAdmin ? <Suspense fallback={<p>{t('Loading executive dashboard…', 'ዳሽቦርድ በመጫን ላይ…')}</p>}>
           <ExecutiveDashboard api={api} onNavigate={open} am={am}/>
         </Suspense> :

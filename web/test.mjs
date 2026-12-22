@@ -19,6 +19,11 @@ const leadCalls = []
 let catalogueState = 'empty'
 const sharedVersions = []
 const sharedOps = []
+const assessmentCycles = []
+const cycleRequestIds = new Map()
+const activateRequestIds = new Map()
+let denyCycleProgramme = false
+let loseCycleActivation = false
 let failShared = false
 let losePublicationReceipt = false
 const sampleTest = {
@@ -53,6 +58,7 @@ const rpcCalls = {
   assessment_scoring_command: 0,
   protocol_validation_command: 0,
   programme_window_command: 0,
+  programme_cycle_command: 0,
   assessment_event_command: 0,
   offline_sync_command: 0,
   attempt_capture_command: 0,
@@ -495,6 +501,117 @@ async function open(configured) {
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['evaluate_session', 'review_outlier_exception'].includes(payload.operation))
       return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/programme_cycle_command'){
+      rpcCalls.programme_cycle_command++
+      const { payload } = request.postDataJSON()
+      assert.match(payload.programme_id, /^[a-f0-9-]{36}$/)
+      if (denyCycleProgramme) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+      const orgCatalog = [
+        { organization_id: '44444444-4444-4444-4444-444444444444', organization_name: 'Bole Youth Academy' },
+        { organization_id: '55555555-5555-5555-5555-555555555555', organization_name: 'Yeka FC' },
+      ]
+      const buildRequirements = (reqs = []) => {
+        const published = sharedVersions.filter(v => v.scope === 'shared' && v.status === 'published')
+        const seen = new Set()
+        const out = []
+        for (const r of reqs) {
+          if (seen.has(r.protocol_version_id)) return { error: 'duplicate_requirement' }
+          seen.add(r.protocol_version_id)
+          const v = published.find(item => item.version_id === r.protocol_version_id)
+          if (!v) return { error: 'approved_shared_version_required' }
+          out.push({
+            protocol_id: v.protocol_id,
+            protocol_version_id: v.version_id,
+            version_number: v.version_number,
+            name_en: v.definition.name_en,
+            name_am: v.definition.name_am,
+            category: v.definition.category,
+            is_required: Boolean(r.is_required),
+            approval_reference: v.approval_reference,
+            approval_authority: v.approval_authority,
+            approval_date: v.approval_date,
+          })
+        }
+        return { requirements: out }
+      }
+      if (payload.operation === 'list_cycles') {
+        return reply({ programme_id: payload.programme_id, cycles: assessmentCycles.filter(c => c.programme_id === payload.programme_id) })
+      }
+      if (payload.operation === 'get_cycle') {
+        const found = assessmentCycles.find(c => c.cycle_id === payload.cycle_id && c.programme_id === payload.programme_id)
+        if (!found) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        return reply(found)
+      }
+      if (payload.operation === 'create_cycle_draft') {
+        if (!payload.title?.trim() || !payload.baseline_window?.starts_on || !payload.retest_window?.starts_on || payload.retest_window.starts_on <= payload.baseline_window.ends_on) {
+          return reply({ code: 'PT422', message: 'invalid_window_dates' }, 422)
+        }
+        const built = buildRequirements(payload.requirements ?? [])
+        if (built.error) return reply({ code: 'PT422', message: built.error }, 422)
+        const organizations = (payload.organization_ids ?? []).map(id => orgCatalog.find(o => o.organization_id === id)).filter(Boolean)
+        if (organizations.length !== (payload.organization_ids ?? []).length) {
+          return reply({ code: 'PT422', message: 'organization_not_enrolled' }, 422)
+        }
+        const now = new Date().toISOString()
+        const created = {
+          cycle_id: crypto.randomUUID(),
+          programme_id: payload.programme_id,
+          title: payload.title.trim(),
+          sport_code: payload.sport_code,
+          age_groups: payload.age_groups,
+          baseline_window: { window_id: null, starts_on: payload.baseline_window.starts_on, ends_on: payload.baseline_window.ends_on },
+          retest_window: { window_id: null, starts_on: payload.retest_window.starts_on, ends_on: payload.retest_window.ends_on },
+          organizations,
+          requirements: built.requirements,
+          status: 'draft',
+          draft_revision: 1,
+          activation_request_id: null,
+          activated_at: null,
+          created_at: now,
+          updated_at: now,
+        }
+        assessmentCycles.unshift(created)
+        return reply(created)
+      }
+      if (payload.operation === 'edit_cycle_draft') {
+        const found = assessmentCycles.find(c => c.cycle_id === payload.cycle_id && c.programme_id === payload.programme_id)
+        if (!found) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        if (found.status !== 'draft') return reply({ code: 'PT409', message: 'cycle_already_active' }, 409)
+        if (payload.expected_revision !== found.draft_revision) return reply({ code: 'PT409', message: 'draft_changed' }, 409)
+        const built = buildRequirements(payload.requirements ?? [])
+        if (built.error) return reply({ code: 'PT422', message: built.error }, 422)
+        const organizations = (payload.organization_ids ?? []).map(id => orgCatalog.find(o => o.organization_id === id)).filter(Boolean)
+        found.draft_revision++
+        found.title = payload.title.trim()
+        found.sport_code = payload.sport_code
+        found.age_groups = payload.age_groups
+        found.baseline_window = { window_id: null, starts_on: payload.baseline_window.starts_on, ends_on: payload.baseline_window.ends_on }
+        found.retest_window = { window_id: null, starts_on: payload.retest_window.starts_on, ends_on: payload.retest_window.ends_on }
+        found.organizations = organizations
+        found.requirements = built.requirements
+        found.updated_at = new Date().toISOString()
+        return reply(found)
+      }
+      if (payload.operation === 'activate_cycle') {
+        assert.match(payload.request_id, /^[a-f0-9-]{36}$/)
+        if (activateRequestIds.has(payload.request_id)) return reply(activateRequestIds.get(payload.request_id))
+        const found = assessmentCycles.find(c => c.cycle_id === payload.cycle_id && c.programme_id === payload.programme_id)
+        if (!found) return reply({ code: 'PT403', message: 'forbidden' }, 403)
+        if (found.status === 'active') return reply({ code: 'PT409', message: 'request_id_conflict' }, 409)
+        if (payload.expected_revision !== found.draft_revision) return reply({ code: 'PT409', message: 'draft_changed' }, 409)
+        if (!found.organizations.length) return reply({ code: 'PT422', message: 'organizations_required' }, 422)
+        if (!found.requirements.length) return reply({ code: 'PT422', message: 'requirements_required' }, 422)
+        found.status = 'active'
+        found.baseline_window.window_id = crypto.randomUUID()
+        found.retest_window.window_id = crypto.randomUUID()
+        found.activation_request_id = payload.request_id
+        found.activated_at = new Date().toISOString()
+        activateRequestIds.set(payload.request_id, found)
+        if (loseCycleActivation) return reply({ message: 'network_lost' }, 503)
+        return reply(found)
+      }
+      return reply({ code: 'PT422', message: 'validation_failed' }, 422)
     }
     if(pathname==='/rest/v1/rpc/programme_window_command'){
       rpcCalls.programme_window_command++
@@ -1613,7 +1730,7 @@ try {
   await see('No shared standards yet.')
   assert.deepEqual(sharedOps,[])
   await leadPage('Assessment Cycles')
-  await see('Cycle setup is unavailable')
+  await see('No assessment cycles configured yet')
   await leadPage('Dashboard')
   await see('Next action')
   await click('Open Assessment Library')
@@ -1732,6 +1849,62 @@ try {
   await see('Reviewed sprint · v1')
   await see('Revised sprint · v2')
   console.log('Shared draft validation, retry, opt-in research, preview, approval and immutable history passed')
+
+  // Checkpoint 4: Assessment Cycles authoring, ordered dates, pinned published shared versions, PT409 conflict, idempotent activation, PT403 denial, reload & 375px check
+  await leadPage('Assessment Cycles')
+  await see('No assessment cycles configured yet')
+  await page.setViewportSize({width:375,height:812})
+  await click('Create first assessment cycle')
+  await page.getByLabel('Cycle name').fill('2026 Addis Youth Cycle 1')
+  await page.getByLabel('Bole Youth Academy · Bole').check()
+  await page.getByLabel('Baseline start date').fill('2026-03-01')
+  await page.getByLabel('Baseline end date').fill('2026-03-31')
+  await page.getByLabel('Retest start date').fill('2026-03-20')
+  await page.getByLabel('Retest end date').fill('2026-04-30')
+  await click('Create draft cycle')
+  await see('Retest window must start after the baseline window ends.')
+  assert.equal(assessmentCycles.length,0)
+  await page.getByLabel('Retest start date').fill('2026-05-01')
+  await page.getByLabel('Retest end date').fill('2026-05-31')
+  const protoSelect = page.getByLabel('Add published shared protocol')
+  assert.equal(await protoSelect.locator('option', { hasText: 'Revised sprint' }).count(),0)
+  await protoSelect.selectOption({ label: 'Reviewed sprint · v1' })
+  await click('Pin version')
+  await see('v1')
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await click('Create draft cycle')
+  await see('Cycle draft saved.')
+  assert.equal(assessmentCycles.length,1)
+  await page.getByLabel('Cycle name').fill('Unsaved local rename')
+  assessmentCycles[0].draft_revision++
+  assessmentCycles[0].title = 'Second tab cycle update'
+  await click('Save cycle draft')
+  await see('Cycle draft changed in another session.')
+  assert.equal(await page.getByLabel('Cycle name').inputValue(),'Unsaved local rename')
+  assert(await page.getByRole('button',{name:'Save cycle draft'}).isDisabled())
+  await click('Reload latest cycle')
+  await page.getByRole('button',{name:'Reload latest cycle'}).waitFor({state:'detached'})
+  assert.equal(await page.getByLabel('Cycle name').inputValue(),'Second tab cycle update')
+  loseCycleActivation = true
+  await click('Activate cycle')
+  await see('Activation did not confirm. Retry safely using the same request to avoid duplicates.')
+  loseCycleActivation = false
+  await click('Activate cycle')
+  await see('Assessment cycle activated. Pinned shared protocol versions are now locked for participating organizations.')
+  assert.equal(assessmentCycles.length,1)
+  assert.equal(assessmentCycles[0].status,'active')
+  assert.equal(await page.getByRole('button',{name:'Activate cycle'}).count(),0)
+  await page.setViewportSize({width:1280,height:800})
+  await page.reload()
+  await page.getByRole('heading',{name:'Dashboard',level:1}).waitFor()
+  await leadPage('Assessment Cycles')
+  await see('Second tab cycle update')
+  denyCycleProgramme = true
+  await page.reload()
+  await leadPage('Assessment Cycles')
+  await see('Access denied for this scope.')
+  denyCycleProgramme = false
+  console.log('Checkpoint 4 Assessment Cycles authoring, ordered dates, pinned published versions, PT409 conflict, idempotent activation, PT403 denial and reload passed')
   await page.locator('aside').getByRole('button',{name:'Notifications'}).click()
   await page.getByRole('heading',{name:'Notifications',level:1}).waitFor()
   assert.equal(await page.locator('.preferences').count(),0)
@@ -1921,6 +2094,7 @@ try {
   assert(rpcCalls.assessment_scoring_command >= 2, 'assessment_scoring_command RPC was not called')
   assert(rpcCalls.protocol_validation_command >= 2, 'protocol_validation_command RPC was not called')
   assert(rpcCalls.programme_window_command >= 2, 'programme_window_command RPC was not called')
+  assert(rpcCalls.programme_cycle_command >= 5, 'programme_cycle_command RPC was not called')
   assert(rpcCalls.assessment_event_command >= 3, 'assessment_event_command RPC was not called')
   assert(rpcCalls.offline_sync_command >= 2, 'offline_sync_command RPC was not called')
   assert(rpcCalls.attempt_capture_command >= 3, 'attempt_capture_command RPC was not called')
