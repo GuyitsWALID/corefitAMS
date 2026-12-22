@@ -1,5 +1,26 @@
 # Programme Lead workflow audit
 
+## Checkpoint 5 — Delivery & Measurement
+
+Migration `20261213005100_cycle_delivery_measurement.sql` connects activated assessment cycles into organization notifications, scoped staff reads, coach assessment events, and version-linked official results.
+
+### 1. Activation notices & organization/staff cycle reads (`public.programme_cycle_command`)
+- `activate_cycle` atomically queues deduplicated mandatory (`category: 'administrative'`) `staff_notices` (`occurrence_id = cycle_id`, `target_id = cycle_id`, `required_action = 'manage_invitations'`) for active `organization_administrator` assignments of participating cycle organizations (`in_app` delivered immediately for `staff_notice_command('list_notices')`, `email` queued `pending` for separate delivery worker verification). Non-participating organizations receive zero notices. Response adds `notices_queued` (`0` on idempotent retry).
+- `list_org_cycles`: payload `{ operation: 'list_org_cycles', organization_id }` -> `{ organization_id, cycles: [<org_cycle>] }`. Requires `ams_private.assured(organization_id)` and `ams_private.scope_permitted(organization_id)` (any active org staff role). Returns only `status = 'active'` cycles bound to `organization_id` with active `programme_participants` membership, omitting other participating organizations.
+- `get_org_cycle`: payload `{ operation: 'get_org_cycle', organization_id, cycle_id }` -> `<org_cycle>` (`PT403 forbidden` if cross-org, non-participating, or not active).
+- `<org_cycle>` keys: `cycle_id`, `programme_id`, `programme_name`, `organization_id`, `title`, `sport_code`, `age_groups`, `baseline_window` (`{window_id,starts_on,ends_on}`), `retest_window` (`{window_id,starts_on,ends_on}`), `requirements` (`[{protocol_id,protocol_version_id,version_number,name_en,name_am,category,is_required,approval_reference,approval_authority,approval_date}]`), `status`, `activated_at`.
+
+### 2. Cycle-bound coach events & validated measurements
+- `public.assessment_event_command`:
+  - `create_event`: accepts optional `cycle_id` and `cycle_window_id`. When `cycle_id` is supplied, verifies `organization_id` participates in the active cycle (`PT403 forbidden` otherwise) and validates `event_date` falls within the baseline or retest window (`PT422 event_date_outside_cycle_window`), auto-resolving `cycle_window_id` if omitted. Response includes `cycle_id` and `cycle_window_id`.
+  - `pin_protocol`: for cycle-bound events, strictly requires an exact pinned approved shared `protocol_version_id` from `assessment_cycle_requirements` (rejecting local copies and unpinned versions with `PT422 protocol_not_in_cycle`).
+  - `add_roster`: for cycle-bound events, validates `ams_private.age_band_of(dob, event_date)` is in `assessment_cycles.age_groups` (`PT422 athlete_ineligible_for_cycle`).
+  - `get_event_progress`: returns `cycle_id` and `cycle_window_id` alongside existing attendance/entry counts.
+- `public.offline_sync_command('sync_entry')` and `public.attempt_capture_command('record_capture')` continue enforcing active `assessment` consent (`PT403 consent_withdrawn`), active `participation_restrictions` (`PT409 athlete_restricted`), and idempotent replay protection (`request_id` / `capture_id`).
+- `public.event_finalization_command`:
+  - `finalize_event` preserves existing finalization boundaries (Performance Coach denied `PT403` without `finalize` override; Head Coach / Org Admin permitted) and persists exact `protocol_version_id` and `cycle_id` onto `ams_private.performance_results` with `report_eligible = true` for pinned shared cycle requirements.
+  - `approve_correction` preserves `protocol_version_id`, `cycle_id`, and `report_eligible` onto successor result revisions while enforcing two-person independent approval (`PT403 self_approval_forbidden`).
+
 ## Checkpoint 4 — Assessment Cycles
 
 Migration `20261213005000_assessment_cycles.sql` adds `public.programme_cycle_command(payload jsonb)` backed by `ams_private.assessment_cycles`, `ams_private.assessment_cycle_organizations`, and `ams_private.assessment_cycle_requirements` (all RLS-enabled and revoked from web roles). Callers require an active Programme Lead grant for the target `programme_id` with AAL2 (resolved via `ams_private.selected_programme(payload)` — single grant implicit, multiple require explicit `programme_id`, foreign returns `PT403`) or System Administrator AAL2 with explicit `programme_id`.

@@ -223,6 +223,8 @@ select set_config('test.copy_org',:'outside',true);
 \ir shared_authoring.sql
 \ir ../migrations/20261213005000_assessment_cycles.sql
 \ir assessment_cycles.sql
+\ir ../migrations/20261213005100_cycle_delivery_measurement.sql
+\ir cycle_delivery_measurement.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;

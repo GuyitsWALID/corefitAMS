@@ -117,8 +117,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 
 ## 15. Checkpoint 5 — delivery and measurement
 
-- [ ] 15.1 Queue deduplicated notices for eligible admins on activation and restrict reads to recipients. Verify delivery separately.
-- [ ] 15.2 Carry requirements into coach events and validated measurements. Test offline retries, consent, corrections and finalization permissions.
+- [x] 15.1 Queue deduplicated notices for eligible admins on activation and restrict reads to recipients. Verify delivery separately.
+- [x] 15.2 Carry requirements into coach events and validated measurements. Test offline retries, consent, corrections and finalization permissions.
 
 ## 16. Checkpoint 6 — aggregate reports
 
@@ -131,6 +131,8 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [ ] 17.2 Test forged IDs, expired grants, cross-scope reads and writes, identity disclosure and small groups. Run full workspace and strict OpenSpec checks.
 
 ## Evidence
+
+- 15.1–15.2 Migration `20261213005100_cycle_delivery_measurement.sql` queues deduplicated mandatory (`administrative`) `staff_notices` on `activate_cycle` (`in_app` delivered + `email` pending for separate worker delivery), adds scoped `list_org_cycles`/`get_org_cycle` to `public.programme_cycle_command`, binds `cycle_id`/`cycle_window_id` into `assessment_events` (enforcing window dates, exact pinned approved shared versions, and cohort eligibility), and persists `protocol_version_id` + `cycle_id` onto `performance_results` across finalization and two-person independent corrections. Passed `python checks/workspace.py` on disposable PostgreSQL (`cycle_delivery_measurement.sql`, `races.py`, and TypeScript workspace contract). Verified mandatory notice delivery despite optional opt-out, zero notices for non-participating orgs and retries, separate worker email delivery, cross-org `PT403`, local-copy `PT422 protocol_not_in_cycle`, out-of-cohort `PT422`, consent/restriction blocks, idempotent sync/capture retries, Performance Coach finalization denial, and lineage-preserving two-person corrections. [Checkpoint 5 contract](programme-lead-audit.md#checkpoint-5-delivery-measurement). Checkpoints 6–7 remain open.
 
 - 14.1–14.2 Migration `20261213005000_assessment_cycles.sql` adds `ams_private.assessment_cycles`, `ams_private.assessment_cycle_organizations`, `ams_private.assessment_cycle_requirements` (all RLS-enabled, revoked from web roles, child-table guard triggers for active cycles) and `public.programme_cycle_command(jsonb)`. Passed `python checks/workspace.py` on disposable PostgreSQL (SQL suites, competing-client `races.py`, and TypeScript workspace contract). `assessment_cycles.sql` verifies privilege hygiene, genuine empty `list_cycles`, AAL1/non-lead/cross-programme `PT403`, multi-programme selection `PT422`, enrolled vs non-enrolled org rejection, sport/age-group/date ordering validation, rejection of drafts/templates/local copies, pinning of approved shared versions with required/optional flags, `draft_revision` increment and stale `PT409 draft_changed`, atomic activation materializing published Baseline + Retest `programme_windows` and `programme_window_tests` with zero notices queued, and idempotent retry by `request_id`. `races.py` (`exercise_cycle_race`) verified two competing PostgreSQL clients blocking on the `FOR UPDATE` cycle lock while a winning edit held it uncommitted, both returning `PT409 draft_changed` after commit with zero windows created. [Checkpoint 4 contract](programme-lead-audit.md#checkpoint-4-assessment-cycles). Checkpoints 5–7 remain open.
 
