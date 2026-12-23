@@ -119,6 +119,11 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 13.2 Implement real downloadable binary `.pdf` and `.xlsx` report generation across `programme-records.tsx`, `report-templates.tsx`, and `programme-reports.tsx` enforcing identical `Insufficient sample` / `Withheld` suppression labels, release versions, and permission-filtered sections.
 - [x] 13.3 Implement true trackside offline PWA persistence: add Service Worker (app-shell offline caching) and IndexedDB durable queue for `offline-capture.tsx` / `physical-attempts.tsx` so unsynced attempts and deferrals survive browser reloads, signal drops, and tab closures with idempotent sync replay on reconnect. Verify `npm run build`, `npm test` (`320–1280px`), and `openspec validate --all --strict`.
 
+## 14. Sprint 3 — Auth Recovery, Error Boundary & Production Web Polish
+
+- [ ] 14.1 Add "Forgot password?" request flow (`resetPasswordForEmail` with non-enumerating confirmation) and `PASSWORD_RECOVERY` "Set new password" screen (`updateUser`) in `web/src/access.tsx`.
+- [ ] 14.2 Add production SPA routing & security headers (`web/vercel.json`, `web/public/_headers`), user-safe React `ErrorBoundary` (zero stack traces), and Playwright coverage in `web/test.mjs` (`320–1280px`). Verify `npm run build`, `npm test`, and `openspec validate --all --strict`.
+
 ## Evidence
 
 - 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.
