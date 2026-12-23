@@ -1,15 +1,13 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { AlertTriangle, ArrowRightLeft, BarChart3, Building2 } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, BarChart3, Building2, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const ReportTemplates = lazy(() => import('./report-templates'))
 const ReportingPrivacy = lazy(() => import('./reporting-privacy'))
 const ReportRelease = lazy(() => import('./report-release'))
-
-type CycleId = 'cycle-1' | 'cycle-2'
 
 interface DistrictMetric {
   id: string
@@ -22,95 +20,61 @@ interface DistrictMetric {
   transferNote?: string
 }
 
-const cycles: Record<CycleId, {
+interface SnapshotSummary {
+  snapshot_id: string
   label: string
-  labelAm: string
+  labelAm?: string
   window: string
+  protocolLabel?: string
   citywidePairs: number
   citywideMedian: string
   transferSummary: string
-  transferSummaryAm: string
+  transferSummaryAm?: string
+  qualityNote?: string
   districts: DistrictMetric[]
-}> = {
-  'cycle-1': {
-    label: '2026 Cycle 1 (Jan → Jun)',
-    labelAm: '2026 ዙር 1 (ጥር → ሰኔ)',
-    window: 'Baseline: 2026-01-10 to 2026-02-15 · Retest: 2026-05-15 to 2026-06-20',
-    citywidePairs: 58,
-    citywideMedian: '-0.14 s',
-    transferSummary: '1 athlete transferred Bole → Yeka mid-cycle: counted in Yeka site participation, paired improvement attributed to Bole (baseline district), counted once in citywide pairs.',
-    transferSummaryAm: '1 አትሌት በዙሩ መካከል ከቦሌ ወደ የካ ተዛውሯል፦ በየካ የቦታ ተሳትፎ ይቆጠራል፣ የተጣመረ መሻሻል ለቦሌ (የመነሻ ክፍለ ከተማ) ይመደባል፣ በከተማ ደረጃ አንድ ጊዜ ብቻ ይቆጠራል።',
-    districts: [
-      {
-        id: 'bole',
-        district: 'Bole',
-        eligible: 30,
-        completed: 25,
-        siteParticipation: 24,
-        attributedPairs: 25,
-        medianChange: '-0.16 s',
-        transferNote: 'Includes 1 Bole → Yeka transfer improvement attributed to Bole baseline',
-      },
-      {
-        id: 'yeka',
-        district: 'Yeka',
-        eligible: 22,
-        completed: 20,
-        siteParticipation: 21,
-        attributedPairs: 19,
-        medianChange: '-0.12 s',
-        transferNote: 'Includes 1 Bole → Yeka transfer in actual site participation',
-      },
-      {
-        id: 'kirkos',
-        district: 'Kirkos',
-        eligible: 18,
-        completed: 14,
-        siteParticipation: 14,
-        attributedPairs: 14,
-        medianChange: '-0.13 s',
-      },
-    ],
-  },
-  'cycle-2': {
-    label: '2026 Cycle 2 (Jul → Dec · Next-cycle reset)',
-    labelAm: '2026 ዙር 2 (ሐምሌ → ታኅሣሥ · ቀጣይ ዙር ዳግም ማስጀመር)',
-    window: 'New Baseline: 2026-07-01 to 2026-08-10 · Retest: 2026-11-10 to 2026-12-15',
-    citywidePairs: 62,
-    citywideMedian: '-0.11 s',
-    transferSummary: 'Next-cycle reset active: the Bole → Yeka transferred athlete now starts from a fresh Yeka baseline; no prior-cycle attribution carries over.',
-    transferSummaryAm: 'የቀጣይ ዙር ዳግም ማስጀመር ንቁ ነው፦ ከቦሌ ወደ የካ የተዛወረው አትሌት አሁን ከአዲስ የየካ መነሻ ይጀምራል።',
-    districts: [
-      {
-        id: 'bole',
-        district: 'Bole',
-        eligible: 29,
-        completed: 25,
-        siteParticipation: 25,
-        attributedPairs: 25,
-        medianChange: '-0.10 s',
-      },
-      {
-        id: 'yeka',
-        district: 'Yeka',
-        eligible: 24,
-        completed: 22,
-        siteParticipation: 22,
-        attributedPairs: 22,
-        medianChange: '-0.13 s',
-        transferNote: 'Reset: transferred athlete now attributed to Yeka new-cycle baseline',
-      },
-      {
-        id: 'kirkos',
-        district: 'Kirkos',
-        eligible: 18,
-        completed: 15,
-        siteParticipation: 15,
-        attributedPairs: 15,
-        medianChange: '-0.09 s',
-      },
-    ],
-  },
+}
+
+function asString(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : v == null ? fallback : String(v)
+}
+
+function asNumber(v: unknown, fallback = 0): number {
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function normalizeDistrict(raw: Record<string, unknown>, idx: number): DistrictMetric {
+  return {
+    id: asString(raw.id ?? raw.district_id ?? raw.district, `dist-${idx}`).toLowerCase(),
+    district: asString(raw.district ?? raw.name, 'District'),
+    eligible: asNumber(raw.eligible, 0),
+    completed: asNumber(raw.completed, 0),
+    siteParticipation: asNumber(raw.siteParticipation ?? raw.site_participation ?? raw.completed, 0),
+    attributedPairs: asNumber(raw.attributedPairs ?? raw.attributed_pairs ?? raw.paired, 0),
+    medianChange: asString(raw.medianChange ?? raw.median_change, '—'),
+    transferNote: raw.transferNote ? asString(raw.transferNote) : (raw.transfer_note ? asString(raw.transfer_note) : undefined),
+  }
+}
+
+function normalizeSnapshot(raw: Record<string, unknown>, idx: number): SnapshotSummary {
+  const rawDistricts = Array.isArray(raw.districts)
+    ? raw.districts as Record<string, unknown>[]
+    : Array.isArray(raw.rows)
+      ? raw.rows as Record<string, unknown>[]
+      : []
+  return {
+    snapshot_id: asString(raw.snapshot_id ?? raw.id, `snap-${idx}`),
+    label: asString(raw.label ?? raw.title, `Reporting window ${idx + 1}`),
+    labelAm: raw.labelAm ? asString(raw.labelAm) : (raw.label_am ? asString(raw.label_am) : undefined),
+    window: asString(raw.window ?? raw.date_window, ''),
+    protocolLabel: raw.protocol_label ? asString(raw.protocol_label) : undefined,
+    citywidePairs: asNumber(raw.citywidePairs ?? raw.citywide_pairs, 0),
+    citywideMedian: asString(raw.citywideMedian ?? raw.citywide_median, '—'),
+    transferSummary: asString(raw.transferSummary ?? raw.transfer_summary, ''),
+    transferSummaryAm: raw.transferSummaryAm ? asString(raw.transferSummaryAm) : (raw.transfer_summary_am ? asString(raw.transfer_summary_am) : undefined),
+    qualityNote: raw.quality_note ? asString(raw.quality_note) : undefined,
+    districts: rawDistricts.map(normalizeDistrict),
+  }
 }
 
 export default function ProgrammeReports({
@@ -129,34 +93,97 @@ export default function ProgrammeReports({
   const t = tr(am)
   const restricted = readOnly || squadScoped
   const [section, setSection] = useState<'overview' | 'templates' | 'privacy' | 'release'>('overview')
-  const [cycle, setCycle] = useState<CycleId>('cycle-1')
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('bole')
-  const [liveDistricts, setLiveDistricts] = useState<DistrictMetric[] | null>(null)
+  const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([])
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string>('')
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('')
+  const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const loadSnapshots = useCallback(async () => {
+    if (!api) {
+      setSnapshots([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setErrorMsg('')
+    try {
+      const listRes = await api.rpc('programme_snapshot_command', {
+        payload: {
+          operation: 'list_cycles_and_snapshots',
+          organization_id: target.organization_id,
+          ...(squadScoped && target.branch_id ? { branch_id: target.branch_id } : {}),
+          ...(squadScoped && target.team_id ? { team_id: target.team_id } : {}),
+        }
+      })
+      if (listRes.error) {
+        setErrorMsg(listRes.error.message || t('Unable to load programme snapshots.', 'የፕሮግራም ቅጽበታዊ ሪፖርቶችን መጫን አልተቻለም።'))
+        setSnapshots([])
+        return
+      }
+      const listData = (listRes.data && typeof listRes.data === 'object' ? listRes.data : {}) as Record<string, unknown>
+      const rawList = Array.isArray(listData.snapshots)
+        ? listData.snapshots as Record<string, unknown>[]
+        : Array.isArray(listData.cycles)
+          ? listData.cycles as Record<string, unknown>[]
+          : []
+      const mapped = rawList.map(normalizeSnapshot)
+      setSnapshots(mapped)
+      const activeId = mapped.some(s => s.snapshot_id === selectedSnapshotId)
+        ? selectedSnapshotId
+        : (mapped[0]?.snapshot_id ?? '')
+      setSelectedSnapshotId(activeId)
+
+      if (activeId) {
+        const detailRes = await api.rpc('programme_snapshot_command', {
+          payload: {
+            operation: 'get_snapshot',
+            organization_id: target.organization_id,
+            ...(squadScoped && target.branch_id ? { branch_id: target.branch_id } : {}),
+            ...(squadScoped && target.team_id ? { team_id: target.team_id } : {}),
+            snapshot_id: activeId,
+          }
+        })
+        if (!detailRes.error && detailRes.data && typeof detailRes.data === 'object') {
+          const detail = normalizeSnapshot(detailRes.data as Record<string, unknown>, 0)
+          if (detail.districts.length > 0 || detail.citywidePairs > 0) {
+            setSnapshots(prev => prev.map(s => s.snapshot_id === activeId ? { ...s, ...detail, snapshot_id: activeId, label: detail.label || s.label } : s))
+          }
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to load programme snapshots.', 'የፕሮግራም ቅጽበታዊ ሪፖርቶችን መጫን አልተቻለም።'))
+    } finally {
+      setLoading(false)
+    }
+  }, [api, target.organization_id, target.branch_id, target.team_id, squadScoped, am])
 
   useEffect(() => {
+    void loadSnapshots()
+  }, [loadSnapshots])
+
+  async function selectSnapshot(snapshotId: string) {
+    setSelectedSnapshotId(snapshotId)
     if (!api) return
-    let active = true
-    void api.rpc('programme_snapshot_command', {
+    const detailRes = await api.rpc('programme_snapshot_command', {
       payload: {
         operation: 'get_snapshot',
         organization_id: target.organization_id,
         ...(squadScoped && target.branch_id ? { branch_id: target.branch_id } : {}),
         ...(squadScoped && target.team_id ? { team_id: target.team_id } : {}),
-        snapshot_id: cycle === 'cycle-1' ? '00000000-0000-0000-0000-000000000101' : '00000000-0000-0000-0000-000000000102'
+        snapshot_id: snapshotId,
       }
-    }).then(res => {
-      if (!active || res.error || !res.data || typeof res.data !== 'object') return
-      const d = res.data as { districts?: DistrictMetric[]; rows?: DistrictMetric[] }
-      if (Array.isArray(d.districts)) setLiveDistricts(d.districts)
-      else if (Array.isArray(d.rows)) setLiveDistricts(d.rows)
     })
-    return () => { active = false }
-  }, [api, target.organization_id, target.branch_id, target.team_id, squadScoped, cycle])
+    if (!detailRes.error && detailRes.data && typeof detailRes.data === 'object') {
+      const detail = normalizeSnapshot(detailRes.data as Record<string, unknown>, 0)
+      setSnapshots(prev => prev.map(s => s.snapshot_id === snapshotId ? { ...s, ...detail, snapshot_id: snapshotId, label: detail.label || s.label } : s))
+    }
+  }
 
-  const activeCycle = cycles[cycle]
-  const rawDistricts = liveDistricts !== null ? liveDistricts : activeCycle.districts
+  const activeCycle = snapshots.find(s => s.snapshot_id === selectedSnapshotId) ?? snapshots[0] ?? null
+  const rawDistricts = activeCycle?.districts ?? []
   const districts = squadScoped ? rawDistricts.slice(0, 1) : rawDistricts
-  const currentDistrict = districts.find(d => d.id === selectedDistrict) ?? districts[0]
+  const currentDistrict = districts.find(d => d.id === selectedDistrict) ?? districts[0] ?? null
 
   return <>
     <div className="segmented" role="group" aria-label={t('Programme report sections', 'የፕሮግራም ሪፖርት ክፍሎች')} style={{ marginBottom: '1rem' }}>
@@ -202,66 +229,91 @@ export default function ProgrammeReports({
         {t('Showing coverage and report templates for your assigned squad. Privacy thresholds and official releases are managed by Organization Administrators and Programme Leads.', 'ለተመደቡበት ቡድን ሽፋን እና የሪፖርት አብነቶች ይታያሉ።')}
       </div>
     )}
-    <div className="segmented" role="group" aria-label={t('Reporting window', 'የሪፖርት ጊዜ')} style={{ marginBottom: '1rem' }}>
-      {(['cycle-1', 'cycle-2'] as CycleId[]).map(id => (
-        <button key={id} type="button" aria-pressed={cycle === id} onClick={() => setCycle(id)}>
-          {cycle === id && <motion.span layoutId="rep-cycle-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {am ? cycles[id].labelAm : cycles[id].label}
+
+    {errorMsg && (
+      <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
+        <span>{errorMsg}</span>
+        <button type="button" className="secondary" onClick={() => void loadSnapshots()} style={{ marginLeft: '0.75rem' }}>
+          <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
         </button>
-      ))}
-    </div>
+      </div>
+    )}
+
+    {snapshots.length > 0 && (
+      <div className="segmented" role="group" aria-label={t('Reporting window', 'የሪፖርት ጊዜ')} style={{ marginBottom: '1rem' }}>
+        {snapshots.map(snap => (
+          <button key={snap.snapshot_id} type="button" aria-pressed={activeCycle?.snapshot_id === snap.snapshot_id} onClick={() => void selectSnapshot(snap.snapshot_id)}>
+            {activeCycle?.snapshot_id === snap.snapshot_id && <motion.span layoutId="rep-cycle-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+            {am && snap.labelAm ? snap.labelAm : snap.label}
+          </button>
+        ))}
+      </div>
+    )}
 
     <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('District coverage & paired change', 'የክፍለ ከተማ ሽፋን እና የተጣመረ ለውጥ')}</h2>
-          <span className="pill"><BarChart3 aria-hidden="true"/> 20m Sprint · Electronic gate</span>
-        </div>
-        <p>{activeCycle.window}</p>
-
-        <div className="callout">
-          <ArrowRightLeft aria-hidden="true"/> {am ? activeCycle.transferSummaryAm : activeCycle.transferSummary}
+          <span className="pill"><BarChart3 aria-hidden="true"/> {activeCycle?.protocolLabel || t('Programme snapshot', 'የፕሮግራም ቅጽበታዊ ሪፖርት')}</span>
         </div>
 
-        <div className="setup-step">
-          <h3>{t('Citywide aggregate (computed from individual pairs)', 'ከተማ አቀፍ ድምር (ከግል ጥንዶች የተሰላ)')}</h3>
-          <div className="row-card">
-            <div className="row-card-head">
-              <strong>{t('Citywide median change', 'ከተማ አቀፍ መካከለኛ ለውጥ')}: {activeCycle.citywideMedian}</strong>
-              <span className="pill pill-accent">{t(`${activeCycle.citywidePairs} individual pairs`, `${activeCycle.citywidePairs} የግል ጥንዶች`)}</span>
-            </div>
-            <p>{t('Computed directly from individual valid pairs (one citywide pair per athlete and test), never from averaging district medians.', 'በቀጥታ ከግል ትክክለኛ ጥንዶች የተሰላ (ለእያንዳንዱ አትሌት እና ሙከራ አንድ ከተማ አቀፍ ጥንድ)፤ የክፍለ ከተማ መካከለኛዎችን በማማከል አይደለም።')}</p>
+        {loading ? (
+          <p role="status">{t('Loading programme coverage snapshots…', 'የፕሮግራም ሽፋን ቅጽበታዊ ሪፖርቶች በመጫን ላይ…')}</p>
+        ) : !activeCycle ? (
+          <div className="callout">
+            {t('No programme snapshots have been frozen for this scope yet. Finalize cycle assessments to generate live coverage and paired-change aggregates.', 'ለዚህ ወሰን እስካሁን ምንም የፕሮግራም ቅጽበታዊ ሪፖርት አልተፈጠረም። የቀጥታ ሽፋን እና የተጣመረ ለውጥ ድምሮችን ለማመንጨት የዙር ምዘናዎችን ያጠናቅቁ።')}
           </div>
-        </div>
+        ) : (
+          <>
+            {activeCycle.window && <p>{activeCycle.window}</p>}
 
-        {!districts.length ? (
-          <p className="chart-empty">{t('No live district snapshot rows recorded for this window yet.', 'ለዚህ የሪፖርት ጊዜ የክፍለ ከተማ መረጃ ገና አልተመዘገበም።')}</p>
-        ) : districts.map(d => {
-          const coverage = Math.round((d.completed / d.eligible) * 100)
-          const gap = d.eligible - d.completed
-          return (
-            <article className="row-card" key={d.id}>
-              <div className="row-card-head">
-                <strong>{d.district}</strong>
-                <span className={selectedDistrict === d.id ? 'pill pill-accent' : 'pill'}>
-                  {coverage}% {t('coverage', 'ሽፋን')} · {t('Median', 'መካከለኛ')}: {d.medianChange}
-                </span>
+            {activeCycle.transferSummary && (
+              <div className="callout">
+                <ArrowRightLeft aria-hidden="true"/> {am && activeCycle.transferSummaryAm ? activeCycle.transferSummaryAm : activeCycle.transferSummary}
               </div>
-              <p>
-                {t('Eligible', 'ብቁ')}: {d.eligible} · {t('Completed', 'የተጠናቀቀ')}: {d.completed} · {t('Retest gap', 'የድጋሚ ሙከራ ክፍተት')}: {gap}
-              </p>
-              <p>
-                {t('Site participation', 'የቦታ ተሳትፎ')}: <strong>{d.siteParticipation}</strong> · {t('Attributed baseline pairs', 'የተመደቡ የመነሻ ጥንዶች')}: <strong>{d.attributedPairs}</strong>
-              </p>
-              {d.transferNote && <p>{d.transferNote}</p>}
-              <div className="actions">
-                <button type="button" className="secondary" onClick={() => setSelectedDistrict(d.id)}>
-                  {t(`Inspect ${d.district}`, `${d.district}ን መርምር`)}
-                </button>
+            )}
+
+            <div className="setup-step">
+              <h3>{t('Citywide aggregate (computed from individual pairs)', 'ከተማ አቀፍ ድምር (ከግል ጥንዶች የተሰላ)')}</h3>
+              <div className="row-card">
+                <div className="row-card-head">
+                  <strong>{t('Citywide median change', 'ከተማ አቀፍ መካከለኛ ለውጥ')}: {activeCycle.citywideMedian}</strong>
+                  <span className="pill pill-accent">{t(`${activeCycle.citywidePairs} individual pairs`, `${activeCycle.citywidePairs} የግል ጥንዶች`)}</span>
+                </div>
+                <p>{t('Computed directly from individual valid pairs (one citywide pair per athlete and test), never from averaging district medians.', 'በቀጥታ ከግል ትክክለኛ ጥንዶች የተሰላ (ለእያንዳንዱ አትሌት እና ሙከራ አንድ ከተማ አቀፍ ጥንድ)፤ የክፍለ ከተማ መካከለኛዎችን በማማከል አይደለም።')}</p>
               </div>
-            </article>
-          )
-        })}
+            </div>
+
+            {!districts.length ? (
+              <p className="chart-empty">{t('No live district snapshot rows recorded for this window yet.', 'ለዚህ የሪፖርት ጊዜ የክፍለ ከተማ መረጃ ገና አልተመዘገበም።')}</p>
+            ) : districts.map(d => {
+              const coverage = d.eligible > 0 ? Math.round((d.completed / d.eligible) * 100) : 0
+              const gap = Math.max(0, d.eligible - d.completed)
+              return (
+                <article className="row-card" key={d.id}>
+                  <div className="row-card-head">
+                    <strong>{d.district}</strong>
+                    <span className={currentDistrict?.id === d.id ? 'pill pill-accent' : 'pill'}>
+                      {coverage}% {t('coverage', 'ሽፋን')} · {t('Median', 'መካከለኛ')}: {d.medianChange}
+                    </span>
+                  </div>
+                  <p>
+                    {t('Eligible', 'ብቁ')}: {d.eligible} · {t('Completed', 'የተጠናቀቀ')}: {d.completed} · {t('Retest gap', 'የድጋሚ ሙከራ ክፍተት')}: {gap}
+                  </p>
+                  <p>
+                    {t('Site participation', 'የቦታ ተሳትፎ')}: <strong>{d.siteParticipation}</strong> · {t('Attributed baseline pairs', 'የተመደቡ የመነሻ ጥንዶች')}: <strong>{d.attributedPairs}</strong>
+                  </p>
+                  {d.transferNote && <p>{d.transferNote}</p>}
+                  <div className="actions">
+                    <button type="button" className="secondary" onClick={() => setSelectedDistrict(d.id)}>
+                      {t(`Inspect ${d.district}`, `${d.district}ን መርምር`)}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </>
+        )}
       </section>
 
       <section className="panel">
@@ -288,7 +340,7 @@ export default function ProgrammeReports({
         <div className="setup-step">
           <h3><AlertTriangle aria-hidden="true"/> {t('Aggregate quality checks', 'አጠቃላይ የጥራት ፍተሻዎች')}</h3>
           <div className="callout">
-            <AlertTriangle aria-hidden="true"/> {t('2 handheld stopwatch submissions excluded from comparable government pairs. Follow-up directed to Organization Administrator without exposing individual results.', '2 በእጅ ሰዓት የተመዘገቡ ውጤቶች ከተነጻጻሪ የመንግሥት ጥንዶች ተገለዋል። የግል ውጤቶችን ሳያጋልጥ ለድርጅት አስተዳዳሪ ክትትል ተልኳል።')}
+            <AlertTriangle aria-hidden="true"/> {activeCycle?.qualityNote || t('No incompatible method exceptions flagged in this snapshot. Follow-up is always aggregate-only without exposing individual results.', 'በዚህ ቅጽበታዊ ሪፖርት ውስጥ ምንም የማይጣጣም ዘዴ ልዩነት አልተገኘም። ክትትል ሁልጊዜ የግል ውጤቶችን ሳያጋልጥ በድምር ብቻ ነው።')}
           </div>
         </div>
       </section>

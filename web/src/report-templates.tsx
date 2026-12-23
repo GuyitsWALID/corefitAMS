@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { Download, FileSpreadsheet, FileText, Lock } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, Lock, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -15,6 +15,14 @@ interface TemplateDef {
   summaryAm: string
   requiresRecovery?: boolean
   sections: Array<{ id: string; label: string; labelAm: string; mandatory?: boolean; requiresRecovery?: boolean }>
+}
+
+interface ExportLogItem {
+  export_id: string
+  format: string
+  included_sections: string[]
+  omitted_sections: string[]
+  generated_at: string
 }
 
 const templates: TemplateDef[] = [
@@ -98,22 +106,69 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
   const [recoveryAccess, setRecoveryAccess] = useState(true)
   const [includeLogo, setIncludeLogo] = useState(true)
   const [disabledSections, setDisabledSections] = useState<Record<string, boolean>>({})
+  const [exportsLog, setExportsLog] = useState<ExportLogItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
   const [exportStatus, setExportStatus] = useState('')
 
   const activeTemplate = templates.find(item => item.id === templateId) ?? templates[0]
 
-  useEffect(() => {
-    if (!api) return
-    void api.rpc('report_export_command', {
-      payload: {
-        operation: 'save_template',
-        organization_id: target.organization_id,
-        name: activeTemplate.name,
-        sections: ['profile', 'assessments'],
-        formats: ['pdf', 'xlsx']
+  const loadTemplatesAndExports = useCallback(async () => {
+    if (!api) {
+      setExportsLog([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setErrorMsg('')
+    try {
+      const [tplRes, expRes] = await Promise.all([
+        api.rpc('report_export_command', {
+          payload: {
+            operation: 'list_templates',
+            organization_id: target.organization_id,
+          }
+        }),
+        api.rpc('report_export_command', {
+          payload: {
+            operation: 'list_exports',
+            organization_id: target.organization_id,
+          }
+        }),
+      ])
+      if (tplRes.error) {
+        setErrorMsg(tplRes.error.message || t('Unable to load report templates.', 'የሪፖርት አብነቶችን መጫን አልተቻለም።'))
+      } else if (tplRes.data && typeof tplRes.data === 'object') {
+        const d = tplRes.data as { recovery_access?: boolean }
+        if (typeof d.recovery_access === 'boolean') setRecoveryAccess(d.recovery_access)
       }
-    }).then(() => {})
-  }, [api, target.organization_id, activeTemplate.name])
+      if (expRes.error) {
+        setErrorMsg(prev => prev || expRes.error?.message || t('Unable to load recent exports.', 'የቅርብ ጊዜ መላኪያዎችን መጫን አልተቻለም።'))
+        setExportsLog([])
+      } else {
+        const rawExports = Array.isArray((expRes.data as { exports?: unknown[] } | null)?.exports)
+          ? (expRes.data as { exports: Record<string, unknown>[] }).exports
+          : []
+        setExportsLog(rawExports.map((e, i) => ({
+          export_id: typeof e.export_id === 'string' ? e.export_id : `exp-${i}`,
+          format: typeof e.format === 'string' ? e.format.toUpperCase() : 'PDF',
+          included_sections: Array.isArray(e.included_sections) ? e.included_sections.map(String) : [],
+          omitted_sections: Array.isArray(e.omitted_sections) ? e.omitted_sections.map(String) : [],
+          generated_at: typeof e.generated_at === 'string' ? e.generated_at.slice(0, 10) : '—',
+        })))
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to load report templates.', 'የሪፖርት አብነቶችን መጫን አልተቻለም።'))
+    } finally {
+      setLoading(false)
+    }
+  }, [api, target.organization_id, am])
+
+  useEffect(() => {
+    void loadTemplatesAndExports()
+  }, [loadTemplatesAndExports])
+
   const visibleSections = activeTemplate.sections.filter(s => !s.requiresRecovery || recoveryAccess)
   const includedSections = visibleSections.filter(s => s.mandatory || !disabledSections[s.id])
   const blockedTemplate = !!activeTemplate.requiresRecovery && !recoveryAccess
@@ -122,30 +177,66 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
     setDisabledSections(prev => ({ ...prev, [id]: !prev[id] }))
   }
 
-  function runExport(format: 'PDF' | 'Excel') {
+  async function runExport(format: 'PDF' | 'Excel') {
     if (blockedTemplate) {
       setExportStatus(t('Export blocked: recovery access is removed for this assignment.', 'መላክ ተከልክሏል፦ የማገገሚያ መዳረሻ ለዚህ ምደባ ተወግዷል።'))
       return
     }
-    const sectionNames = includedSections.map(s => am ? s.labelAm : s.label).join(', ')
-    const leakNote = recoveryAccess
-      ? t('Authorized sections included.', 'የተፈቀዱ ክፍሎች ተካትተዋል።')
-      : t('Private recovery sections, chart sources and hidden cells excluded (0 unauthorized fields).', 'የግል ማገገሚያ ክፍሎች፣ የገበታ ምንጮች እና የተደበቁ ሕዋሳት ተገለዋል (0 ያልተፈቀዱ መስኮች)።')
-    setExportStatus(t(
-      `Exported ${format} · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
-      `${format} ተልኳል · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
-    ))
-    if (api) {
-      void api.rpc('report_export_command', {
+    if (!api) {
+      setErrorMsg(t('Sign in with an active workspace to generate exports.', 'መላኪያዎችን ለማመንጨት በንቁ የሥራ ቦታ ይግቡ።'))
+      return
+    }
+    setExporting(true)
+    setErrorMsg('')
+    setExportStatus('')
+    try {
+      const requestedSections = includedSections.map(s => s.id)
+      const { error } = await api.rpc('report_export_command', {
         payload: {
           operation: 'generate_export',
           organization_id: target.organization_id,
-          enrolment_id: '00000000-0000-0000-0000-000000000001',
+          template_key: activeTemplate.id,
+          period,
           format: format === 'PDF' ? 'pdf' : 'xlsx',
-          sections: recoveryAccess ? ['profile', 'assessments', 'recovery_summary'] : ['profile', 'assessments'],
-          request_id: crypto.randomUUID()
+          sections: requestedSections,
+          include_logo: includeLogo,
+          request_id: crypto.randomUUID(),
         }
-      }).then(() => {})
+      })
+      if (error) {
+        setErrorMsg(error.message || t('Unable to generate export.', 'መላኪያውን ማመንጨት አልተቻለም።'))
+        return
+      }
+      const sectionNames = includedSections.map(s => am ? s.labelAm : s.label).join(', ')
+      const leakNote = recoveryAccess
+        ? t('Authorized sections included.', 'የተፈቀዱ ክፍሎች ተካትተዋል።')
+        : t('Private recovery sections, chart sources and hidden cells excluded (0 unauthorized fields).', 'የግል ማገገሚያ ክፍሎች፣ የገበታ ምንጮች እና የተደበቁ ሕዋሳት ተገለዋል (0 ያልተፈቀዱ መስኮች)።')
+      setExportStatus(t(
+        `Exported ${format} · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
+        `${format} ተልኳል · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
+      ))
+      const expRes = await api.rpc('report_export_command', {
+        payload: {
+          operation: 'list_exports',
+          organization_id: target.organization_id,
+        }
+      })
+      if (!expRes.error) {
+        const rawExports = Array.isArray((expRes.data as { exports?: unknown[] } | null)?.exports)
+          ? (expRes.data as { exports: Record<string, unknown>[] }).exports
+          : []
+        setExportsLog(rawExports.map((e, i) => ({
+          export_id: typeof e.export_id === 'string' ? e.export_id : `exp-${i}`,
+          format: typeof e.format === 'string' ? e.format.toUpperCase() : 'PDF',
+          included_sections: Array.isArray(e.included_sections) ? e.included_sections.map(String) : [],
+          omitted_sections: Array.isArray(e.omitted_sections) ? e.omitted_sections.map(String) : [],
+          generated_at: typeof e.generated_at === 'string' ? e.generated_at.slice(0, 10) : '—',
+        })))
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to generate export.', 'መላኪያውን ማመንጨት አልተቻለም።'))
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -156,6 +247,15 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
           <h2>{t('Six report templates', 'ስድስት የሪፖርት አብነቶች')}</h2>
           <span className="pill">{target.organization_name}</span>
         </div>
+
+        {errorMsg && (
+          <div className="callout" role="alert">
+            <span>{errorMsg}</span>
+            <button type="button" className="secondary" onClick={() => void loadTemplatesAndExports()} style={{ marginLeft: '0.75rem' }}>
+              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          </div>
+        )}
 
         <div className="segmented" role="group" aria-label={t('Recovery permission preview', 'የማገገሚያ ፈቃድ ቅድመ እይታ')} style={{ marginBottom: '1rem' }}>
           <button type="button" aria-pressed={recoveryAccess} onClick={() => { setRecoveryAccess(true); setExportStatus('') }}>
@@ -245,16 +345,30 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
         )}
 
         <div className="actions">
-          <button type="button" className="primary" disabled={blockedTemplate} onClick={() => runExport('PDF')}>
+          <button type="button" className="primary" disabled={blockedTemplate || exporting} onClick={() => void runExport('PDF')}>
             <FileText aria-hidden="true"/>{t('Export PDF', 'PDF ላክ')}
           </button>
-          <button type="button" className="secondary" disabled={blockedTemplate} onClick={() => runExport('Excel')}>
+          <button type="button" className="secondary" disabled={blockedTemplate || exporting} onClick={() => void runExport('Excel')}>
             <FileSpreadsheet aria-hidden="true"/>{t('Export Excel', 'Excel ላክ')}
           </button>
           <span className="pill"><Download aria-hidden="true"/> {t('Authorized values only', 'የተፈቀዱ እሴቶች ብቻ')}</span>
         </div>
 
         {exportStatus && <p role="status">{exportStatus}</p>}
+
+        {!loading && exportsLog.length > 0 && (
+          <div className="setup-step" style={{ marginTop: '1rem' }}>
+            <h3>{t('Recent exports', 'የቅርብ ጊዜ መላኪያዎች')}</h3>
+            {exportsLog.map(item => (
+              <div className="row-card" key={item.export_id}>
+                <div className="row-card-head">
+                  <strong>{item.format} · {item.generated_at}</strong>
+                  <span className="pill">{item.included_sections.join(', ') || t('Authorized', 'የተፈቀደ')}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   )

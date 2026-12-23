@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { Lock, ShieldAlert } from 'lucide-react'
+import { Lock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -10,55 +10,96 @@ type Surface = 'preview' | 'tooltip' | 'pdf' | 'excel'
 interface PrivacyRow {
   id: string
   cohort: string
-  cohortAm: string
+  cohortAm?: string
   contributors: number
   pairs: number
   value: string
   complementary?: boolean
+  suppressed?: boolean
+  label?: string
 }
 
-const rows: PrivacyRow[] = [
-  { id: 'c10', cohort: 'Bole U17 · 10 contributors / 10 pairs', cohortAm: 'ቦሌ ከ17 በታች · 10 ተሳታፊዎች / 10 ጥንዶች', contributors: 10, pairs: 10, value: '-0.15 s' },
-  { id: 'c9', cohort: 'Yeka U17 · 9 contributors', cohortAm: 'የካ ከ17 በታች · 9 ተሳታፊዎች', contributors: 9, pairs: 9, value: '-0.12 s' },
-  { id: 'p9', cohort: 'Kirkos U17 · 12 contributors / 9 pairs', cohortAm: 'ቂርቆስ ከ17 በታች · 12 ተሳታፊዎች / 9 ጥንዶች', contributors: 12, pairs: 9, value: '-0.11 s' },
-  { id: 'wt', cohort: 'Complementary district subtotal', cohortAm: 'ተጨማሪ የክፍለ ከተማ ንዑስ ድምር', contributors: 28, pairs: 28, value: '-0.14 s', complementary: true },
-]
+function asString(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : v == null ? fallback : String(v)
+}
+
+function asNumber(v: unknown, fallback = 0): number {
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : fallback
+}
 
 export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [minimum, setMinimum] = useState<10 | 12 | 15>(10)
+  const [allowedThresholds, setAllowedThresholds] = useState<Array<10 | 12 | 15>>([10, 12, 15])
   const [surface, setSurface] = useState<Surface>('preview')
+  const [rows, setRows] = useState<PrivacyRow[]>([])
+  const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+
+  const loadPrivacy = useCallback(async () => {
+    if (!api) {
+      setRows([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setErrorMsg('')
+    try {
+      const [policyRes, evalRes] = await Promise.all([
+        api.rpc('government_privacy_command', {
+          payload: { operation: 'get_policy' }
+        }),
+        api.rpc('government_privacy_command', {
+          payload: {
+            operation: 'evaluate_snapshot_release',
+            organization_id: target.organization_id,
+            minimum_threshold: minimum,
+            surface,
+          }
+        }),
+      ])
+
+      if (!policyRes.error && policyRes.data && typeof policyRes.data === 'object') {
+        const pd = policyRes.data as { allowed_thresholds?: unknown[] }
+        if (Array.isArray(pd.allowed_thresholds)) {
+          const valid = pd.allowed_thresholds.filter((n): n is 10 | 12 | 15 => n === 10 || n === 12 || n === 15)
+          if (valid.length > 0) setAllowedThresholds(valid)
+        }
+      }
+
+      if (evalRes.error) {
+        setErrorMsg(evalRes.error.message || t('Unable to evaluate privacy suppression.', 'የግላዊነት መደበቅን መገምገም አልተቻለም።'))
+        setRows([])
+        return
+      }
+      const ed = (evalRes.data && typeof evalRes.data === 'object' ? evalRes.data : {}) as Record<string, unknown>
+      const rawRows = Array.isArray(ed.rows) ? ed.rows as Record<string, unknown>[] : []
+      setRows(rawRows.map((r, idx) => ({
+        id: asString(r.id, `row-${idx}`),
+        cohort: asString(r.cohort, 'Cohort'),
+        cohortAm: r.cohortAm ? asString(r.cohortAm) : (r.cohort_am ? asString(r.cohort_am) : undefined),
+        contributors: asNumber(r.contributors, 0),
+        pairs: asNumber(r.pairs, 0),
+        value: asString(r.value, '—'),
+        complementary: r.complementary === true,
+        suppressed: r.suppressed === true,
+        label: r.label ? asString(r.label) : undefined,
+      })))
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to evaluate privacy suppression.', 'የግላዊነት መደበቅን መገምገም አልተቻለም።'))
+    } finally {
+      setLoading(false)
+    }
+  }, [api, target.organization_id, minimum, surface, am])
 
   useEffect(() => {
-    if (!api) return
-    void api.rpc('government_privacy_command', {
-      payload: {
-        operation: 'evaluate_snapshot_release',
-        organization_id: target.organization_id,
-        snapshot_id: '00000000-0000-0000-0000-000000000101',
-        minimum_threshold: minimum,
-        surface
-      }
-    }).then(() => {})
-  }, [api, target.organization_id, minimum, surface])
-
-  useEffect(() => {
-    if (!api) return
-    void api.rpc('government_privacy_command', {
-      payload: {
-        operation: 'query_filtered_slice',
-        organization_id: target.organization_id,
-        snapshot_id: '00000000-0000-0000-0000-000000000101',
-        district: 'Bole',
-        min_age_years: 15,
-        max_age_years: 17
-      }
-    }).then(() => {})
-  }, [api, target.organization_id, minimum])
+    void loadPrivacy()
+  }, [loadPrivacy])
 
   function displayValue(row: PrivacyRow) {
     if (row.complementary) return t('Withheld', 'ተይዟል')
-    if (row.contributors < minimum || row.pairs < minimum) return t('Insufficient sample', 'በቂ ናሙና የለም')
+    if (row.suppressed || row.contributors < minimum || row.pairs < minimum) return t('Insufficient sample', 'በቂ ናሙና የለም')
     return `${row.value} (n = ${row.contributors})`
   }
 
@@ -78,13 +119,28 @@ export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseCl
         </div>
         <p>{t('Starts at 10 distinct contributors and allows stricter thresholds within platform limits. Suppressed values display Insufficient sample or Withheld — never zero or the underlying count.', 'ከ10 የተለዩ ተሳታፊዎች ይጀምራል፤ በመድረክ ገደብ ውስጥ ጥብቅ ገደቦችን ይፈቅዳል። የተደበቁ እሴቶች በቂ ናሙና የለም ወይም ተይዟል ያሳያሉ — ዜሮ ወይም ትክክለኛ ብዛት በጭራሽ አይታይም።')}</p>
 
+        {errorMsg && (
+          <div className="callout" role="alert">
+            <span>{errorMsg}</span>
+            <button type="button" className="secondary" onClick={() => void loadPrivacy()} style={{ marginLeft: '0.75rem' }}>
+              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          </div>
+        )}
+
         <div className="setup-step">
           <h3>{t('Reporting minimum & filter guards', 'የሪፖርት ዝቅተኛ ገደብ እና የማጣሪያ ጥበቃ')}</h3>
           <label>{t('Effective contributor minimum', 'ውጤታማ የተሳታፊ ዝቅተኛ ገደብ')}
             <select value={minimum} onChange={e => setMinimum(Number(e.target.value) as 10 | 12 | 15)}>
-              <option value={10}>{t('10 contributors (platform minimum)', '10 ተሳታፊዎች (የመድረክ ዝቅተኛ)')}</option>
-              <option value={12}>{t('12 contributors (stricter)', '12 ተሳታፊዎች (ጥብቅ)')}</option>
-              <option value={15}>{t('15 contributors (strictest)', '15 ተሳታፊዎች (በጣም ጥብቅ)')}</option>
+              {allowedThresholds.map(val => (
+                <option key={val} value={val}>
+                  {val === 10
+                    ? t('10 contributors (platform minimum)', '10 ተሳታፊዎች (የመድረክ ዝቅተኛ)')
+                    : val === 12
+                      ? t('12 contributors (stricter)', '12 ተሳታፊዎች (ጥብቅ)')
+                      : t('15 contributors (strictest)', '15 ተሳታፊዎች (በጣም ጥብቅ)')}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -117,13 +173,19 @@ export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseCl
           ))}
         </div>
 
-        {rows.map(row => {
+        {loading ? (
+          <p role="status">{t('Evaluating disclosure suppression rules…', 'የግላዊነት መደበቅ ሕጎች በመገምገም ላይ…')}</p>
+        ) : rows.length === 0 ? (
+          <div className="callout">
+            {t('No snapshot cohorts available to evaluate suppression yet.', 'መደበቅን ለመገምገም እስካሁን ምንም የቅጽበታዊ ሪፖርት ቡድን የለም።')}
+          </div>
+        ) : rows.map(row => {
           const val = displayValue(row)
           const suppressed = val === t('Insufficient sample', 'በቂ ናሙና የለም') || val === t('Withheld', 'ተይዟል')
           return (
             <article className="row-card" key={row.id}>
               <div className="row-card-head">
-                <strong>{am ? row.cohortAm : row.cohort}</strong>
+                <strong>{am && row.cohortAm ? row.cohortAm : row.cohort}</strong>
                 <span className={suppressed ? 'pill' : 'pill pill-accent'}>{val}</span>
               </div>
               <p>{surfaceLabel(surface)} · {suppressed

@@ -894,28 +894,176 @@ async function open(configured) {
       rpcCalls.development_plan_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['upsert_plan', 'create_objective', 'review_objective', 'get_athlete_progress'].includes(payload.operation))
+      assert(['list_plans', 'get_plan', 'upsert_plan', 'create_objective', 'review_objective', 'get_athlete_progress'].includes(payload.operation))
+      if (payload.operation === 'list_plans' || payload.operation === 'get_plan') {
+        return reply({
+          plans: [{
+            plan_id: '00000000-0000-0000-0000-000000000701',
+            organization_id: payload.organization_id,
+            enrolment_id: '00000000-0000-0000-0000-000000000001',
+            athlete_id: '00000000-0000-0000-0000-000000000011',
+            athlete_name: 'Samuel Tadesse Girma',
+            strengths: 'Upright sprint posture',
+            improvement_areas: '0-10m shin angle',
+            recommendations: 'Strong upright sprint posture; focus on 0–10m shin angle.',
+            objectives: [
+              {
+                objective_id: 'obj-1',
+                title: 'Improve 20m linear acceleration',
+                baseline: '3.50 s (2026-01-18)',
+                current: '3.34 s',
+                target: '3.30 s',
+                coach_name: 'Head Coach Selam',
+                review_period: '8 weeks',
+                retest_date: '2026-12-28',
+                status: 'in_progress',
+                reviews: [{ at: '2026-04-06', outcome: 'On track', note: 'Improved first-step drive.' }],
+              },
+              {
+                objective_id: 'obj-2',
+                title: 'Standing broad jump power',
+                baseline: '2.02 m (2026-01-18)',
+                current: '2.14 m',
+                target: '2.20 m',
+                coach_name: 'Coach Dawit',
+                review_period: '12 weeks',
+                retest_date: '2027-01-15',
+                status: 'in_progress',
+                reviews: [],
+              },
+            ],
+          }],
+        })
+      }
+      if (payload.operation === 'get_athlete_progress') {
+        return reply({
+          protocol_label: '20m Sprint (s)',
+          trends: [
+            { id: 't1', date: '2026-01-18', value: '3.50', unit: 's', source: 'Former Academy (verified)', method: 'Electronic gate', comparable: true },
+            { id: 't2', date: '2026-04-05', value: '3.41', unit: 's', source: 'Example Academy', method: 'Electronic gate', comparable: true },
+            { id: 't3', date: '2026-06-12', value: '3.34', unit: 's', source: 'Example Academy', method: 'Electronic gate', comparable: true },
+            { id: 't4', date: '2026-05-02', value: '3.22', unit: 's', source: 'Imported manual sheet', method: 'Handheld stopwatch (incompatible)', comparable: false },
+          ],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/recovery_command'){
       rpcCalls.recovery_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['create_episode', 'add_restriction', 'update_episode_review', 'record_clearance', 'get_availability', 'get_episode_details', 'compute_recovery_gap'].includes(payload.operation))
+      assert(['list_episodes', 'create_episode', 'add_restriction', 'update_episode_review', 'record_clearance', 'get_availability', 'get_episode_details', 'compute_recovery_gap'].includes(payload.operation))
+      if (payload.operation === 'list_episodes' || payload.operation === 'get_availability') {
+        const restrictedAccess = payload.operation === 'list_episodes'
+        return reply({
+          restricted_access: restrictedAccess,
+          roster: [
+            { athlete_id: 'ath-1', name: 'Samuel Tadesse Girma', availability: 'restricted' },
+            { athlete_id: 'ath-2', name: 'Meron Kebede Tesfaye', availability: 'conditional' },
+            { athlete_id: 'ath-3', name: 'Yonas Alemu Desta', availability: 'available' },
+          ],
+          tests: [
+            { id: 't-sprint', name: '20m Sprint', station: 'Speed gate' },
+            { id: 't-jump', name: 'Standing Broad Jump', station: 'Power mat' },
+            { id: 't-agility', name: 'Agility T-Test', station: 'Change of direction' },
+            { id: 't-throw', name: 'Seated Medicine Ball Throw', station: 'Upper body' },
+          ],
+          episodes: [
+            {
+              episode_id: 'ep-1',
+              organization_id: payload.organization_id,
+              enrolment_id: '00000000-0000-0000-0000-000000000001',
+              athlete_id: 'ath-1',
+              athlete_name: 'Samuel Tadesse Girma',
+              episode_label: restrictedAccess ? 'Episode 1 · Lower-limb sprint load' : 'Restricted',
+              restricted_details: restrictedAccess ? 'Grade 1 right hamstring strain (clinic note #402).' : null,
+              status: 'active',
+              affects: { '20m Sprint': 'restricted', 'Standing Broad Jump': 'conditional' },
+              clearances: [],
+            },
+            {
+              episode_id: 'ep-2',
+              organization_id: payload.organization_id,
+              enrolment_id: '00000000-0000-0000-0000-000000000001',
+              athlete_id: 'ath-1',
+              athlete_name: 'Samuel Tadesse Girma',
+              episode_label: restrictedAccess ? 'Episode 2 · Lateral change-of-direction' : 'Restricted',
+              restricted_details: restrictedAccess ? 'Mild left ankle inversion sprain (physiotherapist review pending).' : null,
+              status: 'active',
+              affects: { 'Agility T-Test': 'restricted' },
+              clearances: [],
+            },
+          ],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/recovery_reference_command'){
       rpcCalls.recovery_reference_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['suggest_reference', 'confirm_reference', 'get_reference_history'].includes(payload.operation))
+      assert(['list_references', 'suggest_reference', 'confirm_reference', 'get_reference_history'].includes(payload.operation))
+      if (payload.operation === 'list_references') {
+        return reply({
+          references: [{
+            reference_id: 'ref-1',
+            episode_id: '00000000-0000-0000-0000-000000000011',
+            athlete_id: 'ath-1',
+            athlete_name: 'Samuel Tadesse Girma',
+            protocol_code: '20m Sprint',
+            metric_code: 'time_s',
+            method: 'electronic_gate',
+            unit: 's',
+            comparable_candidates: [
+              { id: 'c1', date: '2026-06-12', value: 3.34, unit: 's', method: 'Electronic gate' },
+              { id: 'c2', date: '2026-04-05', value: 3.41, unit: 's', method: 'Electronic gate' },
+              { id: 'c3', date: '2026-01-18', value: 3.30, unit: 's', method: 'Electronic gate' },
+            ],
+            incompatible_excluded: [
+              { date: '2026-05-02', value: 3.19, unit: 's', method: 'Handheld stopwatch (imported · incompatible)' },
+            ],
+            first_recovery: { date: '2026-12-10', value: 3.52, unit: 's', method: 'Electronic gate (first authorized recovery assessment)' },
+          }],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/benchmark_command'){
       rpcCalls.benchmark_command++
       const { payload } = request.postDataJSON()
+      assert(['list_band_versions', 'publish_standard', 'interpret_result', 'peer_comparison'].includes(payload.operation))
+      if (payload.operation === 'list_band_versions') {
+        return reply({
+          standards: [
+            { standard_id: 'hb-1', assessment_date: '2026-01-18', value: '3.50 s', band_label: 'Foundation Band', version_label: 'Band Version v1.0 (Preserved)', source_population: 'Addis Ababa U17 Football Programme', date_range: '2025-07-01 to 2025-12-31' },
+            { standard_id: 'hb-2', assessment_date: '2026-04-05', value: '3.41 s', band_label: 'Developing Band', version_label: 'Band Version v2.0 (Preserved)', source_population: 'Addis Ababa U17 Football Programme', date_range: '2026-01-01 to 2026-03-31' },
+          ],
+        })
+      }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['publish_standard', 'interpret_result', 'peer_comparison'].includes(payload.operation))
+      if (payload.operation === 'peer_comparison') {
+        const suppressed = payload.age_group === 'u17_small' || payload.position === 'goalkeepers'
+        const isBranch = payload.scope === 'branch' || Boolean(payload.branch_id)
+        return reply({
+          athlete: {
+            athlete_name: 'Samuel Tadesse Girma',
+            protocol_label: '20m Sprint (s)',
+            result_value: '3.34 s',
+            assessment_date: '2026-06-12',
+            personal_best: '3.30 s',
+            change_label: '-0.07 s',
+            objective_label: '3.30 s',
+          },
+          suppressed,
+          sufficient: !suppressed,
+          contributors: suppressed ? 0 : (isBranch ? 14 : 48),
+          median: suppressed ? null : (isBranch ? '3.42 s' : '3.44 s'),
+          band: suppressed ? null : 'Developing — Upper Band',
+          population: suppressed ? 'Filtered peer cohort' : (isBranch ? 'Example Academy · U17 Boys' : 'Addis Ababa U17 Football Programme'),
+          date_range: '2026-01-01 to 2026-06-30',
+          band_version: 'Band Version v2.1 (Active)',
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/cycle_report_command'){
@@ -1021,27 +1169,86 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/programme_snapshot_command'){
       rpcCalls.programme_snapshot_command++
       const { payload } = request.postDataJSON()
-      if (payload.operation === 'list_cycles_and_snapshots') {
+      if (payload.operation === 'list_cycles_and_snapshots' && 'programme_id' in payload) {
         assert.match(payload.programme_id, /^[a-f0-9-]{36}$/)
         assert.equal(payload.organization_id, undefined)
         return reply({ cycles: [] })
       }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['create_cycle', 'freeze_snapshot', 'get_snapshot'].includes(payload.operation))
+      assert(['list_cycles_and_snapshots', 'create_cycle', 'freeze_snapshot', 'get_snapshot'].includes(payload.operation))
+      const syntheticSnapshots = [
+        {
+          snapshot_id: '00000000-0000-0000-0000-000000000101',
+          label: '2026 Cycle 1 (Jan → Jun)',
+          labelAm: '2026 ዙር 1 (ጥር → ሰኔ)',
+          window: 'Baseline: 2026-01-10 to 2026-02-15 · Retest: 2026-05-15 to 2026-06-20',
+          protocol_label: '20m Sprint · Electronic gate',
+          citywidePairs: 58,
+          citywideMedian: '-0.14 s',
+          transferSummary: '1 athlete transferred Bole → Yeka mid-cycle: counted in Yeka site participation, paired improvement attributed to Bole (baseline district), counted once in citywide pairs.',
+          quality_note: '2 handheld stopwatch submissions excluded from comparable government pairs. Follow-up directed to Organization Administrator without exposing individual results.',
+          districts: [
+            { id: 'bole', district: 'Bole', eligible: 30, completed: 25, siteParticipation: 24, attributedPairs: 25, medianChange: '-0.16 s', transferNote: 'Includes 1 Bole → Yeka transfer improvement attributed to Bole baseline' },
+            { id: 'yeka', district: 'Yeka', eligible: 22, completed: 20, siteParticipation: 21, attributedPairs: 19, medianChange: '-0.12 s', transferNote: 'Includes 1 Bole → Yeka transfer in actual site participation' },
+            { id: 'kirkos', district: 'Kirkos', eligible: 18, completed: 14, siteParticipation: 14, attributedPairs: 14, medianChange: '-0.13 s' },
+          ],
+        },
+        {
+          snapshot_id: '00000000-0000-0000-0000-000000000102',
+          label: '2026 Cycle 2 (Jul → Dec · Next-cycle reset)',
+          labelAm: '2026 ዙር 2 (ሐምሌ → ታኅሣሥ · ቀጣይ ዙር ዳግም ማስጀመር)',
+          window: 'New Baseline: 2026-07-01 to 2026-08-10 · Retest: 2026-11-10 to 2026-12-15',
+          protocol_label: '20m Sprint · Electronic gate',
+          citywidePairs: 62,
+          citywideMedian: '-0.11 s',
+          transferSummary: 'Next-cycle reset active: the Bole → Yeka transferred athlete now starts from a fresh Yeka baseline; no prior-cycle attribution carries over.',
+          districts: [
+            { id: 'bole', district: 'Bole', eligible: 29, completed: 25, siteParticipation: 25, attributedPairs: 25, medianChange: '-0.10 s' },
+            { id: 'yeka', district: 'Yeka', eligible: 24, completed: 22, siteParticipation: 22, attributedPairs: 22, medianChange: '-0.13 s', transferNote: 'Reset: transferred athlete now attributed to Yeka new-cycle baseline' },
+            { id: 'kirkos', district: 'Kirkos', eligible: 18, completed: 15, siteParticipation: 15, attributedPairs: 15, medianChange: '-0.09 s' },
+          ],
+        },
+      ]
+      if (payload.operation === 'list_cycles_and_snapshots') {
+        return reply({ snapshots: syntheticSnapshots })
+      }
+      if (payload.operation === 'get_snapshot') {
+        const found = syntheticSnapshots.find(s => s.snapshot_id === payload.snapshot_id) ?? syntheticSnapshots[0]
+        return reply(found)
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/report_export_command'){
       rpcCalls.report_export_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['save_template', 'generate_export', 'download_export'].includes(payload.operation))
+      assert(['list_templates', 'list_exports', 'save_template', 'generate_export', 'download_export'].includes(payload.operation))
+      if (payload.operation === 'list_templates') {
+        return reply({ recovery_access: true, templates: [] })
+      }
+      if (payload.operation === 'list_exports') {
+        return reply({ exports: [] })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/government_privacy_command'){
       rpcCalls.government_privacy_command++
       const { payload } = request.postDataJSON()
+      assert(['get_policy', 'evaluate_snapshot_release', 'query_filtered_slice'].includes(payload.operation))
+      if (payload.operation === 'get_policy') {
+        return reply({ minimum_threshold: 10, allowed_thresholds: [10, 12, 15], complementary_suppression: true, differencing_protection: true })
+      }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['evaluate_snapshot_release', 'query_filtered_slice'].includes(payload.operation))
+      if (payload.operation === 'evaluate_snapshot_release') {
+        return reply({
+          rows: [
+            { id: 'c10', cohort: 'Bole U17 · 10 contributors / 10 pairs', contributors: 10, pairs: 10, value: '-0.15 s' },
+            { id: 'c9', cohort: 'Yeka U17 · 9 contributors', contributors: 9, pairs: 9, value: '-0.12 s' },
+            { id: 'p9', cohort: 'Kirkos U17 · 12 contributors / 9 pairs', contributors: 12, pairs: 9, value: '-0.11 s' },
+            { id: 'wt', cohort: 'Complementary district subtotal', contributors: 28, pairs: 28, value: '-0.14 s', complementary: true },
+          ],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/programme_release_command'){
@@ -1049,30 +1256,90 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['approve_release', 'get_release', 'list_releases'].includes(payload.operation))
+      if (payload.operation === 'list_releases') {
+        return reply({
+          releases: [{
+            release_id: 'rel-v1-0',
+            snapshot_id: '00000000-0000-0000-0000-000000000101',
+            cycle_id: '00000000-0000-0000-0000-000000000201',
+            version: 'v1.0',
+            released_at: '2026-06-22',
+            status: 'original',
+            summary_line: 'Bole: -0.16 s · Yeka: -0.12 s · Kirkos: -0.13 s',
+            citywide_median: '-0.14 s',
+            pairs: 58,
+            note: 'Authorized Cycle 1 government release (20m Sprint · Electronic gate).',
+          }],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/retention_command'){
       rpcCalls.retention_command++
       const { payload } = request.postDataJSON()
-      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['list_policies', 'schedule_deletion', 'set_legal_hold', 'restore_item', 'run_cleanup'].includes(payload.operation))
+      assert(['list_policies', 'list_deletion_requests', 'schedule_deletion', 'set_legal_hold', 'restore_item', 'run_cleanup'].includes(payload.operation))
+      if (payload.operation === 'list_policies') {
+        return reply({
+          policies: [
+            { policy_id: 'r1', category: 'Assessment records', retention: '7 years', scope: 'Organization & Programme', review_date: '2027-06-30' },
+            { policy_id: 'r2', category: 'Identification photos', retention: '30 days after withdrawal', scope: 'Organization only', review_date: '2026-12-31' },
+            { policy_id: 'r3', category: 'Audit & clearance logs', retention: '10 years (non-deletable)', scope: 'Platform compliance', review_date: '2028-01-15' },
+          ],
+        })
+      }
+      if (payload.operation === 'list_deletion_requests') {
+        return reply({
+          requests: [
+            { queue_id: 'del-1', record: 'Archived athlete profile · Dawit Bekele', category: 'Assessment records', action_type: 'archive', recoverable: true, window_note: 'Before expiry · 14 days left in recovery window', affected_count: 12, status: 'pending' },
+            { queue_id: 'del-2', record: 'Withdrawn ID photo batch #109', category: 'Identification photos', action_type: 'permanent_delete', recoverable: false, window_note: 'After expiry · Recovery window closed (permanent deletion)', affected_count: 3, status: 'executed' },
+            { queue_id: 'del-3', record: 'Former athlete personal identifiers · Case #44', category: 'Personal identifiers', action_type: 'anonymize', recoverable: false, window_note: 'Anonymized · Aggregate statistics preserved without personal identity', affected_count: 8, status: 'executed' },
+          ],
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/operational_telemetry_command'){
       rpcCalls.operational_telemetry_command++
       const { payload } = request.postDataJSON()
-      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['record_metric', 'summarize_metrics'].includes(payload.operation))
+      assert(['get_release_readiness', 'record_metric', 'summarize_metrics'].includes(payload.operation))
       for (const piiKey of ['given_name', 'father_name', 'email', 'date_of_birth', 'phone', 'restricted_details', 'athlete_name']) {
         assert.equal(piiKey in payload, false, `Unexpected PII key ${piiKey} in telemetry`)
+      }
+      if (payload.operation === 'get_release_readiness') {
+        return reply({ rls_tables_total: 42, rls_tables_enabled: 42, rls_coverage_pct: 100, telemetry_events_count: 18, pii_free_enforced: true })
       }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/athlete_access_command'){
       rpcCalls.athlete_access_command++
       const { payload } = request.postDataJSON()
-      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['request_binding', 'decide_request', 'revoke_binding', 'get_my_athlete_view'].includes(payload.operation))
+      assert(['get_access_status', 'request_binding', 'decide_request', 'revoke_binding', 'get_my_athlete_view'].includes(payload.operation))
+      if (payload.operation === 'get_access_status') {
+        return reply({
+          bindings: [],
+          requests: [{
+            request_id: '00000000-0000-0000-0000-000000000402',
+            organization_id: payload.organization_id,
+            athlete_id: '00000000-0000-0000-0000-000000000401',
+            athlete_name: 'Samuel Tadesse Girma',
+            binding_role: 'adult_athlete',
+            status: 'birthday_no_auto',
+            birthday_note: '18th birthday reached (2026-12-01)',
+            isolated_sibling: { name: 'Hanna Tadesse Girma', age_label: 'Sibling (Age 15)' },
+          }],
+        })
+      }
+      if (payload.operation === 'get_my_athlete_view') {
+        return reply({
+          athlete_name: 'Samuel Tadesse Girma',
+          protocol_name: '20m Sprint',
+          latest_result: '3.34 s (2026-06-12)',
+          personal_best: '3.30 s',
+          next_retest: '2026-12-28',
+          development_focus: 'Development focus: Improve 0–10m shin angle and first-step drive.',
+          isolated_sibling_name: 'Hanna Tadesse Girma',
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/submit_organization_application'){

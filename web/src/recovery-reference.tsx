@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { CheckCircle2, Lock, Scale } from 'lucide-react'
+import { CheckCircle2, Lock, RefreshCw, Scale } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -12,50 +12,145 @@ interface ComparableResult {
   id: string
   date: string
   value: number
+  unit: string
   method: string
 }
 
-const allComparable: ComparableResult[] = [
-  { id: 'c1', date: '2026-06-12', value: 3.34, method: 'Electronic gate' },
-  { id: 'c2', date: '2026-04-05', value: 3.41, method: 'Electronic gate' },
-  { id: 'c3', date: '2026-01-18', value: 3.30, method: 'Electronic gate' },
-]
-
-const incompatibleImport = {
-  date: '2026-05-02',
-  value: 3.19,
-  method: 'Handheld stopwatch (imported · incompatible)',
+interface IncompatibleRecord {
+  date: string
+  value: number
+  unit: string
+  method: string
 }
 
-const firstRecovery = {
-  date: '2026-12-10',
-  value: 3.52,
-  method: 'Electronic gate (first authorized recovery assessment)',
+interface ReferenceRecord {
+  reference_id: string
+  episode_id: string
+  athlete_name: string
+  protocol_code: string
+  metric_code: string
+  method: string
+  unit: string
+  selected_type: string
+  confirmed_value: number | null
+  override_reason: string | null
+  comparable_candidates: ComparableResult[]
+  incompatible_excluded: IncompatibleRecord[]
+  first_recovery?: { date: string; value: number; unit: string; method: string } | null
+}
+
+function asString(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : v == null ? fallback : String(v)
+}
+
+function asNumber(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : Number(v)
+  return Number.isFinite(n) ? n : null
 }
 
 export default function RecoveryReference({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
+  const [references, setReferences] = useState<ReferenceRecord[]>([])
   const [validCount, setValidCount] = useState<ScenarioCount>(3)
   const [selected, setSelected] = useState<RefChoice>('median3')
   const [overrideReason, setOverrideReason] = useState('')
   const [confirmed, setConfirmed] = useState<{ choice: RefChoice; value: string; reason: string } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
   const [status, setStatus] = useState('')
 
-  useEffect(() => {
-    if (!api) return
-    void api.rpc('recovery_reference_command', {
-      payload: {
-        operation: 'suggest_reference',
-        organization_id: target.organization_id,
-        episode_id: '00000000-0000-0000-0000-000000000011',
-        protocol_code: 'sprint_20m',
-        metric_code: 'time_s',
-        method: 'electronic_gate',
-        higher_is_better: false
-      }
-    }).then(() => {})
-  }, [api, target.organization_id, validCount])
+  const activeRef = references[0] ?? null
 
+  const loadReferences = useCallback(async () => {
+    if (!api) {
+      setReferences([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setErrorMsg('')
+    try {
+      const { data, error } = await api.rpc('recovery_reference_command', {
+        payload: {
+          operation: 'list_references',
+          organization_id: target.organization_id,
+        }
+      })
+      if (error) {
+        setErrorMsg(error.message || t('Unable to load pre-injury references.', 'የቅድመ-ጉዳት ማጣቀሻዎችን መጫን አልተቻለም።'))
+        setReferences([])
+        return
+      }
+      const rawRefs = Array.isArray((data as { references?: unknown[] } | null)?.references)
+        ? (data as { references: Record<string, unknown>[] }).references
+        : []
+      const mapped: ReferenceRecord[] = rawRefs.map((r, idx) => {
+        const unit = asString(r.unit, 's')
+        const rawCandidates = Array.isArray(r.comparable_candidates) ? r.comparable_candidates as Record<string, unknown>[] : []
+        const rawIncompatible = Array.isArray(r.incompatible_excluded) ? r.incompatible_excluded as Record<string, unknown>[] : []
+        const fr = r.first_recovery && typeof r.first_recovery === 'object' ? r.first_recovery as Record<string, unknown> : null
+        return {
+          reference_id: asString(r.reference_id, `ref-${idx}`),
+          episode_id: asString(r.episode_id),
+          athlete_name: asString(r.athlete_name, 'Athlete'),
+          protocol_code: asString(r.protocol_code, 'sprint_20m'),
+          metric_code: asString(r.metric_code, 'time_s'),
+          method: asString(r.method, 'electronic_gate'),
+          unit,
+          selected_type: asString(r.selected_type),
+          confirmed_value: asNumber(r.confirmed_value),
+          override_reason: r.override_reason ? asString(r.override_reason) : null,
+          comparable_candidates: rawCandidates.map((c, i) => ({
+            id: asString(c.id ?? c.result_id, `c-${i}`),
+            date: asString(c.date ?? c.assessment_date).slice(0, 10) || '—',
+            value: asNumber(c.value ?? c.measured_value) ?? 0,
+            unit: asString(c.unit, unit),
+            method: asString(c.method, 'Electronic gate'),
+          })),
+          incompatible_excluded: rawIncompatible.map(inc => ({
+            date: asString(inc.date ?? inc.assessment_date).slice(0, 10) || '—',
+            value: asNumber(inc.value ?? inc.measured_value) ?? 0,
+            unit: asString(inc.unit, unit),
+            method: asString(inc.method, 'Incompatible'),
+          })),
+          first_recovery: fr ? {
+            date: asString(fr.date).slice(0, 10) || '—',
+            value: asNumber(fr.value) ?? 0,
+            unit: asString(fr.unit, unit),
+            method: asString(fr.method),
+          } : null,
+        }
+      })
+      setReferences(mapped)
+      if (mapped[0]?.episode_id) {
+        const suggestRes = await api.rpc('recovery_reference_command', {
+          payload: {
+            operation: 'suggest_reference',
+            organization_id: target.organization_id,
+            episode_id: mapped[0].episode_id,
+            protocol_code: mapped[0].protocol_code,
+            metric_code: mapped[0].metric_code,
+            method: mapped[0].method,
+            higher_is_better: false,
+          }
+        })
+        if (suggestRes.error) {
+          setErrorMsg(suggestRes.error.message || t('Unable to evaluate reference candidates.', 'የማጣቀሻ አማራጮችን መገምገም አልተቻለም።'))
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to load pre-injury references.', 'የቅድመ-ጉዳት ማጣቀሻዎችን መጫን አልተቻለም።'))
+    } finally {
+      setLoading(false)
+    }
+  }, [api, target.organization_id, am])
+
+  useEffect(() => {
+    void loadReferences()
+  }, [loadReferences])
+
+  const allComparable = activeRef?.comparable_candidates ?? []
   const qualifying = allComparable.slice(0, validCount)
   const latest = qualifying[0] ?? null
   const personalBest = qualifying.length > 0
@@ -66,19 +161,33 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
     : null
 
   const recommendedChoice: RefChoice | null = median3 ? 'median3' : latest ? 'latest' : null
+  const unit = activeRef?.unit ?? 's'
 
-  function switchScenario(count: ScenarioCount) {
+  async function switchScenario(count: ScenarioCount) {
     setValidCount(count)
     setConfirmed(null)
     setOverrideReason('')
     setStatus('')
     setSelected(count === 3 ? 'median3' : 'latest')
+    if (api && activeRef?.episode_id) {
+      await api.rpc('recovery_reference_command', {
+        payload: {
+          operation: 'suggest_reference',
+          organization_id: target.organization_id,
+          episode_id: activeRef.episode_id,
+          protocol_code: activeRef.protocol_code,
+          metric_code: activeRef.metric_code,
+          method: activeRef.method,
+          higher_is_better: false,
+        }
+      })
+    }
   }
 
   function choiceValue(c: RefChoice): string {
-    if (c === 'median3' && median3) return `${median3.value.toFixed(2)} s`
-    if (c === 'latest' && latest) return `${latest.value.toFixed(2)} s`
-    if (c === 'personal_best' && personalBest) return `${personalBest.value.toFixed(2)} s`
+    if (c === 'median3' && median3) return `${median3.value.toFixed(2)} ${unit}`
+    if (c === 'latest' && latest) return `${latest.value.toFixed(2)} ${unit}`
+    if (c === 'personal_best' && personalBest) return `${personalBest.value.toFixed(2)} ${unit}`
     return t('Unavailable', 'አይገኝም')
   }
 
@@ -88,58 +197,90 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
     return t('Personal Best (comparable)', 'የግል ምርጥ (ተነጻጻሪ)')
   }
 
-  function confirmReference() {
-    if (!recommendedChoice) return
+  async function confirmReference() {
+    if (!recommendedChoice || !activeRef) return
     const isOverride = selected !== recommendedChoice
     if (isOverride && !overrideReason.trim()) {
       setStatus(t('Override reason is required when selecting a non-recommended pre-injury reference.', 'የማይመከር የቅድመ-ጉዳት ማጣቀሻ ሲመረጥ የመቀየሪያ ምክንያት ያስፈልጋል።'))
       return
     }
-    const val = choiceValue(selected)
-    setConfirmed({
-      choice: selected,
-      value: val,
-      reason: isOverride ? overrideReason.trim() : t('Confirmed recommended reference', 'የተመከረው ማጣቀሻ ተረጋግጧል'),
-    })
-    setStatus(isOverride
-      ? t(`Confirmed alternative reference (${val}) with override reason. Personal Best remains visible.`, `አማራጭ ማጣቀሻ (${val}) ከምክንያት ጋር ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`)
-      : t(`Confirmed recommended reference (${val}). Personal Best remains visible.`, `የተመከረው ማጣቀሻ (${val}) ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`))
-    if (api) {
-      void api.rpc('recovery_reference_command', {
+    if (!api) {
+      setErrorMsg(t('Sign in with an active workspace to confirm a reference.', 'ማጣቀሻን ለማረጋገጥ በንቁ የሥራ ቦታ ይግቡ።'))
+      return
+    }
+    setSaving(true)
+    setErrorMsg('')
+    setStatus('')
+    try {
+      const { error } = await api.rpc('recovery_reference_command', {
         payload: {
           operation: 'confirm_reference',
           organization_id: target.organization_id,
-          episode_id: '00000000-0000-0000-0000-000000000011',
-          protocol_code: 'sprint_20m',
-          metric_code: 'time_s',
-          method: 'electronic_gate',
+          episode_id: activeRef.episode_id,
+          protocol_code: activeRef.protocol_code,
+          metric_code: activeRef.metric_code,
+          method: activeRef.method,
           selected_type: selected === 'median3' ? 'median' : selected === 'personal_best' ? 'best' : 'latest',
           override_reason: isOverride ? overrideReason.trim() : null,
-          request_id: crypto.randomUUID()
+          request_id: crypto.randomUUID(),
         }
-      }).then(() => {})
+      })
+      if (error) {
+        setErrorMsg(error.message || t('Unable to confirm pre-injury reference.', 'የቅድመ-ጉዳት ማጣቀሻን ማረጋገጥ አልተቻለም።'))
+        return
+      }
+      const val = choiceValue(selected)
+      setConfirmed({
+        choice: selected,
+        value: val,
+        reason: isOverride ? overrideReason.trim() : t('Confirmed recommended reference', 'የተመከረው ማጣቀሻ ተረጋግጧል'),
+      })
+      setStatus(isOverride
+        ? t(`Confirmed alternative reference (${val}) with override reason. Personal Best remains visible.`, `አማራጭ ማጣቀሻ (${val}) ከምክንያት ጋር ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`)
+        : t(`Confirmed recommended reference (${val}). Personal Best remains visible.`, `የተመከረው ማጣቀሻ (${val}) ተረጋግጧል። የግል ምርጥ እንደታየ ይቆያል።`))
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('Unable to confirm pre-injury reference.', 'የቅድመ-ጉዳት ማጣቀሻን ማረጋገጥ አልተቻለም።'))
+    } finally {
+      setSaving(false)
     }
   }
 
   return <>
-    <div className="segmented" role="group" aria-label={t('Comparable pre-injury result count', 'ተነጻጻሪ የቅድመ-ጉዳት ውጤት ብዛት')} style={{ marginBottom: '1rem' }}>
-      {([3, 2, 1, 0] as ScenarioCount[]).map(n => (
-        <button key={n} type="button" aria-pressed={validCount === n} onClick={() => switchScenario(n)}>
-          {validCount === n && <motion.span layoutId="ref-count-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {t(`${n} valid comparable`, `${n} ትክክለኛ ተነጻጻሪ`)}
+    {activeRef && (
+      <div className="segmented" role="group" aria-label={t('Comparable pre-injury result count', 'ተነጻጻሪ የቅድመ-ጉዳት ውጤት ብዛት')} style={{ marginBottom: '1rem' }}>
+        {([3, 2, 1, 0] as ScenarioCount[]).map(n => (
+          <button key={n} type="button" aria-pressed={validCount === n} onClick={() => void switchScenario(n)}>
+            {validCount === n && <motion.span layoutId="ref-count-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+            {t(`${n} valid comparable`, `${n} ትክክለኛ ተነጻጻሪ`)}
+          </button>
+        ))}
+      </div>
+    )}
+
+    {errorMsg && (
+      <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
+        <span>{errorMsg}</span>
+        <button type="button" className="secondary" onClick={() => void loadReferences()} style={{ marginLeft: '0.75rem' }}>
+          <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
         </button>
-      ))}
-    </div>
+      </div>
+    )}
 
     <div className="split-layout">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Coach-confirmed pre-injury reference', 'በአሰልጣኝ የተረጋገጠ የቅድመ-ጉዳት ማጣቀሻ')}</h2>
-          <span className="pill"><Scale aria-hidden="true"/> 20m Sprint (s) · {target.organization_name}</span>
+          <span className="pill"><Scale aria-hidden="true"/> {activeRef ? `${activeRef.protocol_code} (${unit}) · ${target.organization_name}` : target.organization_name}</span>
         </div>
         <p>{t('Select a comparable pre-injury reference for recovery tracking. Incompatible imported results are excluded automatically.', 'ለማገገሚያ ክትትል ተነጻጻሪ የቅድመ-ጉዳት ማጣቀሻ ይምረጡ። የማይጣጣሙ የገቡ ውጤቶች በራስ-ሰር ይገለላሉ።')}</p>
 
-        {validCount === 0 ? (
+        {loading ? (
+          <p role="status">{t('Loading pre-injury references…', 'የቅድመ-ጉዳት ማጣቀሻዎች በመጫን ላይ…')}</p>
+        ) : !activeRef ? (
+          <div className="callout">
+            {t('No active recovery episodes require a pre-injury reference right now.', 'በአሁኑ ጊዜ የቅድመ-ጉዳት ማጣቀሻ የሚያስፈልገው ንቁ የማገገሚያ ክስተት የለም።')}
+          </div>
+        ) : qualifying.length === 0 ? (
           <div className="setup-step">
             <h3>{t('No comparable pre-injury results', 'ምንም ተነጻጻሪ የቅድመ-ጉዳት ውጤት የለም')}</h3>
             <div className="row-card">
@@ -147,7 +288,11 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
                 <strong>{t('Pre-injury gap', 'የቅድመ-ጉዳት ልዩነት')}</strong>
                 <span className="pill">{t('Unavailable', 'አይገኝም')}</span>
               </div>
-              <p>{t('Tracking progress from first authorized recovery assessment:', 'እድገት ከመጀመሪያው የተፈቀደ የማገገሚያ ምዘና ይከታተላል፦')} <strong>{firstRecovery.value.toFixed(2)} s</strong> ({firstRecovery.date})</p>
+              {activeRef.first_recovery ? (
+                <p>{t('Tracking progress from first authorized recovery assessment:', 'እድገት ከመጀመሪያው የተፈቀደ የማገገሚያ ምዘና ይከታተላል፦')} <strong>{activeRef.first_recovery.value.toFixed(2)} {activeRef.first_recovery.unit}</strong> ({activeRef.first_recovery.date})</p>
+              ) : (
+                <p>{t('Tracking progress from first authorized recovery assessment once recorded.', 'እድገት ከመጀመሪያው የተፈቀደ የማገገሚያ ምዘና ሲመዘገብ ይከታተላል።')}</p>
+              )}
             </div>
           </div>
         ) : (
@@ -157,7 +302,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             {median3 && (
               <div className="row-card">
                 <div className="row-card-head">
-                  <strong>{choiceLabel('median3')} · {median3.value.toFixed(2)} s</strong>
+                  <strong>{choiceLabel('median3')} · {median3.value.toFixed(2)} {unit}</strong>
                   <span className="pill pill-accent">{t('Recommended', 'የሚመከር')}</span>
                 </div>
                 <div className="actions">
@@ -171,7 +316,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             {latest && (
               <div className="row-card">
                 <div className="row-card-head">
-                  <strong>{choiceLabel('latest')} · {latest.value.toFixed(2)} s</strong>
+                  <strong>{choiceLabel('latest')} · {latest.value.toFixed(2)} {unit}</strong>
                   {recommendedChoice === 'latest' && <span className="pill pill-accent">{t('Recommended', 'የሚመከር')}</span>}
                 </div>
                 <p>{latest.date} · {latest.method}</p>
@@ -186,7 +331,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             {personalBest && (
               <div className="row-card">
                 <div className="row-card-head">
-                  <strong>{choiceLabel('personal_best')} · {personalBest.value.toFixed(2)} s</strong>
+                  <strong>{choiceLabel('personal_best')} · {personalBest.value.toFixed(2)} {unit}</strong>
                   <span className="pill">{t('Always visible', 'ሁልጊዜ የሚታይ')}</span>
                 </div>
                 <p>{personalBest.date} · {personalBest.method}</p>
@@ -203,13 +348,13 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
                 <input
                   value={overrideReason}
                   onChange={e => setOverrideReason(e.target.value)}
-                  placeholder={t('Athlete peaked on 2026-01-18 before minor fatigue block', 'አትሌቱ ከቀላል ድካም በፊት በ2026-01-18 ከፍተኛ ውጤት አስመዝግቧል')}
+                  placeholder={t('Explain why the alternative reference is selected', 'አማራጭ ማጣቀሻ ለምን እንደተመረጠ ያብራሩ')}
                 />
               </label>
             )}
 
             <div className="actions">
-              <button type="button" className="primary" onClick={confirmReference}>
+              <button type="button" className="primary" disabled={saving} onClick={() => void confirmReference()}>
                 <CheckCircle2 aria-hidden="true"/>
                 {selected === recommendedChoice
                   ? t('Confirm recommended reference', 'የተመከረውን ማጣቀሻ አረጋግጥ')
@@ -224,7 +369,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
         {confirmed && (
           <div className="callout">
             <CheckCircle2 aria-hidden="true"/> {t('Confirmed reference', 'የተረጋገጠ ማጣቀሻ')}: <strong>{choiceLabel(confirmed.choice)} ({confirmed.value})</strong> — {confirmed.reason}.
-            {personalBest && <> · {t('Personal Best retained', 'የግል ምርጥ እንደተጠበቀ ነው')}: <strong>{personalBest.value.toFixed(2)} s</strong></>}
+            {personalBest && <> · {t('Personal Best retained', 'የግል ምርጥ እንደተጠበቀ ነው')}: <strong>{personalBest.value.toFixed(2)} {unit}</strong></>}
           </div>
         )}
       </section>
@@ -242,7 +387,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
           ) : qualifying.map(r => (
             <div className="row-card" key={r.id}>
               <div className="row-card-head">
-                <strong>{r.date} · {r.value.toFixed(2)} s</strong>
+                <strong>{r.date} · {r.value.toFixed(2)} {r.unit}</strong>
                 <span className="pill pill-accent">{r.method}</span>
               </div>
             </div>
@@ -251,9 +396,13 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
 
         <div className="setup-step">
           <h3>{t('Excluded incompatible imported result', 'የተገለለ የማይጣጣም የገባ ውጤት')}</h3>
-          <div className="callout">
-            <Lock aria-hidden="true"/> {incompatibleImport.date} · <strong>{incompatibleImport.value.toFixed(2)} s</strong> — {incompatibleImport.method}. {t('Excluded from Latest, Personal Best and Median of 3 calculations.', 'ከቅርብ ጊዜ፣ ከግል ምርጥ እና ከ3ቱ መካከለኛ ስሌቶች ተገሏል።')}
-          </div>
+          {!activeRef || activeRef.incompatible_excluded.length === 0 ? (
+            <p>{t('No incompatible imported results excluded for this episode.', 'ለዚህ ክስተት የተገለለ የማይጣጣም የገባ ውጤት የለም።')}</p>
+          ) : activeRef.incompatible_excluded.map((inc, idx) => (
+            <div className="callout" key={idx}>
+              <Lock aria-hidden="true"/> {inc.date} · <strong>{inc.value.toFixed(2)} {inc.unit}</strong> — {inc.method}. {t('Excluded from Latest, Personal Best and Median of 3 calculations.', 'ከቅርብ ጊዜ፣ ከግል ምርጥ እና ከ3ቱ መካከለኛ ስሌቶች ተገሏል።')}
+            </div>
+          ))}
         </div>
       </section>
     </div>
