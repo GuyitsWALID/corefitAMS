@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CloudDownload, RefreshCw, ShieldAlert, Wifi, WifiOff } from 'lucide-react'
 import { tr } from './i18n'
+import { loadOfflineChanges, saveOfflineChanges } from './offline-db'
 import type { AthleteAttendance } from './assessment-events'
 
 type SyncState = 'saved_device' | 'syncing' | 'synced' | 'conflict' | 'rejected'
@@ -33,6 +34,7 @@ export default function OfflineCapture({
   const athleteNames = roster && roster.length
     ? roster.map(r => r.name)
     : ['Abebe Tilahun Kebede', 'Samuel Tadesse Girma', 'Meron Kebede Tesfaye']
+  const scopeKey = `${orgId ?? 'default'}:${eventId ?? 'active'}`
   const [prepared, setPrepared] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
@@ -41,6 +43,32 @@ export default function OfflineCapture({
   const [concern, setConcern] = useState('')
   const [changes, setChanges] = useState<OfflineChange[]>([])
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void loadOfflineChanges(scopeKey).then(stored => {
+      if (!active || stored.length === 0) return
+      setChanges(stored.map(s => ({
+        id: s.id,
+        request_id: s.request_id,
+        athlete: s.athlete,
+        detail: s.detail,
+        relayed: s.relayed,
+        state: s.state,
+        reason: s.reason,
+      })))
+    })
+    return () => { active = false }
+  }, [scopeKey])
+
+  function persistChanges(next: OfflineChange[]) {
+    setChanges(next)
+    const now = new Date().toISOString()
+    void saveOfflineChanges(
+      scopeKey,
+      next.map(c => ({ ...c, scopeKey, updated_at: now }))
+    )
+  }
 
   const pendingCount = changes.filter(c => c.state === 'saved_device' || c.state === 'syncing').length
 
@@ -82,7 +110,7 @@ export default function OfflineCapture({
       relayed: !offline,
       state: offline ? 'saved_device' : 'synced',
     }
-    setChanges(list => [entry, ...list])
+    persistChanges([entry, ...changes])
     setConcern('')
     setStatus(offline
       ? t('Saved on this device. Local drafts are not visible to the lead until synced and eligibility is rechecked.', 'በዚህ መሣሪያ ላይ ተቀምጧል። ረቂቆች እስኪመሳሰሉ እና ብቁነት እንደገና እስኪረጋገጥ ለመሪው አይታዩም።')
@@ -120,7 +148,7 @@ export default function OfflineCapture({
       for (const item of toSync) results.set(item.id, { state: 'synced' })
     }
 
-    setChanges(list => list.map(c => {
+    const updatedList = changes.map(c => {
       const outcome = results.get(c.id)
       if (!outcome) return c
       return {
@@ -129,7 +157,8 @@ export default function OfflineCapture({
         relayed: outcome.state === 'synced',
         reason: outcome.reason,
       }
-    }))
+    })
+    persistChanges(updatedList)
     setRefreshedAt(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
     setStale(false)
     const rejectedCount = [...results.values()].filter(r => r.state === 'rejected').length

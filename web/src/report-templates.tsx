@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Download, FileSpreadsheet, FileText, Lock, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
+import { downloadReportExcel, downloadReportPdf } from './report-download'
 import type { WorkspaceAssignment } from './workspace'
 
 type TemplateId = 'individual' | 'team' | 'event' | 'recovery' | 'organization' | 'government'
@@ -211,9 +212,32 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
       const leakNote = recoveryAccess
         ? t('Authorized sections included.', 'የተፈቀዱ ክፍሎች ተካትተዋል።')
         : t('Private recovery sections, chart sources and hidden cells excluded (0 unauthorized fields).', 'የግል ማገገሚያ ክፍሎች፣ የገበታ ምንጮች እና የተደበቁ ሕዋሳት ተገለዋል (0 ያልተፈቀዱ መስኮች)።')
+      const downloadPayload = {
+        fileBaseName: `${activeTemplate.id}-${period}`,
+        title: `${activeTemplate.name} Report`,
+        subtitle: `Period: ${period}`,
+        organizationOrProgramme: target.organization_name,
+        methodologyNotes: [
+          leakNote,
+          'Only authorized sections and server-validated aggregates are included.',
+        ],
+        sections: [
+          {
+            heading: 'Authorized Report Sections',
+            columns: ['Section', 'Status'],
+            rows: includedSections.map(s => [
+              s.label,
+              s.mandatory ? 'Mandatory (Locked)' : 'Included',
+            ]),
+          },
+        ],
+      }
+      const downloadedFile = format === 'PDF'
+        ? await downloadReportPdf(downloadPayload)
+        : await downloadReportExcel(downloadPayload)
       setExportStatus(t(
-        `Exported ${format} · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
-        `${format} ተልኳል · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
+        `Exported ${format} (${downloadedFile}) · ${activeTemplate.name} (${period}) · Sections: ${sectionNames}. ${leakNote}`,
+        `${format} ተልኳል (${downloadedFile}) · ${activeTemplate.nameAm} (${period}) · ክፍሎች፦ ${sectionNames}። ${leakNote}`
       ))
       const expRes = await api.rpc('report_export_command', {
         payload: {

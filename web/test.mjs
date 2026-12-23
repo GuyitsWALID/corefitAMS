@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { build } from 'vite'
@@ -78,7 +78,8 @@ const rpcCalls = {
   system_outlook_command: 0,
   platform_user_command: 0,
   audit_log_command: 0,
-  system_health_command: 0
+  system_health_command: 0,
+  storage_media_command: 0
 }
 const applications = []
 const disputedCases = []
@@ -339,7 +340,7 @@ async function open(configured) {
       rpcCalls.consent_evidence_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['list_consents', 'get_athlete_consents', 'record_consent', 'check_consent', 'request_photo_replacement', 'approve_photo_replacement', 'place_evidence_hold'].includes(payload.operation))
+      assert(['list_consents', 'get_athlete_consents', 'record_consent', 'check_consent', 'request_photo_replacement', 'approve_photo_replacement', 'place_evidence_hold', 'verify_and_purge_id'].includes(payload.operation))
       if (payload.operation === 'list_consents' || payload.operation === 'get_athlete_consents') {
         return reply({ consents: [], photo_replacements: [], evidence_files: [] })
       }
@@ -1073,7 +1074,7 @@ async function open(configured) {
       if ('athlete_id' in payload || payload.include_identities === true) {
         return reply({ code: 'PT403', message: 'forbidden' }, 403)
       }
-      assert(['monitor_cycle', 'preview_release', 'approve_release', 'list_releases', 'get_release'].includes(payload.operation))
+      assert(['monitor_cycle', 'preview_release', 'approve_release', 'list_releases', 'get_release', 'export_release'].includes(payload.operation))
       if (payload.operation === 'list_releases') {
         const list = cp6Releases.filter(r =>
           r.cycle_id === payload.cycle_id &&
@@ -1309,6 +1310,22 @@ async function open(configured) {
         return reply({ rls_tables_total: 42, rls_tables_enabled: 42, rls_coverage_pct: 100, telemetry_events_count: 18, pii_free_enforced: true })
       }
       return reply({ ok: true, operation: payload.operation })
+    }
+    if(pathname==='/rest/v1/rpc/storage_media_command'){
+      rpcCalls.storage_media_command++
+      const { payload } = request.postDataJSON()
+      assert(['prepare_upload', 'confirm_upload', 'list_athlete_media', 'queue_purge'].includes(payload.operation))
+      const bucket = payload.bucket || (payload.purpose === 'school_id' || payload.purpose === 'government_id' ? 'id-verification-temp' : payload.purpose === 'consent_form' || payload.purpose === 'assent_form' ? 'consent-evidence' : 'athlete-photos')
+      const storage_object_id = payload.storage_object_id || crypto.randomUUID()
+      const object_path = payload.object_path || `${payload.organization_id}/${payload.athlete_id || 'pending'}/${payload.purpose || 'profile_photo'}/${storage_object_id}.png`
+      const file_ref = `${bucket}/${object_path}`
+      return reply({ ok: true, storage_object_id, bucket, object_path, file_ref, upsert: false, status: payload.operation === 'confirm_upload' ? 'confirmed' : 'pending' })
+    }
+    if(pathname.startsWith('/storage/v1/object/sign/')){
+      return reply({ signedURL: '/object/sign/athlete-photos/signed-preview.png?token=synthetic-signed' })
+    }
+    if(pathname.startsWith('/storage/v1/object/')){
+      return reply({ Key: pathname.replace('/storage/v1/object/', ''), Id: crypto.randomUUID() })
     }
     if(pathname==='/rest/v1/rpc/athlete_access_command'){
       rpcCalls.athlete_access_command++
@@ -2214,7 +2231,7 @@ try {
   await see('Saved on this device')
   await click('Go online')
   await click('Sync pending changes')
-  await page.getByText(/Relayed to lead across stations/).waitFor()
+  await page.getByText(/Relayed to lead across stations/).first().waitFor()
   await page.getByRole('radio',{name:'Switch to Amharic'}).click()
   await page.getByText(/ከመስመር ውጭ እና ዝግጁነት/).waitFor()
   await page.getByRole('radio',{name:'Switch to English'}).click()
@@ -2248,6 +2265,55 @@ try {
   await see('Verified transition')
   await see('3.34 s (2026-06-12)')
   console.log('Stage 10.1 Phase 2 athlete read-only summary, sibling isolation, birthday without auto-access, rejected request and verified transition passed')
+
+  // Sprint 2 (13.1-13.3): Private Storage upload/signed preview/ID purge, real PDF/Excel downloads, and IndexedDB offline persistence + SW
+  assert(existsSync(new URL('./dist/sw.js', import.meta.url)), 'Service worker dist/sw.js was not emitted into build output')
+  await page.locator('aside').getByRole('button',{name:'Athletes'}).click()
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=', 'base64')
+  await page.getByLabel('Upload profile photo').setInputFiles({ name: 'athlete-id.png', mimeType: 'image/png', buffer: tinyPng })
+  await page.getByText(/Signed preview ready/).waitFor()
+  await page.getByLabel('Given name').fill('Abebe')
+  await page.getByLabel("Father's name", { exact: true }).fill('Tilahun')
+  await page.getByLabel("Grandfather's name", { exact: true }).fill('Kebede')
+  await click('Create athlete enrolment')
+  await click('Photo declined')
+  assert.equal(await page.getByLabel('Upload profile photo').count(), 0)
+  await click('Consent & Photo')
+  await page.getByLabel('Upload consent or temporary ID document').setInputFiles({ name: 'temp-id-card.png', mimeType: 'image/png', buffer: tinyPng })
+  await page.getByText(/Temporary ID on file/).waitFor()
+  await click('Verify & purge temporary ID')
+  await page.getByText(/temporary ID document purged/i).waitFor()
+  assert.equal(await page.getByText(/Temporary ID on file/).count(), 0)
+  assert(rpcCalls.storage_media_command >= 4, 'storage_media_command RPC was not called for private upload & signed URL')
+
+  // 13.2: Real binary .pdf and .xlsx download triggers
+  await page.locator('aside').getByRole('button',{name:'Programme Reports'}).click()
+  const pdfDownloadPromise = page.waitForEvent('download')
+  await click('Download PDF')
+  const pdfDownload = await pdfDownloadPromise
+  assert(pdfDownload.suggestedFilename().endsWith('.pdf'), `Expected .pdf download, got ${pdfDownload.suggestedFilename()}`)
+  await click('Report templates')
+  await click('Recovery access: Removed')
+  const xlsxDownloadPromise = page.waitForEvent('download')
+  await click('Export Excel')
+  const xlsxDownload = await xlsxDownloadPromise
+  assert(xlsxDownload.suggestedFilename().endsWith('.xlsx'), `Expected .xlsx download, got ${xlsxDownload.suggestedFilename()}`)
+
+  // 13.3: IndexedDB offline queue survives full page.reload() and syncs idempotently on reconnect
+  await page.locator('aside').getByRole('button',{name:'Events & Capture'}).click()
+  await click('Offline & readiness')
+  await click('Simulate offline')
+  await page.getByLabel('Concern or deferral reason').fill('IndexedDB reload persistence test deferral')
+  await click('Record deferral')
+  await see('Saved on this device')
+  await page.reload()
+  await page.locator('aside').getByRole('button',{name:'Events & Capture'}).click()
+  await click('Offline & readiness')
+  await page.getByText(/IndexedDB reload persistence test deferral/).waitFor()
+  await see('Saved on this device')
+  await click('Sync pending changes')
+  await page.getByText(/Relayed to lead across stations/).first().waitFor()
+  console.log('Sprint 2 (13.1-13.3) private Storage upload/signed preview/ID purge, real PDF/Excel downloads, and IndexedDB offline reload persistence + SW passed')
   await page.locator('aside').getByRole('button',{name:'Org Outlook & Talent ID'}).click()
   await page.getByRole('heading',{name:'Org Outlook & Talent ID',level:1}).waitFor()
   await see('Insufficient sample')

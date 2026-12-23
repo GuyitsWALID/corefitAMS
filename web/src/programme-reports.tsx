@@ -1,8 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { AlertTriangle, ArrowRightLeft, BarChart3, Building2, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ArrowRightLeft, BarChart3, Building2, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
+import { downloadReportExcel, downloadReportPdf } from './report-download'
 import type { WorkspaceAssignment } from './workspace'
 
 const ReportTemplates = lazy(() => import('./report-templates'))
@@ -97,6 +98,8 @@ export default function ProgrammeReports({
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string>('')
   const [selectedDistrict, setSelectedDistrict] = useState<string>('')
   const [loading, setLoading] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadStatus, setDownloadStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
   const loadSnapshots = useCallback(async () => {
@@ -281,6 +284,67 @@ export default function ProgrammeReports({
                   <span className="pill pill-accent">{t(`${activeCycle.citywidePairs} individual pairs`, `${activeCycle.citywidePairs} የግል ጥንዶች`)}</span>
                 </div>
                 <p>{t('Computed directly from individual valid pairs (one citywide pair per athlete and test), never from averaging district medians.', 'በቀጥታ ከግል ትክክለኛ ጥንዶች የተሰላ (ለእያንዳንዱ አትሌት እና ሙከራ አንድ ከተማ አቀፍ ጥንድ)፤ የክፍለ ከተማ መካከለኛዎችን በማማከል አይደለም።')}</p>
+                <div className="actions" style={{ marginTop: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={downloading}
+                    onClick={async () => {
+                      setDownloading(true)
+                      const file = await downloadReportPdf({
+                        fileBaseName: `programme-snapshot-${activeCycle.snapshot_id}`,
+                        title: activeCycle.label,
+                        subtitle: activeCycle.window,
+                        organizationOrProgramme: target.organization_name,
+                        methodologyNotes: [
+                          activeCycle.transferSummary || 'Individual valid pairs attributed to baseline district.',
+                          activeCycle.qualityNote || 'Aggregate-only quality checks; no individual scores exposed.',
+                        ],
+                        sections: [
+                          {
+                            heading: 'District Coverage & Paired Change',
+                            columns: ['District', 'Eligible', 'Completed', 'Attributed Pairs', 'Median Change'],
+                            rows: districts.map(d => [d.district, d.eligible, d.completed, d.attributedPairs, d.medianChange]),
+                          },
+                        ],
+                      })
+                      setDownloading(false)
+                      setDownloadStatus(t(`Downloaded ${file}`, `${file} ወርዷል`))
+                    }}
+                  >
+                    <FileText aria-hidden="true"/>{t('Download PDF', 'PDF አውርድ')}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={downloading}
+                    onClick={async () => {
+                      setDownloading(true)
+                      const file = await downloadReportExcel({
+                        fileBaseName: `programme-snapshot-${activeCycle.snapshot_id}`,
+                        title: activeCycle.label,
+                        subtitle: activeCycle.window,
+                        organizationOrProgramme: target.organization_name,
+                        methodologyNotes: [
+                          activeCycle.transferSummary || 'Individual valid pairs attributed to baseline district.',
+                          activeCycle.qualityNote || 'Aggregate-only quality checks; no individual scores exposed.',
+                        ],
+                        sections: [
+                          {
+                            heading: 'District Coverage',
+                            columns: ['District', 'Eligible', 'Completed', 'Attributed Pairs', 'Median Change'],
+                            rows: districts.map(d => [d.district, d.eligible, d.completed, d.attributedPairs, d.medianChange]),
+                          },
+                        ],
+                      })
+                      setDownloading(false)
+                      setDownloadStatus(t(`Downloaded ${file}`, `${file} ወርዷል`))
+                    }}
+                  >
+                    <FileSpreadsheet aria-hidden="true"/>{t('Download Excel', 'Excel አውርድ')}
+                  </button>
+                </div>
+                {downloadStatus && <p role="status" style={{ marginTop: '0.5rem' }}>{downloadStatus}</p>}
               </div>
             </div>
 

@@ -6,6 +6,7 @@ import { EthiopianDatePicker as EnglishPicker } from 'virtual:english-picker'
 import { GregorianDatePicker } from '@/components/ui/gregorian-date-picker'
 import { Camera, CheckCircle2, GitMerge, RefreshCw, Search, ShieldAlert, UserCheck, UserRound, UserRoundPlus } from 'lucide-react'
 import { tr } from './i18n'
+import { uploadPrivateMedia } from './storage-media'
 import type { IdentityState, ProvisionalAttempt } from './identity-cases'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
@@ -104,6 +105,9 @@ export default function Athletes({ api, account, target, canRegister = true, am,
   const [dob, setDob] = useState('2012-05-10')
   const [photoMode, setPhotoMode] = useState<'granted' | 'declined'>('granted')
   const [photoFile, setPhotoFile] = useState('')
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoUploadError, setPhotoUploadError] = useState('')
   const [exceptionMethod, setExceptionMethod] = useState('In-person guardian verification')
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
@@ -330,6 +334,8 @@ export default function Athletes({ api, account, target, canRegister = true, am,
     setGrandfatherName('')
     setLookupCode('')
     setPhotoFile('')
+    setPhotoPreviewUrl(null)
+    setPhotoUploadError('')
     setLookup({ kind: 'idle' })
   }
 
@@ -565,6 +571,49 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                   <p>{t('Collected only with explicit permission. JPG or PNG.', 'በግልጽ ፈቃድ ብቻ ይሰበሰባል። JPG ወይም PNG።')}</p>
                 </div>
               </div>
+              <label>{t('Upload profile photo', 'የመገለጫ ፎቶ ይጫኑ')}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label={t('Upload profile photo', 'የመገለጫ ፎቶ ይጫኑ')}
+                  disabled={photoUploading}
+                  onChange={async e => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setPhotoUploadError('')
+                    if (!api) {
+                      setPhotoFile(file.name)
+                      return
+                    }
+                    setPhotoUploading(true)
+                    const res = await uploadPrivateMedia(api, {
+                      organizationId: target.organization_id,
+                      kind: 'athlete_photo',
+                      file,
+                    })
+                    setPhotoUploading(false)
+                    if (res.error || !res.data) {
+                      setPhotoUploadError(res.error ?? t('Could not upload photo.', 'ፎቶውን መጫን አልተቻለም።'))
+                      return
+                    }
+                    setPhotoFile(res.data.objectPath)
+                    setPhotoPreviewUrl(res.data.signedUrl)
+                    setStatus(t('Profile photo uploaded privately.', 'የመገለጫ ፎቶ በግል ተጭኗል።'))
+                  }}
+                />
+              </label>
+              {photoUploading && <p role="status">{t('Uploading photo to private storage…', 'ፎቶ ወደ ግል ማከማቻ በመጫን ላይ…')}</p>}
+              {photoUploadError && <p role="alert">{photoUploadError}</p>}
+              {photoPreviewUrl && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', margin: '0.5rem 0' }}>
+                  <img
+                    src={photoPreviewUrl}
+                    alt={t('Signed athlete photo preview', 'የተፈረመ የአትሌት ፎቶ ቅድመ እይታ')}
+                    style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover', border: '1px solid var(--border)' }}
+                  />
+                  <span className="pill pill-accent">{t('Signed preview ready', 'የተፈረመ ቅድመ እይታ ዝግጁ ነው')}</span>
+                </div>
+              )}
               <label>{t('Profile photo filename', 'የመገለጫ ፎቶ ፋይል ስም')}
                 <input placeholder="athlete-photo.jpg" value={photoFile} onChange={e => setPhotoFile(e.target.value)}/>
               </label>

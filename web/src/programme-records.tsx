@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { AlertTriangle, BarChart3, Building2, CheckCircle2, History, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, BarChart3, Building2, CheckCircle2, FileSpreadsheet, FileText, History, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
+import { downloadReportExcel, downloadReportPdf } from './report-download'
 import { isId } from './workspace'
 
 export type Problem = 'selection' | 'denied' | 'failed' | 'suppressed'
@@ -708,6 +709,112 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
                     {isReplacement
                       ? t(`Issue replacement release ${nextLabel}`, `ምትክ ልቀት ${nextLabel} አውጣ`)
                       : t(`Approve official release ${nextLabel}`, `ኦፊሴላዊ ልቀት ${nextLabel} አጽድቅ`)}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    style={{ minHeight: 44 }}
+                    disabled={busy}
+                    onClick={async () => {
+                      const versionLabel = releases[0]?.version_label ?? monitor.latest_release?.version_label ?? nextLabel
+                      const exportRes = await api.rpc('cycle_report_command', {
+                        payload: {
+                          operation: 'export_release',
+                          programme_id: programmeId,
+                          cycle_id: monitor.cycle_id,
+                          protocol_version_id: monitor.protocol_version_id || undefined,
+                          release_id: releases[0]?.release_id ?? undefined,
+                          format: 'pdf',
+                        }
+                      })
+                      const srv = (!exportRes.error && exportRes.data && typeof exportRes.data === 'object')
+                        ? exportRes.data as Record<string, unknown>
+                        : null
+                      const rows = Array.isArray(srv?.rows)
+                        ? (srv.rows as Array<Array<string | number>>)
+                        : (monitor.districts ?? []).map(d => {
+                            const baseLabel = cellSuppressionLabel(d.baseline, t) ?? (d.baseline?.median != null ? `${d.baseline.median}` : '—')
+                            const pairedLabel = cellSuppressionLabel(d.paired, t) ?? (d.paired?.median_change != null ? `${d.paired.median_change}` : '—')
+                            return [d.district, baseLabel, pairedLabel, d.attribution_note ?? '—']
+                          })
+                      const columns = Array.isArray(srv?.headers)
+                        ? (srv.headers as string[])
+                        : ['District', 'Baseline', 'Paired Change', 'Attribution']
+                      const filename = await downloadReportPdf({
+                        fileBaseName: typeof srv?.file_name === 'string' ? srv.file_name.replace(/\.pdf$/i, '') : `government-release-${monitor.title}-${versionLabel}`,
+                        title: typeof srv?.title === 'string' ? srv.title : `${monitor.title} · Government Aggregate Release`,
+                        subtitle: typeof srv?.subtitle === 'string' ? srv.subtitle : `${monitor.protocol_name_en ?? 'Approved Protocol'} · Minimum contributors: ${minimum}`,
+                        versionLabel: typeof srv?.release_version === 'string' ? srv.release_version : versionLabel,
+                        organizationOrProgramme: `Programme ${programmeId.slice(0, 8)}`,
+                        methodologyNotes: [
+                          typeof srv?.methodology_note === 'string' ? srv.methodology_note : `Disclosure threshold: minimum ${minimum} distinct contributors enforced server-side.`,
+                          'Suppressed statistics are rendered strictly as Insufficient sample or Withheld — never zero or underlying counts.',
+                        ],
+                        sections: [
+                          {
+                            heading: 'District Aggregate Release',
+                            columns,
+                            rows,
+                          },
+                        ],
+                      })
+                      setStatusMsg(t(`Downloaded suppressed government release PDF (${filename}).`, `የተደበቀ የመንግሥት ልቀት PDF (${filename}) ወርዷል።`))
+                    }}
+                  >
+                    <FileText aria-hidden="true" />{t('Download release PDF', 'የልቀት PDF አውርድ')}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    style={{ minHeight: 44 }}
+                    disabled={busy}
+                    onClick={async () => {
+                      const versionLabel = releases[0]?.version_label ?? monitor.latest_release?.version_label ?? nextLabel
+                      const exportRes = await api.rpc('cycle_report_command', {
+                        payload: {
+                          operation: 'export_release',
+                          programme_id: programmeId,
+                          cycle_id: monitor.cycle_id,
+                          protocol_version_id: monitor.protocol_version_id || undefined,
+                          release_id: releases[0]?.release_id ?? undefined,
+                          format: 'xlsx',
+                        }
+                      })
+                      const srv = (!exportRes.error && exportRes.data && typeof exportRes.data === 'object')
+                        ? exportRes.data as Record<string, unknown>
+                        : null
+                      const rows = Array.isArray(srv?.rows)
+                        ? (srv.rows as Array<Array<string | number>>)
+                        : (monitor.districts ?? []).map(d => {
+                            const baseLabel = cellSuppressionLabel(d.baseline, t) ?? (d.baseline?.median != null ? `${d.baseline.median}` : '—')
+                            const pairedLabel = cellSuppressionLabel(d.paired, t) ?? (d.paired?.median_change != null ? `${d.paired.median_change}` : '—')
+                            return [d.district, baseLabel, pairedLabel, d.attribution_note ?? '—']
+                          })
+                      const columns = Array.isArray(srv?.headers)
+                        ? (srv.headers as string[])
+                        : ['District', 'Baseline', 'Paired Change', 'Attribution']
+                      const filename = await downloadReportExcel({
+                        fileBaseName: typeof srv?.file_name === 'string' ? srv.file_name.replace(/\.xlsx$/i, '') : `government-release-${monitor.title}-${versionLabel}`,
+                        title: typeof srv?.title === 'string' ? srv.title : `${monitor.title} · Government Aggregate Release`,
+                        subtitle: typeof srv?.subtitle === 'string' ? srv.subtitle : `${monitor.protocol_name_en ?? 'Approved Protocol'} · Minimum contributors: ${minimum}`,
+                        versionLabel: typeof srv?.release_version === 'string' ? srv.release_version : versionLabel,
+                        organizationOrProgramme: `Programme ${programmeId.slice(0, 8)}`,
+                        methodologyNotes: [
+                          typeof srv?.methodology_note === 'string' ? srv.methodology_note : `Disclosure threshold: minimum ${minimum} distinct contributors enforced server-side.`,
+                          'Suppressed statistics are rendered strictly as Insufficient sample or Withheld — never zero or underlying counts.',
+                        ],
+                        sections: [
+                          {
+                            heading: 'District Aggregates',
+                            columns,
+                            rows,
+                          },
+                        ],
+                      })
+                      setStatusMsg(t(`Downloaded suppressed government release Excel (${filename}).`, `የተደበቀ የመንግሥት ልቀት Excel (${filename}) ወርዷል።`))
+                    }}
+                  >
+                    <FileSpreadsheet aria-hidden="true" />{t('Download release Excel', 'የልቀት Excel አውርድ')}
                   </button>
                 </div>
               </div>

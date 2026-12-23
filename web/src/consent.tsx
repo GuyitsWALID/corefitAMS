@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Camera, CheckCircle2, FileCheck2, RefreshCw, ShieldAlert, UserCheck, UserRound } from 'lucide-react'
 import { tr } from './i18n'
+import { uploadPrivateMedia } from './storage-media'
 import type { AthleteRecord } from './athletes'
 
 export type ConsentPurpose = 'participation' | 'id_photo' | 'optional_media' | 'history_sharing'
@@ -155,6 +156,8 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
   const [decider, setDecider] = useState('')
   const [picked, setPicked] = useState<ConsentPurpose[]>(['participation'])
   const [proposedPhoto, setProposedPhoto] = useState('')
+  const [mediaUploading, setMediaUploading] = useState(false)
+  const [tempIdPreview, setTempIdPreview] = useState<{ fileName: string; objectPath: string; signedUrl: string | null } | null>(null)
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -443,6 +446,37 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
           </div>
         ) : <>
           <p>{t('Current photo stays active until an authorized reviewer confirms the replacement.', 'የተፈቀደ ገምጋሚ ምትኩን እስኪያረጋግጥ ድረስ ነባሩ ፎቶ ንቁ ሆኖ ይቆያል።')}</p>
+          <label>{t('Upload replacement photo', 'ምትክ ፎቶ ይጫኑ')}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label={t('Upload replacement photo', 'ምትክ ፎቶ ይጫኑ')}
+              disabled={busy || mediaUploading}
+              onChange={async e => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                setErrorMsg('')
+                if (!api) {
+                  setProposedPhoto(file.name)
+                  return
+                }
+                setMediaUploading(true)
+                const res = await uploadPrivateMedia(api, {
+                  organizationId: orgId,
+                  athleteId: athlete.id,
+                  kind: 'athlete_photo',
+                  file,
+                })
+                setMediaUploading(false)
+                if (res.error || !res.data) {
+                  setErrorMsg(res.error ?? t('Could not upload replacement photo.', 'ምትክ ፎቶውን መጫን አልተቻለም።'))
+                  return
+                }
+                setProposedPhoto(res.data.objectPath)
+                setStatus(t('Replacement photo uploaded privately. Submit request to route for reviewer confirmation.', 'ምትክ ፎቶ በግል ተጭኗል። ለገምጋሚ ማረጋገጫ ጥያቄውን ያቅርቡ።'))
+              }}
+            />
+          </label>
           <label>{t('Proposed replacement photo', 'የታቀደ ምትክ ፎቶ')}
             <input placeholder="updated-photo.jpg" value={proposedPhoto} onChange={e => setProposedPhoto(e.target.value)}/>
           </label>
@@ -464,6 +498,88 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
             </button>
           </div>}
         </div>}
+      </div>
+
+      <div className="setup-step">
+        <h3><FileCheck2 aria-hidden="true"/> {t('Consent evidence & temporary ID verification', 'የፈቃድ ማስረጃ እና ጊዜያዊ የመታወቂያ ማረጋገጫ')}</h3>
+        <p>{t('Upload signed consent forms or temporary ID documents to private storage. Temporary ID previews are cleared immediately once verified and purged.', 'የተፈረሙ የፈቃድ ቅጾችን ወይም ጊዜያዊ የመታወቂያ ሰነዶችን ወደ ግል ማከማቻ ይጫኑ። ጊዜያዊ መታወቂያ ከተረጋገጠ እና ከተሰረዘ በኋላ ቅድመ እይታው ወዲያውኑ ይጸዳል።')}</p>
+        <label>{t('Upload consent or temporary ID document', 'የፈቃድ ወይም ጊዜያዊ መታወቂያ ሰነድ ይጫኑ')}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            aria-label={t('Upload consent or temporary ID document', 'የፈቃድ ወይም ጊዜያዊ መታወቂያ ሰነድ ይጫኑ')}
+            disabled={busy || mediaUploading}
+            onChange={async e => {
+              const file = e.target.files?.[0]
+              if (!file) return
+              setErrorMsg('')
+              if (!api) {
+                setTempIdPreview({ fileName: file.name, objectPath: file.name, signedUrl: null })
+                return
+              }
+              setMediaUploading(true)
+              const res = await uploadPrivateMedia(api, {
+                organizationId: orgId,
+                athleteId: athlete.id,
+                kind: 'temp_id_doc',
+                file,
+              })
+              setMediaUploading(false)
+              if (res.error || !res.data) {
+                setErrorMsg(res.error ?? t('Could not upload verification document.', 'የማረጋገጫ ሰነዱን መጫን አልተቻለም።'))
+                return
+              }
+              setTempIdPreview({
+                fileName: res.data.fileName,
+                objectPath: res.data.objectPath,
+                signedUrl: res.data.signedUrl,
+              })
+              setStatus(t('Temporary verification document uploaded privately.', 'ጊዜያዊ የማረጋገጫ ሰነድ በግል ተጭኗል።'))
+            }}
+          />
+        </label>
+        {tempIdPreview && (
+          <div className="callout" style={{ marginTop: '0.75rem' }}>
+            <div className="row-card-head">
+              <strong>{tempIdPreview.fileName}</strong>
+              <span className="pill pill-accent">{t('Temporary ID on file', 'ጊዜያዊ መታወቂያ ተመዝግቧል')}</span>
+            </div>
+            {tempIdPreview.signedUrl && (
+              <p style={{ margin: '0.25rem 0' }}>{t('Signed preview URL active (expires in 5 min).', 'የተፈረመ ቅድመ እይታ አገናኝ ንቁ ነው (በ5 ደቂቃ ያበቃል)።')}</p>
+            )}
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={async () => {
+                  setErrorMsg('')
+                  if (api) {
+                    setBusy(true)
+                    const res = await api.rpc('consent_evidence_command', {
+                      payload: {
+                        operation: 'verify_and_purge_id',
+                        organization_id: orgId,
+                        athlete_id: athlete.id,
+                        file_ref: tempIdPreview.objectPath,
+                        request_id: crypto.randomUUID(),
+                      }
+                    })
+                    setBusy(false)
+                    if (res.error) {
+                      setErrorMsg(t('Could not purge temporary ID document.', 'ጊዜያዊ የመታወቂያ ሰነዱን ማጽዳት አልተቻለም።'))
+                      return
+                    }
+                  }
+                  setTempIdPreview(null)
+                  setStatus(t('Identity verified and temporary ID document purged. Preview cleared.', 'ማንነት ተረጋግጦ ጊዜያዊ የመታወቂያ ሰነድ ተሰርዟል። ቅድመ እይታ ተጽድቷል።'))
+                }}
+              >
+                <CheckCircle2 aria-hidden="true"/>{t('Verify & purge temporary ID', 'አረጋግጥ እና ጊዜያዊ መታወቂያን አጽዳ')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   </div>

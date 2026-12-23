@@ -6,6 +6,7 @@ import {
   Trash2, UserRound, Users
 } from 'lucide-react'
 import { tr } from './i18n'
+import { fetchSignedMediaUrl, uploadPrivateMedia } from './storage-media'
 import type { AthleteRecord } from './athletes'
 
 export type GuardianRelationship = 'mother' | 'father' | 'legal_guardian' | 'other'
@@ -93,6 +94,25 @@ export default function AthleteProfile({
   onBack: () => void
 }) {
   const t = tr(am)
+  const [signedPhotoUrl, setSignedPhotoUrl] = useState<string | null>(null)
+  const [photoUploading, setPhotoUploading] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (!api || athlete.photo_mode === 'declined' || !athlete.photo_name) {
+      setSignedPhotoUrl(null)
+      return () => { active = false }
+    }
+    void fetchSignedMediaUrl(api, {
+      organizationId: orgId,
+      athleteId: athlete.id,
+      bucket: 'athlete-photos',
+      objectPath: athlete.photo_name,
+    }).then(url => {
+      if (active) setSignedPhotoUrl(url)
+    })
+    return () => { active = false }
+  }, [api, orgId, athlete.id, athlete.photo_mode, athlete.photo_name])
   const [tab, setTab] = useState<ProfileTab>('identity')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -416,10 +436,44 @@ export default function AthleteProfile({
           <button type="button" className="secondary" onClick={onBack}>
             <ArrowLeft aria-hidden="true"/>{t('Back to roster', 'ወደ ዝርዝር ተመለስ')}
           </button>
+          {athlete.photo_mode === 'granted' && signedPhotoUrl ? (
+            <img
+              src={signedPhotoUrl}
+              alt={t('Signed athlete photo preview', 'የተፈረመ የአትሌት ፎቶ ቅድመ እይታ')}
+              style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover', border: '1px solid var(--border)' }}
+            />
+          ) : (
+            <span className="icon-tile" aria-label={t('Neutral avatar', 'ገለልተኛ አምሳያ')}><UserRound aria-hidden="true"/></span>
+          )}
           <div>
             <h2 style={{ margin: 0 }}>{fullName}</h2>
             <p style={{ margin: '0.125rem 0 0' }}>{athlete.ams_number ?? t('Provisional enrolment', 'ጊዜያዊ ምዝገባ')} · {athlete.branch}</p>
           </div>
+          {athlete.photo_mode === 'granted' && api && (
+            <label className="secondary" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 0.75rem', cursor: 'pointer', borderRadius: 10 }}>
+              {photoUploading ? t('Uploading…', 'በመጫን ላይ…') : t('Update photo', 'ፎቶ አዘምን')}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label={t('Update athlete profile photo', 'የአትሌት መገለጫ ፎቶ አዘምን')}
+                style={{ display: 'none' }}
+                disabled={photoUploading}
+                onChange={async e => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  setPhotoUploading(true)
+                  const res = await uploadPrivateMedia(api, {
+                    organizationId: orgId,
+                    athleteId: athlete.id,
+                    kind: 'athlete_photo',
+                    file,
+                  })
+                  setPhotoUploading(false)
+                  if (res.data?.signedUrl) setSignedPhotoUrl(res.data.signedUrl)
+                }}
+              />
+            </label>
+          )}
         </div>
         <span className={athlete.status === 'provisional' ? 'pill' : 'pill pill-accent'}>
           {athlete.status === 'provisional' ? t('Provisional', 'ጊዜያዊ') : t('Active profile', 'ንቁ መገለጫ')}

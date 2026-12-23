@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, GitMerge, ListOrdered, ShieldAlert, ShieldCheck, Timer } from 'lucide-react'
 import { tr } from './i18n'
+import { loadPhysicalAttempts, savePhysicalAttempts } from './offline-db'
 import type { AthleteAttendance, PinnedProtocolInfo } from './assessment-events'
 
 interface RunAttempt {
@@ -50,6 +51,7 @@ export default function PhysicalAttempts({
   am: boolean
 }) {
   const t = tr(am)
+  const scopeKey = `${orgId ?? 'default'}:${eventId ?? 'active'}`
   const athletes = roster && roster.length ? roster : defaultAthletes
   const [athlete, setAthlete] = useState(() => athletes[0].name)
   const [value, setValue] = useState('3.38')
@@ -58,6 +60,33 @@ export default function PhysicalAttempts({
   const [lastRequestId, setLastRequestId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
   const [blockError, setBlockError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void loadPhysicalAttempts(scopeKey).then(stored => {
+      if (!active || stored.length === 0) return
+      setRuns(stored.map(s => ({
+        id: s.id,
+        request_id: s.request_id,
+        order: s.order,
+        athlete: s.athlete,
+        value: s.value,
+        source: s.source,
+        recorded_at: s.recorded_at,
+        kind: s.kind,
+        protocolVersion: s.protocolVersion,
+      })))
+    })
+    return () => { active = false }
+  }, [scopeKey])
+
+  function persistRuns(next: RunAttempt[]) {
+    setRuns(next)
+    void savePhysicalAttempts(
+      scopeKey,
+      next.map(r => ({ ...r, scopeKey, synced: true }))
+    )
+  }
 
   const selectedAthlete = athletes.find(a => a.name === athlete) ?? athletes[0]
   const isRestricted = selectedAthlete?.restrictionStatus === 'restricted'
@@ -119,7 +148,7 @@ export default function PhysicalAttempts({
       kind: 'single',
       protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
     }
-    setRuns(list => [...list, entry])
+    persistRuns([...runs, entry])
     setLastRequestId(reqId)
     setStatus(t('Attempt saved directly. No disambiguation needed for an unambiguous save.', 'ሙከራው በቀጥታ ተቀምጧል። ለግልጽ ምዝገባ ማጣሪያ አያስፈልግም።'))
   }
@@ -162,7 +191,7 @@ export default function PhysicalAttempts({
         kind: 'agreed_same_run',
         protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
       }
-      setRuns(list => [...list, entry])
+      persistRuns([...runs, entry])
       setLastRequestId(ambiguous.request_id)
       setAmbiguous(null)
       setStatus(t('Confirmed as one agreed physical run.', 'እንደ አንድ የተስማሙበት ሩጫ ተረጋግጧል።'))
@@ -189,7 +218,7 @@ export default function PhysicalAttempts({
         kind: 'separate_ordered',
         protocolVersion: pinnedProtocol ? `${pinnedProtocol.name} v${pinnedProtocol.version_number}` : undefined,
       }
-      setRuns(list => [...list, r1, r2])
+      persistRuns([...runs, r1, r2])
       setLastRequestId(r2.request_id)
       setAmbiguous(null)
       setStatus(t('Recorded as two separate physical runs in chronological performance order.', 'በጊዜ ቅደም ተከተል እንደ ሁለት የተለያዩ ሩጫዎች ተመዝግበዋል።'))
