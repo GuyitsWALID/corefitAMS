@@ -234,6 +234,9 @@ select set_config('test.copy_org',:'outside',true);
 \ir sprint1_batch1b_reads.sql
 \ir ../migrations/20261213005500_sprint1_batch1c_reads.sql
 \ir sprint1_batch1c_reads.sql
+\ir ../migrations/20261213005600_storage_buckets_and_policies.sql
+\ir ../migrations/20261213005700_structured_export_payloads.sql
+\ir sprint2_storage_exports.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
