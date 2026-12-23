@@ -4,6 +4,8 @@ Start with the [quick reference](../CORE-FIT-QUICK-REFERENCE.md) for the pilot c
 
 ## Product and engineering
 
+- [Ethiopian hosting and price comparison](ETHIOPIAN-HOSTING-COMPARISON.md) compares local VM tariffs, government hosting, support, recovery and colocation for the pilot.
+
 - [Fractall daily and weekly reports](Fractall-reports.md) reviews the supplied PDFs and proposes assessment-focused reports for coaches.
 
 - [AMS product benchmark](AMS-PRODUCT-BENCHMARK.md) compares five platforms and walks through assessment entry, reporting and coach workflows.

@@ -1,5 +1,7 @@
 # Core Fit AMS: Government-Aligned & Local Deployment Options for Ethiopia
 
+For procurement, use the [local provider comparison and ETB calculations](ETHIOPIAN-HOSTING-COMPARISON.md). Earlier cost and latency figures below are planning assumptions pending quotes and field tests.
+
 **Status:** Decision-ready research report · **Prepared:** December 2026  
 **Scope:** Addis Ababa Youth Football Pilot (ages 12+) → Citywide Production Scale  
 **Stack Covered:** React 19 + TypeScript + Vite (Web & Coach PWA) · PostgreSQL + Supabase Auth + 90 Private Tables (100% RLS) + 2 Edge Functions + Transactional Email
