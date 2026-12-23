@@ -83,3 +83,61 @@ Migration `supabase/migrations/20261213005400_sprint1_batch1b_reads.sql` adds li
 - `list_releases`: `{ operation: "list_releases", organization_id: uuid }`
   - Auth: `assured(org)` + `scope_permitted(org)`; filtered strictly to active `programme_participants` for `organization_id`.
   - Returns: `{ releases: [{ announcement_id, protocol_version_id, window_id, is_required, change_summary, required_equipment, applies_to, deadline_on, announced_at }] }` (`[]` when empty or non-participating).
+
+---
+
+## Batch 1C — Development, Recovery, Standards, Reporting, Retention, Telemetry & Phase 2 Access {#batch-1c}
+
+Migration `supabase/migrations/20261213005500_sprint1_batch1c_reads.sql` adds live `list_*`/`get_*` read operations across all remaining Stage 7–10 RPCs while delegating all existing writes cleanly to `ams_private`.
+
+### 1. `public.development_plan_command(payload jsonb)`
+- `list_plans` / `get_plan`: `{ operation: "list_plans" | "get_plan", organization_id: uuid, athlete_id?: uuid, enrolment_id?: uuid }`
+  - Auth: `assured(org)` + `scope_permitted(org)` + `can_view_enrolment(dp.enrolment_id)`.
+  - Returns: `{ plans: [{ plan_id, organization_id, enrolment_id, athlete_id, athlete_name, strengths, improvement_areas, recommendations, updated_at, objectives: [{ objective_id, priority, protocol_code, metric_code, method, baseline_result_id, baseline_value, target_value, unit, responsible_coach_id, review_period, retest_date, status, reviews: [...] }] }] }`.
+- Existing ops: `upsert_plan`, `create_objective`, `review_objective`, `get_athlete_progress`.
+
+### 2. `public.recovery_command(payload jsonb)`
+- `list_episodes`: `{ operation: "list_episodes", organization_id: uuid, athlete_id?: uuid }`
+  - Auth: `assured(org)` + `scope_permitted(org)` + `can_view_enrolment(ep.enrolment_id)`. Conceals `body_area` and `restricted_details` (`null`) and masks `episode_label` unless caller is Org Admin or holds `view_restricted_recovery`.
+  - Returns: `{ restricted_access: boolean, episodes: [{ episode_id, organization_id, enrolment_id, athlete_id, athlete_name, episode_label, body_area, restricted_details, onset_date, status, review_date, cleared_at, active_restrictions: [...], clearances: [...] }] }`.
+- Existing ops: `create_episode`, `add_restriction`, `update_episode_review`, `record_clearance`, `get_availability`, `get_episode_details`, `compute_recovery_gap`.
+
+### 3. `public.recovery_reference_command(payload jsonb)`
+- `list_references`: `{ operation: "list_references", organization_id: uuid, athlete_id?: uuid }`
+  - Auth: `assured(org)` + `scope_permitted(org)` + `can_view_enrolment(ep.enrolment_id)`.
+  - Returns: `{ references: [{ reference_id, episode_id, athlete_id, athlete_name, protocol_code, metric_code, method, revision_number, is_current, recommended_type, recommended_value, selected_type, confirmed_value, source_result_ids, override_reason, confirmed_at }] }`.
+- Existing ops: `suggest_reference`, `confirm_reference`, `get_reference_history`.
+
+### 4. `public.benchmark_command(payload jsonb)`
+- `list_band_versions`: `{ operation: "list_band_versions", protocol_code?: text }`
+  - Auth: `assured()`.
+  - Returns: `{ standards: [{ standard_id, protocol_code, metric_code, method, population_key, source_population, version_number, status, bands, published_at }] }`.
+- Existing ops: `publish_standard`, `interpret_result`, `peer_comparison`.
+
+### 5. `public.programme_snapshot_command(payload jsonb)`
+- Existing live reads: `list_cycles_and_snapshots` & `get_snapshot` (Programme Lead AAL2, SysAdmin AAL2, and squad-scoped read-only Head Coach).
+
+### 6. `public.report_export_command(payload jsonb)`
+- `list_templates`: `{ operation: "list_templates", organization_id: uuid }` -> `{ recovery_access: boolean, templates: [{ template_id, organization_id, name, sections, formats, created_at }] }`.
+- `list_exports`: `{ operation: "list_exports", organization_id: uuid }` -> `{ exports: [{ export_id, enrolment_id, branch_id, template_id, format, included_sections, omitted_sections, contains_recovery, generated_at, expires_at }] }` (filters out `contains_recovery` exports when caller lacks `view_restricted_recovery`).
+- Existing ops: `save_template`, `generate_export`, `download_export`.
+
+### 7. `public.government_privacy_command(payload jsonb)`
+- `get_policy`: `{ operation: "get_policy" }` (AAL2 Programme Lead / SysAdmin) -> `{ minimum_threshold: 10, allowed_thresholds: [10, 12, 15], complementary_suppression: true, differencing_protection: true }`.
+- Existing ops: `evaluate_snapshot_release`, `query_filtered_slice`.
+
+### 8. `public.programme_release_command(payload jsonb)` & `public.cycle_report_command(payload jsonb)`
+- Existing live reads: `list_releases`, `get_release`, `monitor_cycle`, `preview_release`, `approve_release`.
+
+### 9. `public.retention_command(payload jsonb)`
+- `list_policies`: `{ operation: "list_policies" }` -> `{ policies: [...] }`.
+- `list_deletion_requests`: `{ operation: "list_deletion_requests", organization_id?: uuid }` (Org Admin requires `organization_id`; SysAdmin AAL2 optional for platform-wide) -> `{ requests: [{ queue_id, category, organization_id, target_table, target_id, hold_active, hold_reason, status, deleted_at, purge_after, restored_at, purged_at }] }`.
+- Existing ops: `schedule_deletion`, `set_legal_hold`, `restore_item`, `run_cleanup`.
+
+### 10. `public.operational_telemetry_command(payload jsonb)`
+- `get_release_readiness`: `{ operation: "get_release_readiness" }` (SysAdmin AAL2) -> `{ rls_tables_total, rls_tables_enabled, rls_coverage_pct, telemetry_events_count, pii_free_enforced }`.
+- Existing ops: `record_metric`, `summarize_metrics`.
+
+### 11. `public.athlete_access_command(payload jsonb)`
+- `get_access_status`: `{ operation: "get_access_status" }` (strictly caller-scoped sibling isolation) -> `{ bindings: [{ binding_id, organization_id, athlete_id, athlete_name, binding_role, verified_at }], requests: [{ request_id, organization_id, athlete_id, binding_role, status, created_at, decided_at }] }`.
+- Existing ops: `request_binding`, `decide_request`, `revoke_binding`, `get_my_athlete_view`.
