@@ -113,6 +113,12 @@ See [handoff](../../../TECHNICAL-HANDOFF.md). Section 10 is deferred to Phase 2.
 - [x] 12.3 Batch 1C: Remove all seed arrays and ignored `.then(() => {})` RPC calls from `development-plan.tsx`, `recovery-availability.tsx`, `recovery-reference.tsx`, `peer-comparison.tsx`, `programme-reports.tsx`, `report-templates.tsx`, `reporting-privacy.tsx`, and `report-release.tsx`; wire confirmed live Supabase RPC reads/writes.
 - [x] 12.4 Batch 1D: Remove all seed arrays and ignored `.then(() => {})` RPC calls from `identity-resolution.tsx`, `retention-deletion.tsx`, `release-readiness.tsx`, and `athlete-portal.tsx`; verify 0 ignored RPC handlers and 0 operational runtime seeds across `web/src/*.tsx`, plus full `npm run build`, `npm test` (`320–1280px`), `python checks/workspace.py`, and strict OpenSpec.
 
+## 13. Sprint 2 — Real File Storage, Downloadable PDF/Excel Exports & True Offline PWA
+
+- [ ] 13.1 Wire real private Supabase Storage uploads & signed-URL previews for athlete photos, consent evidence, and temporary ID verification docs in `athletes.tsx`, `athlete-profile.tsx`, and `consent.tsx` (preserving photo-decline neutral avatars, pending photo replacement, and ID purge cleanup).
+- [ ] 13.2 Implement real downloadable binary `.pdf` and `.xlsx` report generation across `programme-records.tsx`, `report-templates.tsx`, and `programme-reports.tsx` enforcing identical `Insufficient sample` / `Withheld` suppression labels, release versions, and permission-filtered sections.
+- [ ] 13.3 Implement true trackside offline PWA persistence: add Service Worker (app-shell offline caching) and IndexedDB durable queue for `offline-capture.tsx` / `physical-attempts.tsx` so unsynced attempts and deferrals survive browser reloads, signal drops, and tab closures with idempotent sync replay on reconnect. Verify `npm run build`, `npm test` (`320–1280px`), and `openspec validate --all --strict`.
+
 ## Evidence
 
 - 1.1–1.3 npm ci, npm run build, npm test, python checks/workspace.py passed. Chrome covered keyboard focus restoration, phone drawer, desktop collapse, icon dimensions, missing config and Pagume 6 (2023-09-11) in four language/calendar combinations. Applied DESIGN.md Mobile delivery and Language and calendar preferences, MODULES.md Workspace and access, BACKEND.md Localization and dates. Scoped review checked private storage boundaries and picker range fallback. Preferences are tab-local per account. Provider isolation, account sync, device installation, full translation and later date forms remain integration work.
