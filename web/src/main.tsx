@@ -5,6 +5,7 @@ import { usePreferences } from './preferences'
 import { Accept } from './invitations'
 import { Reminder } from './security'
 import { Access, ADMIN_ACCESS_KEY, type Staff } from './access'
+import { ErrorBoundary } from './error-boundary'
 import WalkthroughModal, { hasSeenWalkthrough, markWalkthroughSeen, type WalkthroughRole } from './walkthrough'
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -1035,11 +1036,13 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
 }
 
 createRoot(document.getElementById('root')!).render(
-  <MotionConfig reducedMotion="user">
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <Access>{staff => <App {...staff}/>}</Access>
-    </ThemeProvider>
-  </MotionConfig>
+  <ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <Access>{staff => <App {...staff}/>}</Access>
+      </ThemeProvider>
+    </MotionConfig>
+  </ErrorBoundary>
 )
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {

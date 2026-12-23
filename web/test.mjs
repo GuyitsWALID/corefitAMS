@@ -14,6 +14,7 @@ let invites=[]
 let acceptance='denied'
 let issueRetry
 let attempts=0
+let recoverCalls = 0, passwordUpdateCalls = 0
 let platform={roles:[]}
 const leadCalls = []
 let catalogueState = 'empty'
@@ -188,6 +189,7 @@ async function open(configured) {
       return route.fulfill({status:302,headers:{location:'https://ams.test/?code=fixture'}})
     }
     if(pathname==='/auth/v1/otp'){otp=request.postDataJSON();return reply({})}
+    if(pathname==='/auth/v1/recover'){recoverCalls++;return reply({})}
     if(pathname==='/functions/v1/staff-invitations'){
       const body=request.postDataJSON()
       const {operation,request_id}=body
@@ -225,7 +227,14 @@ async function open(configured) {
       const access_token=[encode({alg:'HS256'}),encode({sub:user.id,aal:verified?'aal2':'aal1',exp}),encode('fixture')].join('.')
       return reply({user,access_token,refresh_token:'fixture',expires_in:3600,expires_at:exp,token_type:'bearer'})
     }
-    if(pathname==='/auth/v1/user') return reply(user)
+    if(pathname==='/auth/v1/user'){
+      if(request.method()==='PUT'){
+        const body = request.postDataJSON()
+        assert(typeof body?.password === 'string' && body.password.length >= 8)
+        passwordUpdateCalls++
+      }
+      return reply(user)
+    }
     if(pathname==='/auth/v1/logout') return reply({},failLogout?400:200)
     if(pathname==='/rest/v1/rpc/get_workspace_context') return reply(context)
     if(pathname==='/rest/v1/rpc/staff_notice_command'){
@@ -2192,8 +2201,8 @@ try {
   await page.getByLabel('Effective contributor minimum').selectOption('12')
   assert.equal(await page.getByText('-0.15 s (n = 10)').count(),0)
   await click('Excel')
-  assert.equal(await page.getByText('Insufficient sample',{exact:true}).count(),3)
   await see('Withheld')
+  assert.equal(await page.getByText('Insufficient sample',{exact:true}).count(),3)
   console.log('Stage 8.3 reporting privacy (9 vs 10 contributors, 9 pairs, withheld totals and cross-surface consistency) passed')
   await click('Review & release')
   await page.getByLabel('Correction reason').waitFor()
@@ -3609,4 +3618,55 @@ try {
   await checkNoOverflow('System Outlook Talent ID & Shortlist Table @ 320px')
   await respPage.close()
   console.log('Mobile responsiveness checks passed across 320px, 375px, 430px, 768px, and 1280px viewports')
+
+  // Sprint 3 (14.1-14.2): Forgot password flow, PASSWORD_RECOVERY reset, ErrorBoundary (zero stack traces), and production security headers
+  assert(existsSync(new URL('./vercel.json', import.meta.url)), 'web/vercel.json missing')
+  assert(existsSync(new URL('./public/_headers', import.meta.url)), 'web/public/_headers missing')
+  assert(existsSync(new URL('./public/_redirects', import.meta.url)), 'web/public/_redirects missing')
+  const vercelCfg = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8'))
+  const headerKeys = vercelCfg.headers?.[0]?.headers?.map(h => h.key) ?? []
+  for (const reqKey of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security']) {
+    assert(headerKeys.includes(reqKey), `Missing security header ${reqKey} in vercel.json`)
+  }
+  const s3Page = await open(true)
+  await s3Page.getByText('Staff sign-in').waitFor()
+  await s3Page.getByRole('button', { name: 'Forgot password?', exact: true }).click()
+  await s3Page.getByRole('heading', { name: 'Reset your password' }).waitFor()
+  await s3Page.getByLabel('Staff email').fill('coach@example.test')
+  await s3Page.getByRole('button', { name: 'Send reset link', exact: true }).click()
+  await s3Page.getByText('If an account exists for that email, a password reset link has been sent.').waitFor()
+  assert(recoverCalls >= 1, 'resetPasswordForEmail (/auth/v1/recover) was not called')
+  await s3Page.getByRole('button', { name: 'Back to sign-in', exact: true }).click()
+  await s3Page.getByText('Staff sign-in').waitFor()
+
+  // Recovery session -> Set new password validation & updateUser
+  await s3Page.getByLabel('Staff email').fill(email)
+  await s3Page.getByLabel('Password', { exact: true }).fill('synthetic')
+  await s3Page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await s3Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await s3Page.evaluate(() => { window.location.hash = '#type=recovery' })
+  await s3Page.getByRole('heading', { name: 'Set new password' }).waitFor()
+  await s3Page.getByLabel('New password', { exact: true }).fill('short')
+  await s3Page.getByLabel('Confirm password', { exact: true }).fill('short')
+  await s3Page.getByRole('button', { name: 'Update password', exact: true }).click()
+  await s3Page.getByText('Password must be at least 8 characters.').waitFor()
+  await s3Page.getByLabel('New password', { exact: true }).fill('StrongPass2026!')
+  await s3Page.getByLabel('Confirm password', { exact: true }).fill('MismatchPass2026!')
+  await s3Page.getByRole('button', { name: 'Update password', exact: true }).click()
+  await s3Page.getByText('Passwords do not match.').waitFor()
+  await s3Page.getByLabel('Confirm password', { exact: true }).fill('StrongPass2026!')
+  await s3Page.getByRole('button', { name: 'Update password', exact: true }).click()
+  await s3Page.getByRole('heading', { name: 'Set new password' }).waitFor({ state: 'detached' })
+  assert(passwordUpdateCalls >= 1, 'updateUser (PUT /auth/v1/user) was not called')
+
+  // ErrorBoundary renders calm user-safe card with ERR-UI-500 and zero stack traces
+  await s3Page.evaluate(() => { window.dispatchEvent(new CustomEvent('corefit:test-error-boundary')) })
+  await s3Page.getByText('Something went wrong').waitFor()
+  await s3Page.getByText('ERR-UI-500').waitFor()
+  await s3Page.getByRole('button', { name: 'Reload workspace' }).waitFor()
+  const ebText = await s3Page.locator('body').innerText()
+  assert(!ebText.includes('Synthetic UI error probe'), 'ErrorBoundary leaked raw error message')
+  assert(!ebText.includes('ErrorTestProbe'), 'ErrorBoundary leaked internal stack trace')
+  await s3Page.close()
+  console.log('Sprint 3 (14.1-14.2) Forgot password, PASSWORD_RECOVERY reset, ErrorBoundary (zero stack traces) and security headers passed')
 } finally { await browser.close() }

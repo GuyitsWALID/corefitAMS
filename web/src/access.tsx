@@ -56,15 +56,28 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
   onExitAdmin?: () => void
 }) {
   const admin = mode === 'admin'
-  const [method, setMethod] = useState<'password' | 'email' | 'verify'>('password')
+  const [method, setMethod] = useState<'password' | 'email' | 'verify' | 'forgot'>('password')
   const [email, setEmail] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
   async function submit(value: string) {
     setBusy(true)
     setError(false)
+    setResetSent(false)
     onClearAlert?.()
+    if (method === 'forgot') {
+      try {
+        await api.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
+      } catch {
+        // Non-enumerating confirmation regardless of account existence
+      } finally {
+        setResetSent(true)
+        setBusy(false)
+      }
+      return
+    }
     try {
       sessionStorage.setItem(PORTAL_MODE_KEY, mode)
       if (admin) sessionStorage.setItem(ADMIN_KEY_VERIFIED_KEY, '1')
@@ -86,6 +99,9 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
       <div className="admin-login-badge"><ShieldCheck aria-hidden="true"/><span>Platform Administration</span></div>
       <h1>System Admin Login</h1>
       <p>Restricted to authorized Core Fit System Administrators. Authenticator 2FA required.</p>
+    </> : method === 'forgot' ? <>
+      <h1>Reset your password</h1>
+      <p>Enter your staff email address to receive a recovery link.</p>
     </> : <>
       <h1>Staff sign-in</h1>
       <p>Use the email address on your invitation.</p>
@@ -108,12 +124,31 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
         </div>
       </label>}
       {method === 'verify' && <label>Email code<input required name="secret" inputMode="numeric" autoComplete="one-time-code"/></label>}
-      {portalAlert && !error && <p role="alert">{portalAlert}</p>}
+      {portalAlert && !error && !resetSent && <p role="alert">{portalAlert}</p>}
       {error && <p role="alert">Sign-in failed. Check your details and try again.</p>}
-      <button className="primary">{method === 'password' ? (admin ? 'Sign in as System Admin' : 'Sign in') : method === 'email' ? 'Send email code' : 'Verify email code'}</button>
-      <button type="button" onClick={() => { setError(false); setMethod(method === 'password' ? 'email' : 'password') }}>
-        {method === 'password' ? 'Use an email code' : 'Use a password'}
+      {resetSent && <p role="status">If an account exists for that email, a password reset link has been sent.</p>}
+      <button className="primary">
+        {method === 'forgot' ? 'Send reset link'
+          : method === 'password' ? (admin ? 'Sign in as System Admin' : 'Sign in')
+          : method === 'email' ? 'Send email code'
+          : 'Verify email code'}
       </button>
+      {method === 'forgot' ? (
+        <button type="button" onClick={() => { setError(false); setResetSent(false); setMethod('password') }}>
+          Back to sign-in
+        </button>
+      ) : (
+        <>
+          <button type="button" onClick={() => { setError(false); setResetSent(false); setMethod(method === 'password' ? 'email' : 'password') }}>
+            {method === 'password' ? 'Use an email code' : 'Use a password'}
+          </button>
+          {!admin && method === 'password' && (
+            <button type="button" onClick={() => { setError(false); setResetSent(false); setMethod('forgot') }}>
+              Forgot password?
+            </button>
+          )}
+        </>
+      )}
       {admin && onExitAdmin && <button type="button" className="admin-back" onClick={onExitAdmin}><ArrowLeft aria-hidden="true"/><span>Back to staff sign-in</span></button>}
     </fieldset>
   </form>
@@ -340,15 +375,115 @@ function Verified({ api, session, onPortalDeny, children }: {
   </main>
 }
 
+function SetNewPassword({ api, onComplete }: { api: SupabaseClient; onComplete: () => void }) {
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setErrorMsg('')
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters.')
+      return
+    }
+    if (password !== confirm) {
+      setErrorMsg('Passwords do not match.')
+      return
+    }
+    setBusy(true)
+    try {
+      const { error } = await api.auth.updateUser({ password })
+      if (error) {
+        setErrorMsg('Could not update password. Request a new recovery link and try again.')
+        return
+      }
+      if (window.location.hash.includes('type=recovery')) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      }
+      onComplete()
+    } catch {
+      setErrorMsg('Could not update password. Request a new recovery link and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form onSubmit={handleSubmit}>
+    <h1>Set new password</h1>
+    <p>Choose a strong password of at least 8 characters to finish recovery.</p>
+    <fieldset disabled={busy}>
+      <label>New password
+        <div className="password-field">
+          <input
+            required
+            type={showNew ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showNew ? 'Hide new password' : 'Show new password'}
+            aria-pressed={showNew}
+            onClick={() => setShowNew(v => !v)}
+          >
+            {showNew ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>
+      <label>Confirm password
+        <div className="password-field">
+          <input
+            required
+            type={showConfirm ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={e => setConfirm(e.target.value)}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+            aria-pressed={showConfirm}
+            onClick={() => setShowConfirm(v => !v)}
+          >
+            {showConfirm ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>
+      {errorMsg && <p role="alert">{errorMsg}</p>}
+      <button type="submit" className="primary">Update password</button>
+    </fieldset>
+  </form>
+}
+
 export function Access({ children }: { children: Render }) {
   const [applying, setApplying] = useState(false)
   const [adminGateOpen, setAdminGateOpen] = useState(false)
   const [adminMode, setAdminMode] = useState(false)
   const [portalAlert, setPortalAlert] = useState<string>()
+  const [recoveryMode, setRecoveryMode] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
+  )
   const [session, setSession] = useState<Session | null>()
   useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash.includes('type=recovery')) setRecoveryMode(true)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  useEffect(() => {
     if (!client) return
-    const { data } = client.auth.onAuthStateChange((_, value) => {
+    const { data } = client.auth.onAuthStateChange((event, value) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true)
+      }
       if (!value) clearPortalSession()
       setSession(value)
     })
@@ -377,6 +512,21 @@ export function Access({ children }: { children: Render }) {
     setPortalAlert(message)
     setSession(null)
   }, [])
+  if (client && recoveryMode) {
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <SetNewPassword
+        api={client}
+        onComplete={() => {
+          setRecoveryMode(false)
+          if (!session) setPortalAlert('Password updated. Sign in with your new password.')
+        }}
+      />
+    </main>
+  }
   if (client && session) return <Verified key={session.user.id} session={session} api={client} onPortalDeny={handlePortalDeny}>{children}</Verified>
   if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply api={client} close={()=>setApplying(false)}/></Suspense>
   return <main className={adminMode ? 'access access-admin' : 'access'}>
