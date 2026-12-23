@@ -83,6 +83,24 @@ const rpcCalls = {
 const applications = []
 const disputedCases = []
 const registeredAthletes = new Map()
+const orgLocalProtocols = [
+  {
+    version_id: '77777777-7777-4777-8777-777777777771',
+    protocol_id: '77777777-7777-4777-8777-777777777770',
+    version_number: 1,
+    scope: 'local',
+    status: 'published',
+    name_en: 'Local 20m Sprint Copy',
+    name_am: 'አካባቢያዊ 20ሜ ሩጫ ቅጂ',
+    category: 'Speed',
+    apparatus: 'Electronic timing gates',
+    eligibility: 'U14, U16, U18',
+    measurement_method: 'Electronic gate',
+    unit: 's',
+    scoring_rule: 'best_overall',
+  }
+]
+const orgEvents = []
 const orgSetups = new Map()
 const workspacePrefs = new Map()
 let emptyEnrolment = false
@@ -538,27 +556,109 @@ async function open(configured) {
       }
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_catalogue', 'create_local_draft', 'duplicate_shared_to_local', 'publish_version', 'new_version'].includes(payload.operation))
+      const orgSharedCatalogue = [
+        {
+          version_id: 'proto-20m',
+          protocol_id: 'proto-20m',
+          version_number: 1,
+          scope: 'shared',
+          status: 'published',
+          reporting_designated: true,
+          name_en: '20m Linear Sprint',
+          name_am: '20ሜ ሩጫ',
+          category: 'Speed',
+          apparatus: 'Electronic timing gates',
+          eligibility: 'U14, U16, U18',
+          measurement_method: 'Electronic gate (10m & 20m splits)',
+          unit: 's',
+          scoring_rule: 'best_overall',
+          instructions_en: 'Two-point standing start 0.5m behind start gate. Two attempts with 3 min rest.',
+        },
+        {
+          version_id: 'proto-sbj',
+          protocol_id: 'proto-sbj',
+          version_number: 1,
+          scope: 'shared',
+          status: 'published',
+          reporting_designated: false,
+          name_en: 'Standing Broad Jump',
+          name_am: 'ስታንዲንግ ብሮድ ጃምፕ',
+          category: 'Power',
+          apparatus: 'Measuring mat',
+          eligibility: 'U14, U16, U18',
+          measurement_method: 'Two-foot takeoff, heel-to-line',
+          unit: 'm',
+          scoring_rule: 'best_overall',
+          instructions_en: 'Measure from takeoff line to nearest heel contact. Three valid attempts.',
+        },
+        ...sharedVersions.filter(v => v.status === 'published').map(({ definition, ...v }) => ({
+          ...v,
+          name_en: definition.name_en,
+          name_am: definition.name_am,
+          category: definition.category,
+        })),
+      ]
       if (payload.operation === 'list_catalogue') {
         return reply({
           ok: true,
           operation: payload.operation,
-          versions: [
-            ...sharedVersions.filter(v => v.status === 'published').map(({ definition, ...v }) => ({
-              ...v,
-              name_en: definition.name_en,
-              name_am: definition.name_am,
-            })),
-            {
-              version_id: '77777777-7777-4777-8777-777777777771',
-              protocol_id: '77777777-7777-4777-8777-777777777770',
-              version_number: 1,
-              scope: 'local',
-              status: 'published',
-              name_en: 'Local 20m Sprint Copy',
-              name_am: 'አካባቢያዊ 20ሜ ሩጫ ቅጂ',
-            }
-          ]
+          versions: [...orgSharedCatalogue, ...orgLocalProtocols]
         })
+      }
+      if (payload.operation === 'duplicate_shared_to_local') {
+        const src = orgSharedCatalogue.find(v => v.version_id === payload.source_version_id || v.protocol_id === payload.source_protocol_id)
+        const id = crypto.randomUUID()
+        orgLocalProtocols.unshift({
+          version_id: id,
+          protocol_id: id,
+          version_number: 1,
+          scope: 'local',
+          status: 'draft',
+          name_en: `${src?.name_en ?? 'Protocol'} (Local copy)`,
+          category: src?.category ?? 'Speed',
+          apparatus: src?.apparatus ?? 'Standard equipment',
+          eligibility: src?.eligibility ?? 'U14, U16, U18',
+          measurement_method: src?.measurement_method ?? 'Standard method',
+          unit: src?.unit ?? 's',
+          scoring_rule: src?.scoring_rule ?? 'best_overall',
+        })
+        return reply({ ok: true, version_id: id })
+      }
+      if (payload.operation === 'create_local_draft') {
+        const id = crypto.randomUUID()
+        orgLocalProtocols.unshift({
+          version_id: id,
+          protocol_id: id,
+          version_number: 1,
+          scope: 'local',
+          status: 'draft',
+          name_en: payload.name,
+          category: payload.category ?? 'Speed',
+          apparatus: payload.equipment ?? 'Standard equipment',
+          eligibility: 'U16, U18',
+          measurement_method: 'Organization local standard',
+          unit: payload.unit ?? 's',
+          scoring_rule: 'best_overall',
+        })
+        return reply({ ok: true, version_id: id })
+      }
+      if (payload.operation === 'publish_version') {
+        const targetLocal = orgLocalProtocols.find(v => v.version_id === payload.version_id || v.version_id === payload.protocol_id)
+        if (targetLocal) targetLocal.status = 'published'
+        return reply({ ok: true, version_id: payload.version_id ?? payload.protocol_id })
+      }
+      if (payload.operation === 'new_version') {
+        const targetLocal = orgLocalProtocols.find(v => v.version_id === payload.version_id || v.protocol_id === payload.protocol_id)
+        const id = crypto.randomUUID()
+        if (targetLocal) {
+          orgLocalProtocols.unshift({
+            ...targetLocal,
+            version_id: id,
+            version_number: targetLocal.version_number + 1,
+            status: 'draft',
+          })
+        }
+        return reply({ ok: true, version_id: id })
       }
       return reply({ ok: true, operation: payload.operation })
     }
@@ -566,14 +666,27 @@ async function open(configured) {
       rpcCalls.assessment_scoring_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['open_session', 'record_attempt', 'score_session', 'correct_attempt_and_rescore'].includes(payload.operation))
+      assert(['list_sessions', 'get_session', 'open_session', 'record_attempt', 'score_session', 'correct_attempt_and_rescore'].includes(payload.operation))
+      if (payload.operation === 'list_sessions') return reply({ sessions: [] })
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/protocol_validation_command'){
       rpcCalls.protocol_validation_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['evaluate_session', 'review_outlier_exception'].includes(payload.operation))
+      assert(['list_validations', 'list_exceptions', 'evaluate_session', 'review_outlier_exception'].includes(payload.operation))
+      if (payload.operation === 'list_validations' || payload.operation === 'list_exceptions') {
+        return reply({
+          validations: [
+            { validation_id: 'v1', athlete_name: 'Samuel Tadesse Girma', reading: '3.38 s', actual_method: 'Electronic gate', distance: '20m', validity_status: 'valid', method_compatible: true },
+            { validation_id: 'v2', athlete_name: 'Abebe Tilahun Kebede', reading: '2.74 s', actual_method: 'Electronic gate', distance: '20m', validity_status: 'suspicious_pending', method_compatible: true },
+            { validation_id: 'v3', athlete_name: 'Meron Kebede Tesfaye', reading: '3.40 s', actual_method: 'Handheld stopwatch', distance: '20m', validity_status: 'valid', method_compatible: false },
+            { validation_id: 'v4', athlete_name: 'Yonas Alemu Desta', reading: '2.61 s', actual_method: 'Electronic gate', distance: '15m', validity_status: 'protocol_deviation', material_deviation: true, method_compatible: true },
+            { validation_id: 'v5', athlete_name: 'Dawit Bekele Tadesse', reading: '0.42 s', actual_method: 'Electronic gate', distance: '20m', validity_status: 'invalid', method_compatible: true },
+            { validation_id: 'v6', athlete_name: 'Hanna Girma Alemu', reading: '1.90 s (10m only)', actual_method: 'Electronic gate', distance: '20m', validity_status: 'incomplete', method_compatible: true },
+          ]
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/programme_cycle_command'){
@@ -712,13 +825,48 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_releases', 'publish_announcement', 'check_window_completion'].includes(payload.operation))
+      if (payload.operation === 'list_releases') {
+        return reply({
+          releases: [
+            { announcement_id: 'rel-20m-v1', protocol_version_id: 'proto-20m', version: 1, title: '20m Linear Sprint · v1', is_required: true, change_summary: 'Designated baseline speed standard published for the 2026/27 reporting cycle.', required_equipment: 'Electronic timing gates', applies_to: 'U14, U16, U18', deadline_on: '2026-12-31' },
+            { announcement_id: 'rel-sbj-v1', protocol_version_id: 'proto-sbj', version: 1, title: 'Standing Broad Jump · v1', is_required: false, change_summary: 'Standing broad jump is available in your assessment library. Review the setup and equipment before adding it to an event.', required_equipment: 'Measuring mat', applies_to: 'U14, U16, U18' },
+          ]
+        })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/assessment_event_command'){
       rpcCalls.assessment_event_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['create_event', 'pin_protocol', 'add_roster', 'set_attendance', 'save_station_entry', 'get_event_progress'].includes(payload.operation))
+      assert(['list_events', 'get_event', 'create_event', 'pin_protocol', 'add_roster', 'set_attendance', 'save_station_entry', 'get_event_progress'].includes(payload.operation))
+      if (payload.operation === 'list_events') {
+        return reply({ events: orgEvents.filter(e => e.organization_id === payload.organization_id) })
+      }
+      if (payload.operation === 'get_event') {
+        const found = orgEvents.find(e => e.event_id === payload.event_id)
+        return reply(found ?? { event_id: payload.event_id, stations: [], roster: [] })
+      }
+      if (payload.operation === 'create_event') {
+        const id = crypto.randomUUID()
+        orgEvents.unshift({
+          event_id: id,
+          organization_id: payload.organization_id,
+          title: payload.title,
+          mode: payload.mode,
+          lead: payload.lead,
+          cycle_id: payload.cycle_id ?? null,
+          cycle_window_id: payload.cycle_window_id ?? null,
+          roster: [
+            { athlete_id: 'a1', given_name: 'Samuel', father_name: 'Tadesse Girma', age_group: 'U16', consent_active: true, restriction_status: 'clear', attendance: 'present' },
+            { athlete_id: 'a2', given_name: 'Abebe', father_name: 'Tilahun Kebede', age_group: 'U16', consent_active: true, restriction_status: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
+            { athlete_id: 'a3', given_name: 'Meron', father_name: 'Kebede Tesfaye', age_group: 'U16', consent_active: true, restriction_status: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
+            { athlete_id: 'a4', given_name: 'Yonas', father_name: 'Alemu Desta', age_group: 'U19', consent_active: false, restriction_status: 'clear', attendance: 'absent', restriction: 'Assessment consent not active' },
+          ],
+          stations: [],
+        })
+        return reply({ ok: true, operation: 'create_event', event_id: id })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/offline_sync_command'){
@@ -1609,7 +1757,7 @@ try {
   await page.getByText(/Local copy — has its own identity/).waitFor()
   await click('Publish local protocol')
   await page.getByText(/Local protocol published/).waitFor()
-  await click('Start new version')
+  await page.getByRole('button',{name:'Start new version',exact:true}).first().click()
   await page.getByText(/Draft v2 created/).waitFor()
   await page.reload()
   await click('Protocol Library')
@@ -1635,8 +1783,10 @@ try {
   await page.getByText(/Deadline: 2026-12-31/).waitFor()
   await page.getByRole('button',{name:'Try announcing draft'}).first().click()
   await page.getByText(/Unpublished drafts never generate release notices/).waitFor()
-  await page.getByRole('button',{name:'Retry release notice'}).nth(1).click()
+  await page.getByRole('button',{name:'Retry release notice'}).first().click()
   await page.getByText(/Retry produced no duplicate/).waitFor()
+  const stage5SessionKeys = await page.evaluate(() => Object.keys(sessionStorage).filter(k => /^ams:(protocols|events):/.test(k)))
+  assert.deepEqual(stage5SessionKeys, [], 'Zero sessionStorage operational persistence for protocols/events')
   console.log('Stage 5.1-5.4 full protocol library, scoring, validation exceptions and release notices passed')
   await click('Events & Capture')
   await page.getByLabel('Event title').fill('U18 Sprint Retest')

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { BookMarked, Copy, Eye, Plus, ShieldCheck } from 'lucide-react'
+import { BookMarked, Copy, Eye, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -11,6 +11,7 @@ const LibraryNotices = lazy(() => import('./library-notices'))
 
 export interface ProtocolTemplate {
   id: string
+  protocol_id?: string
   name: string
   category: 'Speed' | 'Power' | 'Agility' | 'Endurance'
   equipment: string
@@ -25,77 +26,49 @@ export interface ProtocolTemplate {
   instructions: string
 }
 
-const seedLibrary: ProtocolTemplate[] = [
-  {
-    id: 'proto-20m',
-    name: '20m Linear Sprint',
-    category: 'Speed',
-    equipment: 'Electronic timing gates',
-    eligibility: 'U14, U16, U18',
-    source: 'shared',
-    designation: 'required',
-    version: 1,
-    state: 'published',
-    method: 'Electronic gate (10m & 20m splits)',
-    unit: 's',
-    scoring: 'best_overall',
-    instructions: 'Two-point standing start 0.5m behind start gate. Two attempts with 3 min rest.'
-  },
-  {
-    id: 'proto-sbj',
-    name: 'Standing Broad Jump',
-    category: 'Power',
-    equipment: 'Measuring mat',
-    eligibility: 'U14, U16, U18',
-    source: 'shared',
-    designation: 'optional',
-    version: 1,
-    state: 'published',
-    method: 'Two-foot takeoff, heel-to-line',
-    unit: 'm',
-    scoring: 'best_overall',
-    instructions: 'Measure from takeoff line to nearest heel contact. Three valid attempts.'
-  },
-  {
-    id: 'proto-hop',
-    name: 'Single-Leg Hop (Bilateral)',
-    category: 'Power',
-    equipment: 'Measuring tape',
-    eligibility: 'U16, U18, Senior',
-    source: 'shared',
-    designation: 'optional',
-    version: 1,
-    state: 'published',
-    method: 'Left and right independent best',
-    unit: 'm',
-    scoring: 'independent_best',
-    instructions: 'Stick landing for 2 seconds. Record left and right legs separately.'
-  },
-  {
-    id: 'proto-505',
-    name: '505 Change of Direction',
-    category: 'Agility',
-    equipment: 'Electronic timing gates',
-    eligibility: 'U16, U18',
-    source: 'shared',
-    designation: 'optional',
-    version: 1,
-    state: 'draft',
-    method: 'Electronic gate',
-    unit: 's',
-    scoring: 'independent_best',
-    instructions: 'Unpublished platform draft — hidden from organization inventory until published.'
-  }
-]
-
-function loadLibrary(key: string): ProtocolTemplate[] {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-    return Array.isArray(saved) && saved.length ? saved : seedLibrary
-  } catch { return seedLibrary }
+function normalizeCategory(raw: unknown): ProtocolTemplate['category'] {
+  const s = String(raw ?? 'Speed').toLowerCase()
+  if (s.includes('power') || s.includes('jump')) return 'Power'
+  if (s.includes('agil')) return 'Agility'
+  if (s.includes('endur') || s.includes('yo')) return 'Endurance'
+  return 'Speed'
 }
 
-export default function ProtocolLibrary({ api, account, target, readOnly = false, am }: {
+function parseCatalogueItem(raw: unknown, am: boolean): ProtocolTemplate | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const def = (r.definition && typeof r.definition === 'object' ? r.definition : {}) as Record<string, unknown>
+  const id = String(r.version_id ?? r.id ?? r.protocol_id ?? '')
+  if (!id) return null
+  const nameEn = String(r.name_en ?? def.name_en ?? r.name ?? '')
+  const nameAm = String(r.name_am ?? def.name_am ?? '')
+  const name = (am && nameAm) ? nameAm : (nameEn || 'Protocol')
+  const source: 'shared' | 'local' = r.scope === 'local' || r.source === 'local' ? 'local' : 'shared'
+  const state: 'published' | 'draft' = r.status === 'draft' || r.state === 'draft' ? 'draft' : 'published'
+  const designation: ProtocolTemplate['designation'] = source === 'local'
+    ? 'local'
+    : (r.reporting_designated === true || r.designation === 'required' ? 'required' : 'optional')
+  const scoringRaw = String(r.scoring_rule ?? def.scoring_rule ?? r.scoring ?? 'best_overall')
+  const scoring: ProtocolTemplate['scoring'] = scoringRaw.includes('independent') ? 'independent_best' : 'best_overall'
+  return {
+    id,
+    protocol_id: typeof r.protocol_id === 'string' ? r.protocol_id : undefined,
+    name,
+    category: normalizeCategory(r.category ?? def.category),
+    equipment: String(r.apparatus ?? def.apparatus ?? r.equipment ?? 'Standard equipment'),
+    eligibility: String(r.eligibility ?? def.eligibility ?? 'U14, U16, U18'),
+    source,
+    designation,
+    version: typeof r.version_number === 'number' ? r.version_number : (typeof r.version === 'number' ? r.version : 1),
+    state,
+    method: String(r.measurement_method ?? def.measurement_method ?? r.method ?? 'Standard method'),
+    unit: String(r.unit ?? def.unit ?? 's'),
+    scoring,
+    instructions: String((am ? (r.instructions_am ?? def.instructions_am) : null) ?? r.instructions_en ?? def.instructions_en ?? r.instructions ?? ''),
+  }
+}
+
+export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
   api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
@@ -103,8 +76,12 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
   am: boolean
 }) {
   const t = tr(am)
-  const key = `ams:protocols:${account}:${target.organization_id}`
-  const [items, setItems] = useState<ProtocolTemplate[]>(() => loadLibrary(key))
+  const [items, setItems] = useState<ProtocolTemplate[]>([])
+  const [loading, setLoading] = useState(Boolean(api))
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busy, setBusy] = useState(false)
+
   const [category, setCategory] = useState('All')
   const [equipment, setEquipment] = useState('All')
   const [eligibility, setEligibility] = useState('All')
@@ -115,26 +92,37 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
   const [draftEquipment, setDraftEquipment] = useState('Cones & stopwatch')
   const [draftUnit, setDraftUnit] = useState('s')
   const [status, setStatus] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
   const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation' | 'notices'>('catalogue')
 
   const canAuthor = !readOnly && (target.role === 'organization_administrator' || target.role === 'head_coach')
 
-  function persist(next: ProtocolTemplate[], msg: string) {
-    setItems(next)
-    try {
-      sessionStorage.setItem(key, JSON.stringify(next))
-      setStatus(msg)
-    } catch {
-      setStatus(t('Could not save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።'))
-    }
-  }
-
   useEffect(() => {
     if (!api) return
+    let active = true
+    setLoading(true)
+    setLoadError('')
     void api.rpc('protocol_library_command', {
       payload: { operation: 'list_catalogue', organization_id: target.organization_id }
-    }).then(() => {})
-  }, [api, target.organization_id])
+    }).then(res => {
+      if (!active) return
+      setLoading(false)
+      if (res.error) {
+        setLoadError(t('Could not load protocol library. Check permissions and retry.', 'የፕሮቶኮል ቤተ-መጻሕፍትን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+        return
+      }
+      const raw = res.data && typeof res.data === 'object'
+        ? ((res.data as { versions?: unknown[]; protocols?: unknown[] }).versions
+          ?? (res.data as { protocols?: unknown[] }).protocols
+          ?? [])
+        : []
+      const parsed = Array.isArray(raw)
+        ? raw.map(row => parseCatalogueItem(row, am)).filter((x): x is ProtocolTemplate => Boolean(x))
+        : []
+      setItems(parsed)
+    })
+    return () => { active = false }
+  }, [api, target.organization_id, am, reloadTick])
 
   // Unpublished shared drafts stay hidden from organization inventory (P74).
   const visible = items.filter(p => {
@@ -146,34 +134,79 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
     return true
   })
 
-  function duplicateLocal(source: ProtocolTemplate) {
+  async function duplicateLocal(source: ProtocolTemplate) {
+    setErrorMsg('')
+    setStatus('')
+    let newId: string = crypto.randomUUID()
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('protocol_library_command', {
+          payload: {
+            operation: 'duplicate_shared_to_local',
+            organization_id: target.organization_id,
+            source_protocol_id: source.protocol_id ?? source.id,
+            source_version_id: source.id,
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not duplicate protocol as local draft.', 'ፕሮቶኮሉን እንደ አካባቢያዊ ረቂቅ መቅዳት አልተቻለም።'))
+          return
+        }
+        const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+        if (typeof data.version_id === 'string') newId = data.version_id
+        else if (typeof data.id === 'string') newId = data.id
+      } finally {
+        setBusy(false)
+      }
+    }
     const copy: ProtocolTemplate = {
       ...source,
-      id: crypto.randomUUID(),
+      id: newId,
       name: `${source.name} (Local copy)`,
       source: 'local',
       designation: 'local',
       version: 1,
       state: 'draft',
     }
-    persist([copy, ...items], t('Duplicated as a local draft. Shared original is unchanged and local copies cannot satisfy required government tests.', 'እንደ አካባቢያዊ ረቂቅ ተቀድቷል። የጋራው ዋና አልተቀየረም፤ አካባቢያዊ ቅጂዎች አስፈላጊ የመንግሥት ሙከራዎችን አይተኩም።'))
+    setItems(prev => [copy, ...prev.filter(x => x.id !== copy.id)])
     setPreviewId(copy.id)
-    if (api) {
-      void api.rpc('protocol_library_command', {
-        payload: {
-          operation: 'duplicate_shared_to_local',
-          organization_id: target.organization_id,
-          source_protocol_id: source.id,
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setStatus(t('Duplicated as a local draft. Shared original is unchanged and local copies cannot satisfy required government tests.', 'እንደ አካባቢያዊ ረቂቅ ተቀድቷል። የጋራው ዋና አልተቀየረም፤ አካባቢያዊ ቅጂዎች አስፈላጊ የመንግሥት ሙከራዎችን አይተኩም።'))
   }
 
-  function createLocal() {
+  async function createLocal() {
+    setErrorMsg('')
+    setStatus('')
     if (!draftName.trim()) return setStatus(t('Enter a local protocol name.', 'የአካባቢያዊ ፕሮቶኮል ስም ያስገቡ።'))
+    let newId: string = crypto.randomUUID()
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('protocol_library_command', {
+          payload: {
+            operation: 'create_local_draft',
+            organization_id: target.organization_id,
+            name: draftName.trim(),
+            category: draftCategory,
+            equipment: draftEquipment.trim() || 'Standard equipment',
+            unit: draftUnit.trim() || 's',
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not create local protocol draft.', 'አካባቢያዊ የፕሮቶኮል ረቂቅ መፍጠር አልተቻለም።'))
+          return
+        }
+        const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+        if (typeof data.version_id === 'string') newId = data.version_id
+        else if (typeof data.id === 'string') newId = data.id
+      } finally {
+        setBusy(false)
+      }
+    }
     const created: ProtocolTemplate = {
-      id: crypto.randomUUID(),
+      id: newId,
       name: draftName.trim(),
       category: draftCategory,
       equipment: draftEquipment.trim() || 'Standard equipment',
@@ -187,61 +220,78 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
       scoring: 'best_overall',
       instructions: 'Local academy protocol. Excluded from government reporting.'
     }
-    persist([created, ...items], t('Local protocol draft created.', 'አካባቢያዊ የፕሮቶኮል ረቂቅ ተፈጥሯል።'))
+    setItems(prev => [created, ...prev])
     setDraftName('')
     setCreating(false)
     setPreviewId(created.id)
-    if (api) {
-      void api.rpc('protocol_library_command', {
-        payload: {
-          operation: 'create_local_draft',
-          organization_id: target.organization_id,
-          name: created.name,
-          category: created.category,
-          equipment: created.equipment,
-          unit: created.unit,
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setStatus(t('Local protocol draft created.', 'አካባቢያዊ የፕሮቶኮል ረቂቅ ተፈጥሯል።'))
   }
 
-  function publishLocal(id: string) {
-    persist(
-      items.map(p => p.id === id ? { ...p, state: 'published' as const } : p),
-      t('Local protocol published. Published rules are read-only; future edits start a new version.', 'አካባቢያዊ ፕሮቶኮል ታትሟል። የታተሙ ሕጎች ለንባብ ብቻ ናቸው፤ ወደፊት የሚደረጉ ለውጦች አዲስ ስሪት ይጀምራሉ።')
-    )
+  async function publishLocal(id: string) {
+    setErrorMsg('')
+    setStatus('')
     if (api) {
-      void api.rpc('protocol_library_command', {
-        payload: {
-          operation: 'publish_version',
-          organization_id: target.organization_id,
-          protocol_id: id,
-          request_id: crypto.randomUUID()
+      setBusy(true)
+      try {
+        const res = await api.rpc('protocol_library_command', {
+          payload: {
+            operation: 'publish_version',
+            organization_id: target.organization_id,
+            version_id: id,
+            protocol_id: id,
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not publish local protocol.', 'አካባቢያዊ ፕሮቶኮሉን ማተም አልተቻለም።'))
+          return
         }
-      }).then(() => {})
+      } finally {
+        setBusy(false)
+      }
     }
+    setItems(prev => prev.map(p => p.id === id ? { ...p, state: 'published' as const } : p))
+    setStatus(t('Local protocol published. Published rules are read-only; future edits start a new version.', 'አካባቢያዊ ፕሮቶኮል ታትሟል። የታተሙ ሕጎች ለንባብ ብቻ ናቸው፤ ወደፊት የሚደረጉ ለውጦች አዲስ ስሪት ይጀምራሉ።'))
   }
 
-  function startNewVersion(source: ProtocolTemplate) {
+  async function startNewVersion(source: ProtocolTemplate) {
+    setErrorMsg('')
+    setStatus('')
+    let newId: string = crypto.randomUUID()
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('protocol_library_command', {
+          payload: {
+            operation: 'new_version',
+            organization_id: target.organization_id,
+            version_id: source.id,
+            protocol_id: source.protocol_id ?? source.id,
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not start a new protocol version.', 'አዲስ የፕሮቶኮል ስሪት መጀመር አልተቻለም።'))
+          return
+        }
+        const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+        if (typeof data.version_id === 'string') newId = data.version_id
+        else if (typeof data.id === 'string') newId = data.id
+      } finally {
+        setBusy(false)
+      }
+    }
     const nextVer: ProtocolTemplate = {
       ...source,
-      id: crypto.randomUUID(),
+      id: newId,
       version: source.version + 1,
       state: 'draft',
     }
-    persist([nextVer, ...items], am ? `ስሪት v${nextVer.version} ረቂቅ ተፈጥሯል። v${source.version} እንደነበረ ይቆያል።` : `Draft v${nextVer.version} created. Published v${source.version} remains read-only.`)
+    setItems(prev => [nextVer, ...prev])
     setPreviewId(nextVer.id)
-    if (api) {
-      void api.rpc('protocol_library_command', {
-        payload: {
-          operation: 'new_version',
-          organization_id: target.organization_id,
-          protocol_id: source.id,
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setStatus(am
+      ? `ስሪት v${nextVer.version} ረቂቅ ተፈጥሯል። v${source.version} እንደነበረ ይቆያል።`
+      : `Draft v${nextVer.version} created. Published v${source.version} remains read-only.`)
   }
 
   const preview = items.find(p => p.id === previewId)
@@ -304,11 +354,18 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
         )}
         <div className="row-card-head">
           <h2>{t('Shared and local protocols', 'የጋራ እና አካባቢያዊ ፕሮቶኮሎች')}</h2>
-          {canAuthor && (
-            <button type="button" className="primary" style={{ marginTop: 0 }} onClick={() => setCreating(c => !c)}>
-              <Plus aria-hidden="true"/>{t('Create local test', 'አካባቢያዊ ሙከራ ፍጠር')}
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {api && (
+              <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+                <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
+              </button>
+            )}
+            {canAuthor && (
+              <button type="button" className="primary" style={{ marginTop: 0 }} onClick={() => setCreating(c => !c)}>
+                <Plus aria-hidden="true"/>{t('Create local test', 'አካባቢያዊ ሙከራ ፍጠር')}
+              </button>
+            )}
+          </div>
         </div>
         <p>{t('Government-approved shared standards and academy-local protocols in one library. Local copies cannot satisfy required programme tests.', 'በመንግሥት የጸደቁ የጋራ መስፈርቶች እና አካባቢያዊ ፕሮቶኮሎች በአንድ ቤተ-መጻሕፍት ውስጥ። አካባቢያዊ ቅጂዎች አስፈላጊ የፕሮግራም ሙከራዎችን አያሟሉም።')}</p>
 
@@ -339,13 +396,29 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
               <label>{t('Unit', 'መለኪያ')}<input value={draftUnit} onChange={e => setDraftUnit(e.target.value)}/></label>
             </div>
             <div className="actions" style={{ marginTop: '0.75rem' }}>
-              <button type="button" className="primary" onClick={createLocal}>{t('Save local draft', 'አካባቢያዊ ረቂቅ አስቀምጥ')}</button>
+              <button type="button" className="primary" disabled={busy} onClick={() => { void createLocal() }}>{t('Save local draft', 'አካባቢያዊ ረቂቅ አስቀምጥ')}</button>
               <button type="button" className="secondary" onClick={() => setCreating(false)}>{t('Cancel', 'ሰርዝ')}</button>
             </div>
           </div>
         )}
 
+        {loading && <p role="status">{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}
+        {loadError && (
+          <div className="callout" role="alert">
+            {loadError}
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button type="button" className="secondary" onClick={() => setReloadTick(n => n + 1)}>{t('Try again', 'እንደገና ሞክር')}</button>
+            </div>
+          </div>
+        )}
+        {errorMsg && <p role="alert">{errorMsg}</p>}
         <p role="status">{status}</p>
+
+        {!loading && !loadError && visible.length === 0 && (
+          <p role="status">
+            {t('No published shared or local protocols match your filters yet.', 'ከማጣሪያዎችዎ ጋር የሚዛመዱ የታተሙ የጋራ ወይም አካባቢያዊ ፕሮቶኮሎች ገና የሉም።')}
+          </p>
+        )}
 
         {visible.map(p => (
           <article className="row-card" key={p.id}>
@@ -365,17 +438,17 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
                 <Eye aria-hidden="true"/>{t('View protocol', 'ፕሮቶኮል ይመልከቱ')}
               </button>
               {canAuthor && p.source === 'shared' && (
-                <button type="button" className="secondary" onClick={() => duplicateLocal(p)}>
+                <button type="button" className="secondary" disabled={busy} onClick={() => { void duplicateLocal(p) }}>
                   <Copy aria-hidden="true"/>{t('Duplicate as local draft', 'እንደ አካባቢያዊ ረቂቅ ቅዳ')}
                 </button>
               )}
               {canAuthor && p.source === 'local' && p.state === 'draft' && (
-                <button type="button" className="primary" style={{ marginTop: 0 }} onClick={() => publishLocal(p.id)}>
+                <button type="button" className="primary" style={{ marginTop: 0 }} disabled={busy} onClick={() => { void publishLocal(p.id) }}>
                   <ShieldCheck aria-hidden="true"/>{t('Publish local protocol', 'አካባቢያዊ ፕሮቶኮል አትም')}
                 </button>
               )}
               {canAuthor && p.source === 'local' && p.state === 'published' && (
-                <button type="button" className="secondary" onClick={() => startNewVersion(p)}>
+                <button type="button" className="secondary" disabled={busy} onClick={() => { void startNewVersion(p) }}>
                   {t('Start new version', 'አዲስ ስሪት ጀምር')}
                 </button>
               )}
@@ -387,7 +460,7 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
       <section className="panel">
         <h2>{t('Publication & station preview', 'የሕትመት እና የጣቢያ ቅድመ-እይታ')}</h2>
         {!preview ? (
-          <p>{t('Select View protocol on any template to inspect instructions, units, scoring rule, and sample station preview.', 'መመሪያዎችን፣ መለኪያዎችን፣ የውጤት ሕግን እና የጣቢያ ቅድመ-እይታን ለመመልከት በማንኛውም አብነት ላይ ፕሮቶኮል ይመልከቱ የሚለውን ይምረጡ።')}</p>
+          <p>{t('Select View protocol on any template to inspect instructions, units, scoring rule, and station preview.', 'መመሪያዎችን፣ መለኪያዎችን፣ የውጤት ሕግን እና የጣቢያ ቅድመ-እይታን ለመመልከት በማንኛውም አብነት ላይ ፕሮቶኮል ይመልከቱ የሚለውን ይምረጡ።')}</p>
         ) : (
           <div className="setup-step">
             <div className="row-card-head">
@@ -400,10 +473,6 @@ export default function ProtocolLibrary({ api, account, target, readOnly = false
             {preview.source === 'local' && (
               <div className="callout">{t('Local copy — has its own identity and cannot satisfy a required government reporting test.', 'አካባቢያዊ ቅጂ — የራሱ ማንነት አለው፤ አስፈላጊ የመንግሥት ሪፖርት ሙከራን አያሟላም።')}</div>
             )}
-            <div className="row-card">
-              <strong>{t('Sample station output', 'የናሙና የጣቢያ ውጤት')}</strong>
-              <p>{t('Attempt 1', 'ሙከራ 1')}: 3.44 {preview.unit} · {t('Attempt 2', 'ሙከራ 2')}: 3.38 {preview.unit} → <strong>{t('Score', 'ውጤት')}: 3.38 {preview.unit}</strong></p>
-            </div>
           </div>
         )}
       </section>

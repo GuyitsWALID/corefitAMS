@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertTriangle, CheckCircle2, Lock, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 
 type Outcome = 'valid' | 'requires_review' | 'incompatible' | 'protocol_deviation' | 'invalid' | 'incomplete'
@@ -8,6 +8,7 @@ type Outcome = 'valid' | 'requires_review' | 'incompatible' | 'protocol_deviatio
 interface ReadingItem {
   id: string
   athlete: string
+  protocolName: string
   reading: string
   method: string
   distance: string
@@ -20,75 +21,88 @@ interface ReadingItem {
   decision?: { action: 'approved' | 'rejected'; reason: string; at: string }
 }
 
-const seedReadings: ReadingItem[] = [
-  {
-    id: 'v1', athlete: 'Samuel Tadesse Girma', reading: '3.38 s', method: 'Electronic gate', distance: '20m',
-    outcome: 'valid',
-    reasonEn: 'Matches protocol v1 required method and plausible range.',
-    reasonAm: 'ከፕሮቶኮል v1 ዘዴ እና ተቀባይነት ካለው ክልል ጋር ይጣጣማል።',
-    impactEn: 'Included in comparable trends and government reporting.',
-    impactAm: 'በተነጻጻሪ አዝማሚያ እና በመንግሥት ሪፖርት ውስጥ ይካተታል።',
-    reviewable: false
-  },
-  {
-    id: 'v2', athlete: 'Abebe Tilahun Kebede', reading: '2.74 s', method: 'Electronic gate', distance: '20m',
-    outcome: 'requires_review',
-    reasonEn: 'Statistical outlier (>3 SD faster than age-group reference).',
-    reasonAm: 'የስታቲስቲክስ ልዩ እሴት (ከዕድሜ ቡድን መለኪያ በጣም ፈጣን)።',
-    impactEn: 'Held out of official results until authorized outlier review.',
-    impactAm: 'የተፈቀደ የልዩ እሴት ግምገማ እስኪደረግ ከኦፊሴላዊ ውጤት ውጭ ይቆያል።',
-    reviewable: true
-  },
-  {
-    id: 'v3', athlete: 'Meron Kebede Tesfaye', reading: '3.40 s', method: 'Handheld stopwatch', distance: '20m',
-    outcome: 'incompatible',
-    reasonEn: 'Valid reading recorded with handheld stopwatch instead of required electronic gate.',
-    reasonAm: 'ከኤሌክትሮኒክ በር ይልቅ በእጅ ሰዓት የተመዘገበ ትክክለኛ ንባብ።',
-    impactEn: 'Kept in history outside comparable trends and reporting. Override blocked for wrong timing method.',
-    impactAm: 'ከተነጻጻሪ አዝማሚያ እና ሪፖርት ውጭ በታሪክ ውስጥ ይቀመጣል። ለተሳሳተ የጊዜ ዘዴ ማለፍ ታግዷል።',
-    reviewable: false
-  },
-  {
-    id: 'v4', athlete: 'Yonas Alemu Desta', reading: '2.61 s', method: 'Electronic gate', distance: '15m',
-    outcome: 'protocol_deviation',
-    reasonEn: 'Wrong distance (15m recorded instead of required 20m).',
-    reasonAm: 'የተሳሳተ ርቀት (ከ20ሜ ይልቅ 15ሜ ተመዝግቧል)።',
-    impactEn: 'Excluded from comparable trends and reporting. Override blocked for wrong distance.',
-    impactAm: 'ከተነጻጻሪ አዝማሚያ እና ሪፖርት ውጭ ነው። ለተሳሳተ ርቀት ማለፍ ታግዷል።',
-    reviewable: false
-  },
-  {
-    id: 'v5', athlete: 'Dawit Bekele Tadesse', reading: '0.42 s', method: 'Electronic gate', distance: '20m',
-    outcome: 'invalid',
-    reasonEn: 'Impossible reading (beam false trigger).',
-    reasonAm: 'የማይቻል ንባብ (የሴንሰር ስህተት)።',
-    impactEn: 'Excluded from scoring. Retake attempt required.',
-    impactAm: 'ከውጤት ውጭ ነው። እንደገና መሞከር ያስፈልጋል።',
-    reviewable: false
-  },
-  {
-    id: 'v6', athlete: 'Hanna Girma Alemu', reading: '1.90 s (10m only)', method: 'Electronic gate', distance: '20m',
-    outcome: 'incomplete',
-    reasonEn: 'Missing 20m finish reading.',
-    reasonAm: 'የ20ሜ መጨረሻ ንባብ ይጎድላል።',
-    impactEn: 'Incomplete attempt cannot produce an official score.',
-    impactAm: 'ያልተሟላ ሙከራ ኦፊሴላዊ ውጤት አያመጣም።',
-    reviewable: false
+function mapOutcome(raw: Record<string, unknown>): Outcome {
+  const vs = String(raw.validity_status ?? raw.outcome ?? 'valid').toLowerCase()
+  if (vs === 'requires_review' || vs === 'suspicious_pending') return 'requires_review'
+  if (vs === 'protocol_deviation' || raw.material_deviation === true) return 'protocol_deviation'
+  if (vs === 'incompatible' || raw.method_compatible === false) return 'incompatible'
+  if (vs === 'invalid') return 'invalid'
+  if (vs === 'incomplete') return 'incomplete'
+  return 'valid'
+}
+
+function parseValidationRow(raw: unknown): ReadingItem | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const id = String(r.validation_id ?? r.id ?? r.session_id ?? '')
+  if (!id) return null
+  const outcome = mapOutcome(r)
+  const exStatus = String(r.exception_status ?? '')
+  const reviewable = outcome === 'requires_review' && exStatus !== 'approved' && exStatus !== 'rejected'
+  const reasonEn = String(r.reasonEn ?? r.deviation_reason ?? r.exception_reason ?? (
+    outcome === 'requires_review' ? 'Statistical outlier (>3 SD faster than age-group reference).'
+      : outcome === 'incompatible' ? 'Valid reading recorded with incompatible measurement method.'
+        : outcome === 'protocol_deviation' ? 'Protocol distance or setup deviation recorded.'
+          : outcome === 'invalid' ? 'Invalid reading excluded from scoring.'
+            : outcome === 'incomplete' ? 'Incomplete attempt cannot produce an official score.'
+              : 'Matches required protocol method and plausible range.'
+  ))
+  const impactEn = String(r.impactEn ?? (
+    outcome === 'valid' ? 'Included in comparable trends and government reporting.'
+      : outcome === 'requires_review' ? 'Held out of official results until authorized outlier review.'
+        : outcome === 'incompatible' ? 'Kept in history outside comparable trends and reporting. Override blocked for wrong timing method.'
+          : outcome === 'protocol_deviation' ? 'Excluded from comparable trends and reporting. Override blocked for wrong distance.'
+            : 'Excluded from official scoring.'
+  ))
+  return {
+    id,
+    athlete: String(r.athlete_name ?? r.athlete ?? 'Athlete'),
+    protocolName: String(r.protocol_name_en ?? r.protocol_name ?? 'Protocol'),
+    reading: String(r.reading ?? r.value ?? '—'),
+    method: String(r.actual_method ?? r.method ?? 'Standard method'),
+    distance: String(r.distance ?? r.conditions ?? '—'),
+    outcome,
+    reasonEn,
+    reasonAm: String(r.reasonAm ?? reasonEn),
+    impactEn,
+    impactAm: String(r.impactAm ?? impactEn),
+    reviewable,
+    decision: exStatus === 'approved' || exStatus === 'rejected'
+      ? { action: exStatus, reason: String(r.exception_reason ?? ''), at: String(r.reviewed_at ?? '') }
+      : undefined,
   }
-]
+}
 
 export default function ValidationExceptions({ api, orgId, canReview, am }: { api?: SupabaseClient; orgId?: string; canReview: boolean; am: boolean }) {
   const t = tr(am)
-  const [items, setItems] = useState<ReadingItem[]>(seedReadings)
+  const [items, setItems] = useState<ReadingItem[]>([])
+  const [loading, setLoading] = useState(Boolean(api && orgId))
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState('')
   const [status, setStatus] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     if (!api || !orgId) return
+    let active = true
+    setLoading(true)
+    setLoadError('')
     void api.rpc('protocol_validation_command', {
-      payload: { operation: 'evaluate_session', organization_id: orgId }
-    }).then(() => {})
-  }, [api, orgId])
+      payload: { operation: 'list_validations', organization_id: orgId }
+    }).then(res => {
+      if (!active) return
+      setLoading(false)
+      if (res.error) {
+        setLoadError(t('Could not load protocol validation records.', 'የፕሮቶኮል ማረጋገጫ መዝገቦችን መጫን አልተቻለም።'))
+        return
+      }
+      const raw = res.data && typeof res.data === 'object' ? (res.data as { validations?: unknown[] }).validations : []
+      setItems(Array.isArray(raw) ? raw.map(parseValidationRow).filter((x): x is ReadingItem => Boolean(x)) : [])
+    })
+    return () => { active = false }
+  }, [api, orgId, reloadTick])
 
   const outcomeLabel = (o: Outcome) => am ? ({
     valid: 'ትክክለኛ',
@@ -106,8 +120,32 @@ export default function ValidationExceptions({ api, orgId, canReview, am }: { ap
     incomplete: 'Incomplete'
   }[o])
 
-  function reviewOutlier(id: string, action: 'approved' | 'rejected') {
+  async function reviewOutlier(id: string, action: 'approved' | 'rejected') {
+    setErrorMsg('')
+    setStatus('')
     if (!reason.trim()) return setStatus(t('Enter a review reason before recording an outlier decision.', 'የልዩ እሴት ውሳኔ ከመመዝገብዎ በፊት ምክንያት ያስገቡ።'))
+    if (api && orgId) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('protocol_validation_command', {
+          payload: {
+            operation: 'review_outlier_exception',
+            organization_id: orgId,
+            validation_id: id,
+            reading_id: id,
+            decision: action,
+            reason: reason.trim(),
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not record outlier review decision on server.', 'የልዩ እሴት ግምገማ ውሳኔውን በአገልጋዩ ላይ ማስቀመጥ አልተቻለም።'))
+          return
+        }
+      } finally {
+        setBusy(false)
+      }
+    }
     const at = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     setItems(list => list.map(item => item.id !== id ? item : {
       ...item,
@@ -119,27 +157,28 @@ export default function ValidationExceptions({ api, orgId, canReview, am }: { ap
     setStatus(action === 'approved'
       ? t('Outlier exception approved. Original reading and decision history preserved.', 'የልዩ እሴት ፈቃድ ጸድቋል። ዋናው ንባብ እና የውሳኔ ታሪክ ተጠብቀዋል።')
       : t('Outlier rejected. Original reading and decision history preserved.', 'ልዩ እሴቱ ውድቅ ተደርጓል። ዋናው ንባብ እና የውሳኔ ታሪክ ተጠብቀዋል።'))
-    if (api && orgId) {
-      void api.rpc('protocol_validation_command', {
-        payload: {
-          operation: 'review_outlier_exception',
-          organization_id: orgId,
-          reading_id: id,
-          decision: action,
-          reason: reason.trim(),
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
   }
 
   return <section className="panel">
     <div className="row-card-head">
       <h2>{t('Protocol validation and exception review', 'የፕሮቶኮል ማረጋገጫ እና የልዩ ፈቃድ ግምገማ')}</h2>
-      <span className="pill">20m Linear Sprint v1 · Electronic gate · 20m</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <span className="pill">{items.length} {t('records', 'መዝገቦች')}</span>
+        {api && orgId && (
+          <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+            <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
+          </button>
+        )}
+      </div>
     </div>
     <p>{t('Original readings and decision history are always preserved. Authorized reviewers may resolve statistical outliers, while wrong distance or wrong timing method cannot be overridden.', 'ዋና ንባቦች እና የውሳኔ ታሪክ ሁልጊዜ ይጠበቃሉ። የተፈቀዱ ገምጋሚዎች ልዩ እሴቶችን መፍታት ይችላሉ፤ የተሳሳተ ርቀት ወይም የጊዜ ዘዴ ግን መታለፍ አይችልም።')}</p>
+    {loading && <p role="status">{t('Loading validation records…', 'የማረጋገጫ መዝገቦች በመጫን ላይ…')}</p>}
+    {loadError && <p role="alert">{loadError}</p>}
+    {errorMsg && <p role="alert">{errorMsg}</p>}
     {status && <p role="status">{status}</p>}
+    {!loading && !loadError && items.length === 0 && (
+      <p role="status">{t('No protocol validation records or outlier exceptions recorded yet.', 'ገና የተመዘገቡ የፕሮቶኮል ማረጋገጫ ወይም የልዩ ፈቃድ መዝገቦች የሉም።')}</p>
+    )}
 
     {items.map(item => (
       <article className="row-card" key={item.id}>
@@ -172,10 +211,10 @@ export default function ValidationExceptions({ api, orgId, canReview, am }: { ap
               <input value={reason} onChange={e => setReason(e.target.value)} placeholder={t('Verified wind and gate calibration at station', 'በጣቢያው የንፋስ እና የሴንሰር ማስተካከያ ተረጋግጧል')}/>
             </label>
             <div className="actions" style={{ marginTop: '0.5rem' }}>
-              <button type="button" className="primary" onClick={() => reviewOutlier(item.id, 'approved')}>
+              <button type="button" className="primary" disabled={busy} onClick={() => { void reviewOutlier(item.id, 'approved') }}>
                 <CheckCircle2 aria-hidden="true"/>{t('Approve outlier', 'ልዩ እሴት አጽድቅ')}
               </button>
-              <button type="button" className="secondary" onClick={() => reviewOutlier(item.id, 'rejected')}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { void reviewOutlier(item.id, 'rejected') }}>
                 <ShieldAlert aria-hidden="true"/>{t('Reject outlier', 'ልዩ እሴት ውድቅ አድርግ')}
               </button>
             </div>

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { CalendarClock, CheckCircle2, Plus, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Plus, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
 import { tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 import { fetchAuthorizedOrgCycles, type OrgCycleSummary } from './org-cycles'
@@ -68,27 +68,50 @@ interface CatalogueProtocolItem {
   status: string
 }
 
-const initialRoster: AthleteAttendance[] = [
-  { id: 'a1', name: 'Samuel Tadesse Girma', ageGroup: 'U16', consentActive: true, restrictionStatus: 'clear', attendance: 'present' },
-  { id: 'a2', name: 'Abebe Tilahun Kebede', ageGroup: 'U16', consentActive: true, restrictionStatus: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
-  { id: 'a3', name: 'Meron Kebede Tesfaye', ageGroup: 'U16', consentActive: true, restrictionStatus: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
-  { id: 'a4', name: 'Yonas Alemu Desta', ageGroup: 'U19', consentActive: false, restrictionStatus: 'clear', attendance: 'absent', restriction: 'Assessment consent not active' },
-]
+function parseServerEvent(raw: unknown, venue: string): AssessmentEvent | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const id = String(r.event_id ?? r.id ?? '')
+  if (!id) return null
+  const rosterRaw = Array.isArray(r.roster) ? r.roster : []
+  const roster: AthleteAttendance[] = rosterRaw
+    .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+    .map(a => ({
+      id: String(a.athlete_id ?? a.enrolment_id ?? a.id ?? crypto.randomUUID()),
+      name: [a.given_name, a.father_name].filter(Boolean).join(' ') || String(a.name ?? 'Athlete'),
+      ageGroup: typeof a.age_group === 'string' ? a.age_group : undefined,
+      consentActive: a.consent_active === false ? false : true,
+      restrictionStatus: (a.restriction_status === 'restricted' || a.restriction_status === 'conditional'
+        ? a.restriction_status
+        : 'clear') as RestrictionLevel,
+      attendance: (a.attendance === 'present_deferred' || a.attendance === 'absent' ? a.attendance : 'present') as AttendanceState,
+      restriction: typeof a.restriction === 'string' ? a.restriction : undefined,
+    }))
+  const stationsRaw = Array.isArray(r.stations) ? r.stations : []
+  const stations: StationPlan[] = stationsRaw
+    .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+    .map(s => ({
+      id: String(s.event_protocol_id ?? s.id ?? crypto.randomUUID()),
+      name: String(s.station_name ?? s.protocol_name_en ?? s.name ?? 'Station'),
+      coach: String(s.assigned_coach_id ?? s.coach ?? 'Assigned coach'),
+      completed: typeof s.completed === 'number' ? s.completed : 0,
+      total: typeof s.total === 'number' ? s.total : roster.length,
+      protocolVersionId: typeof s.protocol_version_id === 'string' ? s.protocol_version_id : undefined,
+    }))
+  return {
+    id,
+    title: String(r.title ?? 'Assessment event'),
+    mode: r.mode === 'team' ? 'team' : 'solo',
+    lead: String(r.lead ?? r.lead_user_id ?? 'Event lead'),
+    venue: String(r.branch_name ?? venue),
+    cycleId: typeof r.cycle_id === 'string' ? r.cycle_id : undefined,
+    windowId: typeof r.cycle_window_id === 'string' ? r.cycle_window_id : null,
+    roster,
+    stations,
+  }
+}
 
-const defaultEvent = (venue: string): AssessmentEvent => ({
-  id: 'evt-1',
-  title: 'U16 Baseline Combine',
-  mode: 'team',
-  lead: 'Head Coach Selam',
-  venue,
-  roster: initialRoster,
-  stations: [
-    { id: 'st-1', name: '20m Linear Sprint', coach: 'Coach Dawit', completed: 2, total: 3 },
-    { id: 'st-2', name: 'Standing Broad Jump', coach: 'Coach Sara', completed: 1, total: 3 },
-  ]
-})
-
-export default function AssessmentEvents({ api, account, target, initialCycleId, am }: {
+export default function AssessmentEvents({ api, target, initialCycleId, am }: {
   api?: SupabaseClient
   account: string
   target: WorkspaceAssignment
@@ -96,14 +119,14 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
   am: boolean
 }) {
   const t = tr(am)
-  const key = `ams:events:${account}:${target.organization_id}`
-  const [events, setEvents] = useState<AssessmentEvent[]>(() => {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
-      return Array.isArray(saved) && saved.length ? saved : [defaultEvent(scopeLabel(target))]
-    } catch { return [defaultEvent(scopeLabel(target))] }
-  })
-  const [selectedId, setSelectedId] = useState(() => events[0].id)
+  const [events, setEvents] = useState<AssessmentEvent[]>([])
+  const [orgRoster, setOrgRoster] = useState<AthleteAttendance[]>([])
+  const [loading, setLoading] = useState(Boolean(api))
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busy, setBusy] = useState(false)
+
+  const [selectedId, setSelectedId] = useState('')
   const [mode, setMode] = useState<'solo' | 'team'>('solo')
   const [title, setTitle] = useState('')
   const [lead, setLead] = useState('Head Coach Selam')
@@ -118,7 +141,7 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
   const [localProtocols, setLocalProtocols] = useState<CatalogueProtocolItem[]>([])
   const [pinAttemptId, setPinAttemptId] = useState('')
 
-  const active = events.find(e => e.id === selectedId) ?? events[0]
+  const active = events.find(e => e.id === selectedId) ?? events[0] ?? null
   const selectedCycle = orgCycles.find(c => c.cycle_id === selectedCycleId) ?? null
 
   useEffect(() => {
@@ -128,16 +151,35 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
   useEffect(() => {
     if (!api) return
     let mounted = true
+    setLoading(true)
     setCyclesLoading(true)
-    async function loadCyclesAndProtocols() {
-      const [cycleRes, catRes] = await Promise.all([
+    setLoadError('')
+    async function loadAll() {
+      const [evRes, cycleRes, catRes, rosterRes] = await Promise.all([
+        api!.rpc('assessment_event_command', {
+          payload: { operation: 'list_events', organization_id: target.organization_id }
+        }),
         fetchAuthorizedOrgCycles(api!, target.organization_id),
         api!.rpc('protocol_library_command', {
           payload: { operation: 'list_catalogue', organization_id: target.organization_id }
-        })
+        }),
+        api!.rpc('athlete_registry_command', {
+          payload: { operation: 'list_roster', organization_id: target.organization_id }
+        }),
       ])
       if (!mounted) return
+      setLoading(false)
       setCyclesLoading(false)
+      if (evRes.error) {
+        setLoadError(t('Could not load assessment events. Check permissions and retry.', 'የምዘና ክስተቶችን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+      } else if (evRes.data && typeof evRes.data === 'object') {
+        const rawEvents = (evRes.data as { events?: unknown[] }).events ?? []
+        const parsed = Array.isArray(rawEvents)
+          ? rawEvents.map(row => parseServerEvent(row, scopeLabel(target))).filter((x): x is AssessmentEvent => Boolean(x))
+          : []
+        setEvents(parsed)
+        setSelectedId(prev => (prev && parsed.some(e => e.id === prev)) ? prev : (parsed[0]?.id ?? ''))
+      }
       if (!cycleRes.problem) {
         const activeList = cycleRes.cycles.filter(c => c.status === 'active')
         setOrgCycles(activeList)
@@ -149,30 +191,49 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
         const versions = (catRes.data as { versions: CatalogueProtocolItem[] }).versions
         setLocalProtocols(versions.filter(v => v.scope === 'local'))
       }
+      if (!rosterRes.error && rosterRes.data && typeof rosterRes.data === 'object') {
+        const rawRoster = (rosterRes.data as { athletes?: unknown[] }).athletes ?? []
+        if (Array.isArray(rawRoster)) {
+          setOrgRoster(rawRoster
+            .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+            .map(a => ({
+              id: String(a.athlete_id ?? a.id ?? crypto.randomUUID()),
+              name: [a.given_name, a.father_name, a.grandfather_name].filter(Boolean).join(' ') || 'Athlete',
+              ageGroup: typeof a.age_group === 'string' ? a.age_group : 'U16',
+              consentActive: a.assessment_consent_active !== false,
+              restrictionStatus: (a.restriction_status === 'restricted' || a.restriction_status === 'conditional'
+                ? a.restriction_status
+                : 'clear') as RestrictionLevel,
+              attendance: 'present' as AttendanceState,
+            })))
+        }
+      }
     }
-    void loadCyclesAndProtocols()
+    void loadAll()
     return () => { mounted = false }
-  }, [api, target.organization_id, initialCycleId])
-
-  function persist(next: AssessmentEvent[], msg: string) {
-    setEvents(next)
-    try {
-      sessionStorage.setItem(key, JSON.stringify(next))
-      setStatus(msg)
-    } catch {
-      setStatus(t('Could not save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።'))
-    }
-  }
+  }, [api, target.organization_id, initialCycleId, reloadTick])
 
   useEffect(() => {
-    if (!api) return
+    if (!api || !active) return
+    let mounted = true
     void api.rpc('assessment_event_command', {
-      payload: { operation: 'get_event_progress', organization_id: target.organization_id, event_id: active.id }
-    }).then(() => {})
-  }, [api, target.organization_id, active.id])
+      payload: { operation: 'get_event', organization_id: target.organization_id, event_id: active.id }
+    }).then(res => {
+      if (!mounted || res.error || !res.data || typeof res.data !== 'object') return
+      const detail = parseServerEvent(res.data, scopeLabel(target))
+      if (!detail) return
+      setEvents(prev => prev.map(ev => ev.id !== detail.id ? ev : {
+        ...ev,
+        roster: detail.roster.length ? detail.roster : ev.roster,
+        stations: detail.stations.length ? detail.stations : ev.stations,
+      }))
+    })
+    return () => { mounted = false }
+  }, [api, target.organization_id, active?.id])
 
   async function createEvent() {
     setAlertMessage('')
+    setStatus('')
     if (!title.trim()) return setStatus(t('Enter an event title.', 'የክስተት ርዕስ ያስገቡ።'))
 
     const pinnedProtocols: PinnedProtocolInfo[] = selectedCycle
@@ -195,60 +256,66 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
 
     let eventId: string = crypto.randomUUID()
     if (api) {
-      const res = await api.rpc('assessment_event_command', {
-        payload: {
-          operation: 'create_event',
-          organization_id: target.organization_id,
-          title: title.trim(),
-          mode,
-          lead: mode === 'solo' ? t('Solo coach (direct entry)', 'ብቸኛ አሰልጣኝ (ቀጥታ ምዝገባ)') : lead.trim() || 'Event lead',
-          cycle_id: selectedCycle?.cycle_id ?? null,
-          cycle_window_id: windowObj?.window_id ?? null,
-          event_date: windowObj?.starts_on ?? new Date().toISOString().slice(0, 10),
-          request_id: crypto.randomUUID()
-        }
-      })
-      if (res.error) {
-        setAlertMessage(t('Could not create assessment event. Check permissions and cycle authorization.', 'የምዘና ክስተቱን መፍጠር አልተቻለም። ፈቃዶችን እና የዙር ፈቃድን ያረጋግጡ።'))
-        return
-      }
-      if (res.data && typeof res.data === 'object' && typeof (res.data as { event_id?: unknown }).event_id === 'string') {
-        eventId = (res.data as { event_id: string }).event_id
-      }
-      for (const p of pinnedProtocols) {
-        const pinRes = await api.rpc('assessment_event_command', {
+      setBusy(true)
+      try {
+        const res = await api.rpc('assessment_event_command', {
           payload: {
-            operation: 'pin_protocol',
+            operation: 'create_event',
             organization_id: target.organization_id,
-            event_id: eventId,
-            protocol_version_id: p.protocol_version_id,
-            is_required: p.is_required,
+            title: title.trim(),
+            mode,
+            lead: mode === 'solo' ? t('Solo coach (direct entry)', 'ብቸኛ አሰልጣኝ (ቀጥታ ምዝገባ)') : lead.trim() || 'Event lead',
+            cycle_id: selectedCycle?.cycle_id ?? null,
+            cycle_window_id: windowObj?.window_id ?? null,
+            event_date: windowObj?.starts_on ?? new Date().toISOString().slice(0, 10),
             request_id: crypto.randomUUID()
           }
         })
-        if (pinRes.error) {
-          setAlertMessage(t('Could not pin approved shared protocol version to this event.', 'የጸደቀውን የጋራ ፕሮቶኮል ስሪት በዚህ ክስተት ላይ መሰካት አልተቻለም።'))
+        if (res.error) {
+          setAlertMessage(t('Could not create assessment event. Check permissions and cycle authorization.', 'የምዘና ክስተቱን መፍጠር አልተቻለም። ፈቃዶችን እና የዙር ፈቃድን ያረጋግጡ።'))
           return
         }
+        if (res.data && typeof res.data === 'object' && typeof (res.data as { event_id?: unknown }).event_id === 'string') {
+          eventId = (res.data as { event_id: string }).event_id
+        }
+        for (const p of pinnedProtocols) {
+          const pinRes = await api.rpc('assessment_event_command', {
+            payload: {
+              operation: 'pin_protocol',
+              organization_id: target.organization_id,
+              event_id: eventId,
+              protocol_version_id: p.protocol_version_id,
+              is_required: p.is_required,
+              request_id: crypto.randomUUID()
+            }
+          })
+          if (pinRes.error) {
+            setAlertMessage(t('Could not pin approved shared protocol version to this event.', 'የጸደቀውን የጋራ ፕሮቶኮል ስሪት በዚህ ክስተት ላይ መሰካት አልተቻለም።'))
+            return
+          }
+        }
+      } finally {
+        setBusy(false)
       }
     }
 
+    const rosterForEvent = orgRoster.map(r => ({ ...r }))
     const stations: StationPlan[] = pinnedProtocols.length > 0
       ? pinnedProtocols.map((p, idx) => ({
           id: crypto.randomUUID(),
           name: `${p.name} (v${p.version_number})`,
           coach: mode === 'solo' ? t('Solo coach', 'ብቸኛ አሰልጣኝ') : (idx === 0 ? 'Coach Dawit' : 'Coach Sara'),
           completed: 0,
-          total: initialRoster.length,
+          total: rosterForEvent.length,
           protocolVersionId: p.protocol_version_id,
           versionNumber: p.version_number,
           isRequired: p.is_required,
         }))
       : mode === 'solo'
-        ? [{ id: crypto.randomUUID(), name: '20m Linear Sprint', coach: t('Solo coach', 'ብቸኛ አሰልጣኝ'), completed: 0, total: 4 }]
+        ? [{ id: crypto.randomUUID(), name: '20m Linear Sprint', coach: t('Solo coach', 'ብቸኛ አሰልጣኝ'), completed: 0, total: rosterForEvent.length }]
         : [
-            { id: crypto.randomUUID(), name: '20m Linear Sprint', coach: 'Coach Dawit', completed: 0, total: 4 },
-            { id: crypto.randomUUID(), name: 'Standing Broad Jump', coach: 'Coach Sara', completed: 0, total: 4 },
+            { id: crypto.randomUUID(), name: '20m Linear Sprint', coach: 'Coach Dawit', completed: 0, total: rosterForEvent.length },
+            { id: crypto.randomUUID(), name: 'Standing Broad Jump', coach: 'Coach Sara', completed: 0, total: rosterForEvent.length },
           ]
 
     const created: AssessmentEvent = {
@@ -263,22 +330,21 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
       windowLabel,
       eligibleCohorts: selectedCycle?.age_groups,
       pinnedProtocols: pinnedProtocols.length ? pinnedProtocols : undefined,
-      roster: initialRoster.map(r => ({ ...r })),
+      roster: rosterForEvent,
       stations,
     }
-    persist(
-      [created, ...events],
-      selectedCycle
-        ? t('Cycle-linked event created with pinned approved shared protocol versions.', 'ከዙር ጋር የተገናኘ ክስተት ከተሰኩ የጸደቁ የጋራ ፕሮቶኮል ስሪቶች ጋር ተፈጥሯል።')
-        : mode === 'solo'
-          ? t('Solo event created — ready for direct station entry.', 'የብቸኛ አሰልጣኝ ክስተት ተፈጥሯል — ለቀጥታ ምዝገባ ዝግጁ ነው።')
-          : t('Multi-coach team event created with assigned stations.', 'የብዙ አሰልጣኞች የቡድን ክስተት ከተመደቡ ጣቢያዎች ጋር ተፈጥሯል።')
-    )
+    setEvents(prev => [created, ...prev.filter(e => e.id !== created.id)])
     setSelectedId(created.id)
     setTitle('')
+    setStatus(selectedCycle
+      ? t('Cycle-linked event created with pinned approved shared protocol versions.', 'ከዙር ጋር የተገናኘ ክስተት ከተሰኩ የጸደቁ የጋራ ፕሮቶኮል ስሪቶች ጋር ተፈጥሯል።')
+      : mode === 'solo'
+        ? t('Solo event created — ready for direct station entry.', 'የብቸኛ አሰልጣኝ ክስተት ተፈጥሯል — ለቀጥታ ምዝገባ ዝግጁ ነው።')
+        : t('Multi-coach team event created with assigned stations.', 'የብዙ አሰልጣኞች የቡድን ክስተት ከተመደቡ ጣቢያዎች ጋር ተፈጥሯል።'))
   }
 
   async function tryPinAdditionalProtocol() {
+    if (!active) return
     setAlertMessage('')
     if (!pinAttemptId) return
     const localMatch = localProtocols.find(p => p.version_id === pinAttemptId)
@@ -311,16 +377,11 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
     setPinAttemptId('')
   }
 
-  function setAttendance(athleteId: string, nextState: AttendanceState) {
-    persist(
-      events.map(e => e.id !== active.id ? e : {
-        ...e,
-        roster: e.roster.map(r => r.id === athleteId ? { ...r, attendance: nextState } : r)
-      }),
-      t('Shared attendance updated for all stations.', 'የጋራ መገኘት ለሁሉም ጣቢያዎች ተዘምኗል።')
-    )
+  async function setAttendance(athleteId: string, nextState: AttendanceState) {
+    if (!active) return
+    setAlertMessage('')
     if (api) {
-      void api.rpc('assessment_event_command', {
+      const res = await api.rpc('assessment_event_command', {
         payload: {
           operation: 'set_attendance',
           organization_id: target.organization_id,
@@ -329,20 +390,27 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
           attendance_state: nextState,
           request_id: crypto.randomUUID()
         }
-      }).then(() => {})
+      })
+      if (res.error) {
+        setAlertMessage(t('Could not update attendance on server.', 'መገኘትን በአገልጋዩ ላይ ማዘመን አልተቻለም።'))
+        return
+      }
     }
+    setEvents(prev => prev.map(e => e.id !== active.id ? e : {
+      ...e,
+      roster: e.roster.map(r => r.id === athleteId ? { ...r, attendance: nextState } : r)
+    }))
+    setStatus(t('Shared attendance updated for all stations.', 'የጋራ መገኘት ለሁሉም ጣቢያዎች ተዘምኗል።'))
   }
 
-  function assignStationCoach(stationId: string, coach: string) {
-    persist(
-      events.map(e => e.id !== active.id ? e : {
-        ...e,
-        stations: e.stations.map(s => s.id === stationId ? { ...s, coach } : s)
-      }),
-      t('Station coach assignment updated.', 'የጣቢያ አሰልጣኝ ምደባ ተዘምኗል።')
-    )
+  async function assignStationCoach(stationId: string, coach: string) {
+    if (!active) return
+    setEvents(prev => prev.map(e => e.id !== active.id ? e : {
+      ...e,
+      stations: e.stations.map(s => s.id === stationId ? { ...s, coach } : s)
+    }))
     if (api) {
-      void api.rpc('assessment_event_command', {
+      const res = await api.rpc('assessment_event_command', {
         payload: {
           operation: 'save_station_entry',
           organization_id: target.organization_id,
@@ -351,17 +419,22 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
           coach,
           request_id: crypto.randomUUID()
         }
-      }).then(() => {})
+      })
+      if (res.error) {
+        setAlertMessage(t('Could not save station assignment on server.', 'የጣቢያ ምደባውን በአገልጋዩ ላይ ማስቀመጥ አልተቻለም።'))
+        return
+      }
     }
+    setStatus(t('Station coach assignment updated.', 'የጣቢያ አሰልጣኝ ምደባ ተዘምኗል።'))
   }
 
-  const presentCount = active.roster.filter(r => r.attendance === 'present').length
-  const deferredCount = active.roster.filter(r => r.attendance === 'present_deferred').length
-  const absentCount = active.roster.filter(r => r.attendance === 'absent').length
+  const presentCount = active ? active.roster.filter(r => r.attendance === 'present').length : 0
+  const deferredCount = active ? active.roster.filter(r => r.attendance === 'present_deferred').length : 0
+  const absentCount = active ? active.roster.filter(r => r.attendance === 'absent').length : 0
 
   const canFinalize = target.actions.includes('finalize') || target.role === 'organization_administrator'
   const showFinalization = target.role !== 'performance_coach' || canFinalize
-  const primaryPinned = active.pinnedProtocols?.[0] ?? null
+  const primaryPinned = active?.pinnedProtocols?.[0] ?? null
   const tabs: Array<['events' | 'offline' | 'attempts' | 'finalize', string]> = [
     ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
     ['offline', t('Offline & readiness', 'ከመስመር ውጭ እና ዝግጁነት')],
@@ -381,18 +454,18 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
 
     {section === 'offline' ? (
       <Suspense fallback={<p>{t('Loading offline capture…', 'ከመስመር ውጭ ምዝገባ በመጫን ላይ…')}</p>}>
-        <OfflineCapture api={api} orgId={target.organization_id} eventId={active.id} roster={active.roster} am={am} />
+        <OfflineCapture api={api} orgId={target.organization_id} eventId={active?.id} roster={active?.roster} am={am} />
       </Suspense>
     ) : section === 'attempts' ? (
       <Suspense fallback={<p>{t('Loading station entry…', 'የጣቢያ ምዝገባ በመጫን ላይ…')}</p>}>
         <PhysicalAttempts
           api={api}
           orgId={target.organization_id}
-          eventId={active.id}
-          roster={active.roster}
+          eventId={active?.id}
+          roster={active?.roster}
           pinnedProtocol={primaryPinned}
-          eligibleCohorts={active.eligibleCohorts}
-          cycleTitle={active.cycleTitle}
+          eligibleCohorts={active?.eligibleCohorts}
+          cycleTitle={active?.cycleTitle}
           am={am}
         />
       </Suspense>
@@ -401,9 +474,9 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
         <EventFinalization
           api={api}
           orgId={target.organization_id}
-          eventId={active.id}
+          eventId={active?.id}
           canFinalize={canFinalize}
-          cycleTitle={active.cycleTitle}
+          cycleTitle={active?.cycleTitle}
           pinnedProtocol={primaryPinned}
           am={am}
         />
@@ -412,7 +485,14 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Create assessment event', 'የምዘና ክስተት ፍጠር')}</h2>
-          <span className="pill"><CalendarClock aria-hidden="true"/> {events.length} {t('events', 'ክስተቶች')}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span className="pill"><CalendarClock aria-hidden="true"/> {events.length} {t('events', 'ክስተቶች')}</span>
+            {api && (
+              <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+                <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
+              </button>
+            )}
+          </div>
         </div>
         <p>{t('Start a solo session for direct entry or a multi-coach team event linked to an active programme cycle.', 'ለቀጥታ ምዝገባ የብቸኛ ክስተት ወይም ከንቁ የፕሮግራም ዙር ጋር የተገናኘ የቡድን ክስተት ይጀምሩ።')}</p>
 
@@ -482,116 +562,125 @@ export default function AssessmentEvents({ api, account, target, initialCycleId,
           )}
 
           <div className="actions">
-            <button type="button" className="primary" onClick={() => { void createEvent() }}>
+            <button type="button" className="primary" disabled={busy} onClick={() => { void createEvent() }}>
               <Plus aria-hidden="true"/>{t('Create event', 'ክስተት ፍጠር')}
             </button>
           </div>
         </div>
 
+        {loading && <p role="status">{t('Loading assessment events…', 'የምዘና ክስተቶች በመጫን ላይ…')}</p>}
+        {loadError && <p role="alert">{loadError}</p>}
         {alertMessage && <p role="alert">{alertMessage}</p>}
         <p role="status">{status}</p>
 
-        <div className="setup-step">
-          <h3><Users aria-hidden="true"/> {t('Shared attendance', 'የጋራ መገኘት')} · {active.title}</h3>
-          <div className="kpi-strip">
-            <div className="kpi-tile"><span>{t('Present', 'ተገኝቷል')}</span><strong>{presentCount}</strong></div>
-            <div className="kpi-tile"><span>{t('Present · Deferred', 'ተገኝቶ · ተላልፏል')}</span><strong>{deferredCount}</strong></div>
-            <div className="kpi-tile"><span>{t('Absent', 'ቀርቷል')}</span><strong>{absentCount}</strong></div>
-            <div className="kpi-tile"><span>{t('Stations', 'ጣቢያዎች')}</span><strong>{active.stations.length}</strong></div>
+        {active && (
+          <div className="setup-step">
+            <h3><Users aria-hidden="true"/> {t('Shared attendance', 'የጋራ መገኘት')} · {active.title}</h3>
+            <div className="kpi-strip">
+              <div className="kpi-tile"><span>{t('Present', 'ተገኝቷል')}</span><strong>{presentCount}</strong></div>
+              <div className="kpi-tile"><span>{t('Present · Deferred', 'ተገኝቶ · ተላልፏል')}</span><strong>{deferredCount}</strong></div>
+              <div className="kpi-tile"><span>{t('Absent', 'ቀርቷል')}</span><strong>{absentCount}</strong></div>
+              <div className="kpi-tile"><span>{t('Stations', 'ጣቢያዎች')}</span><strong>{active.stations.length}</strong></div>
+            </div>
+            {!active.roster.length && <p role="status">{t('No athletes assigned to this event roster yet.', 'በዚህ ክስተት ዝርዝር ውስጥ ገና የተመደቡ አትሌቶች የሉም።')}</p>}
+            {active.roster.map(r => (
+              <article className="row-card" key={r.id}>
+                <div className="row-card-head">
+                  <strong>{r.name}{r.ageGroup ? ` · ${r.ageGroup}` : ''}</strong>
+                  <span className={r.attendance === 'present' ? 'pill pill-accent' : 'pill'}>
+                    {r.attendance === 'present' ? t('Present', 'ተገኝቷል') : r.attendance === 'present_deferred' ? t('Present · Deferred', 'ተገኝቶ · ተላልፏል') : t('Absent', 'ቀርቷል')}
+                  </span>
+                </div>
+                {r.restriction && <p>{r.restriction}</p>}
+                <div className="actions">
+                  <button type="button" className="secondary" onClick={() => { void setAttendance(r.id, 'present') }}>{t('Mark present', 'ተገኝቷል በል')}</button>
+                  <button type="button" className="secondary" onClick={() => { void setAttendance(r.id, 'present_deferred') }}>{t('Mark present (deferred)', 'ተገኝቶ ተላልፏል በል')}</button>
+                  <button type="button" className="secondary" onClick={() => { void setAttendance(r.id, 'absent') }}>{t('Mark absent', 'ቀርቷል በል')}</button>
+                </div>
+              </article>
+            ))}
           </div>
-          {active.roster.map(r => (
-            <article className="row-card" key={r.id}>
-              <div className="row-card-head">
-                <strong>{r.name}{r.ageGroup ? ` · ${r.ageGroup}` : ''}</strong>
-                <span className={r.attendance === 'present' ? 'pill pill-accent' : 'pill'}>
-                  {r.attendance === 'present' ? t('Present', 'ተገኝቷል') : r.attendance === 'present_deferred' ? t('Present · Deferred', 'ተገኝቶ · ተላልፏል') : t('Absent', 'ቀርቷል')}
-                </span>
-              </div>
-              {r.restriction && <p>{r.restriction}</p>}
-              <div className="actions">
-                <button type="button" className="secondary" onClick={() => setAttendance(r.id, 'present')}>{t('Mark present', 'ተገኝቷል በል')}</button>
-                <button type="button" className="secondary" onClick={() => setAttendance(r.id, 'present_deferred')}>{t('Mark present (deferred)', 'ተገኝቶ ተላልፏል በል')}</button>
-                <button type="button" className="secondary" onClick={() => setAttendance(r.id, 'absent')}>{t('Mark absent', 'ቀርቷል በል')}</button>
-              </div>
-            </article>
-          ))}
-        </div>
+        )}
       </section>
 
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Station assignments', 'የጣቢያ ምደባዎች')}</h2>
-          <span className="pill">{active.mode === 'solo' ? t('Solo', 'ብቸኛ') : t('Multi-coach', 'ብዙ አሰልጣኝ')}</span>
+          {active && <span className="pill">{active.mode === 'solo' ? t('Solo', 'ብቸኛ') : t('Multi-coach', 'ብዙ አሰልጣኝ')}</span>}
         </div>
-        <label>{t('Active event', 'ንቁ ክስተት')}
-          <select aria-label={t('Active event', 'ንቁ ክስተት')} value={active.id} onChange={e => setSelectedId(e.target.value)}>
-            {events.map(ev => <option key={ev.id} value={ev.id}>{ev.title} ({ev.mode})</option>)}
-          </select>
-        </label>
-        <p>{t('Lead', 'መሪ')}: <strong>{active.lead}</strong> · {active.venue}</p>
+        {!active ? (
+          <p role="status">{t('No assessment events scheduled yet. Create your first event to start attendance and station capture.', 'ገና የታቀዱ የምዘና ክስተቶች የሉም። መገኘት እና የጣቢያ ምዝገባ ለመጀመር የመጀመሪያውን ክስተት ይፍጠሩ።')}</p>
+        ) : <>
+          <label>{t('Active event', 'ንቁ ክስተት')}
+            <select aria-label={t('Active event', 'ንቁ ክስተት')} value={active.id} onChange={e => setSelectedId(e.target.value)}>
+              {events.map(ev => <option key={ev.id} value={ev.id}>{ev.title} ({ev.mode})</option>)}
+            </select>
+          </label>
+          <p>{t('Lead', 'መሪ')}: <strong>{active.lead}</strong> · {active.venue}</p>
 
-        {active.cycleId && (
-          <div className="callout" style={{ marginBottom: '0.875rem' }}>
-            <ShieldCheck aria-hidden="true" />{' '}
-            <div>
-              <strong>{active.cycleTitle}</strong>
-              {active.windowLabel && <span> · {active.windowLabel}</span>}
-              {active.eligibleCohorts && active.eligibleCohorts.length > 0 && (
-                <div>{t('Eligible cohorts', 'ብቁ የዕድሜ ቡድኖች')}: <strong>{active.eligibleCohorts.join(', ')}</strong></div>
-              )}
-              {active.pinnedProtocols && active.pinnedProtocols.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem', marginTop: '0.375rem' }}>
-                  {active.pinnedProtocols.map(p => (
-                    <span key={p.protocol_version_id} className={p.is_required ? 'pill pill-accent' : 'pill'}>
-                      {p.name} · v{p.version_number} · {p.is_required ? t('Required', 'አስገዳጅ') : t('Optional', 'አማራጭ')}
-                    </span>
+          {active.cycleId && (
+            <div className="callout" style={{ marginBottom: '0.875rem' }}>
+              <ShieldCheck aria-hidden="true" />{' '}
+              <div>
+                <strong>{active.cycleTitle}</strong>
+                {active.windowLabel && <span> · {active.windowLabel}</span>}
+                {active.eligibleCohorts && active.eligibleCohorts.length > 0 && (
+                  <div>{t('Eligible cohorts', 'ብቁ የዕድሜ ቡድኖች')}: <strong>{active.eligibleCohorts.join(', ')}</strong></div>
+                )}
+                {active.pinnedProtocols && active.pinnedProtocols.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.375rem', marginTop: '0.375rem' }}>
+                    {active.pinnedProtocols.map(p => (
+                      <span key={p.protocol_version_id} className={p.is_required ? 'pill pill-accent' : 'pill'}>
+                        {p.name} · v{p.version_number} · {p.is_required ? t('Required', 'አስገዳጅ') : t('Optional', 'አማራጭ')}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {active.cycleId && localProtocols.length > 0 && (
+            <div className="setup-step" style={{ marginBottom: '0.875rem' }}>
+              <label>
+                {t('Pin protocol to event', 'ፕሮቶኮል በክስተቱ ላይ ስካ')}
+                <select
+                  aria-label={t('Pin protocol to event', 'ፕሮቶኮል በክስተቱ ላይ ስካ')}
+                  value={pinAttemptId}
+                  onChange={e => setPinAttemptId(e.target.value)}
+                >
+                  <option value="">{t('Choose a protocol version', 'የፕሮቶኮል ስሪት ይምረጡ')}</option>
+                  {localProtocols.map(lp => (
+                    <option key={lp.version_id} value={lp.version_id}>
+                      {am && lp.name_am ? lp.name_am : lp.name_en} (v{lp.version_number} · {t('Local copy', 'አካባቢያዊ ቅጂ')})
+                    </option>
                   ))}
-                </div>
-              )}
+                </select>
+              </label>
+              <div className="actions">
+                <button type="button" className="secondary" disabled={!pinAttemptId} onClick={() => { void tryPinAdditionalProtocol() }}>
+                  <ShieldAlert aria-hidden="true" />
+                  {t('Pin protocol version', 'የፕሮቶኮል ስሪት ስካ')}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {active.cycleId && localProtocols.length > 0 && (
-          <div className="setup-step" style={{ marginBottom: '0.875rem' }}>
-            <label>
-              {t('Pin protocol to event', 'ፕሮቶኮል በክስተቱ ላይ ስካ')}
-              <select
-                aria-label={t('Pin protocol to event', 'ፕሮቶኮል በክስተቱ ላይ ስካ')}
-                value={pinAttemptId}
-                onChange={e => setPinAttemptId(e.target.value)}
-              >
-                <option value="">{t('Choose a protocol version', 'የፕሮቶኮል ስሪት ይምረጡ')}</option>
-                {localProtocols.map(lp => (
-                  <option key={lp.version_id} value={lp.version_id}>
-                    {am && lp.name_am ? lp.name_am : lp.name_en} (v{lp.version_number} · {t('Local copy', 'አካባቢያዊ ቅጂ')})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="actions">
-              <button type="button" className="secondary" disabled={!pinAttemptId} onClick={() => { void tryPinAdditionalProtocol() }}>
-                <ShieldAlert aria-hidden="true" />
-                {t('Pin protocol version', 'የፕሮቶኮል ስሪት ስካ')}
-              </button>
+          {active.stations.map(st => (
+            <div className="row-card" key={st.id}>
+              <div className="row-card-head">
+                <strong><CheckCircle2 aria-hidden="true"/> {st.name}</strong>
+                <span className="pill">
+                  {st.isRequired !== undefined && (st.isRequired ? `${t('Required', 'አስገዳጅ')} · ` : `${t('Optional', 'አማራጭ')} · `)}
+                  {st.completed} / {st.total} {t('done', 'ተጠናቋል')}
+                </span>
+              </div>
+              <label>{t(`Assigned coach · ${st.name}`, `የተመደበ አሰልጣኝ · ${st.name}`)}
+                <input value={st.coach} onChange={e => { void assignStationCoach(st.id, e.target.value) }}/>
+              </label>
             </div>
-          </div>
-        )}
-
-        {active.stations.map(st => (
-          <div className="row-card" key={st.id}>
-            <div className="row-card-head">
-              <strong><CheckCircle2 aria-hidden="true"/> {st.name}</strong>
-              <span className="pill">
-                {st.isRequired !== undefined && (st.isRequired ? `${t('Required', 'አስገዳጅ')} · ` : `${t('Optional', 'አማራጭ')} · `)}
-                {st.completed} / {st.total} {t('done', 'ተጠናቋል')}
-              </span>
-            </div>
-            <label>{t(`Assigned coach · ${st.name}`, `የተመደበ አሰልጣኝ · ${st.name}`)}
-              <input value={st.coach} onChange={e => assignStationCoach(st.id, e.target.value)}/>
-            </label>
-          </div>
-        ))}
+          ))}
+        </>}
       </section>
     </div>}
   </>
