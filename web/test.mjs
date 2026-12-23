@@ -81,6 +81,8 @@ const rpcCalls = {
   system_health_command: 0
 }
 const applications = []
+const disputedCases = []
+const registeredAthletes = new Map()
 const orgSetups = new Map()
 const workspacePrefs = new Map()
 let emptyEnrolment = false
@@ -263,7 +265,18 @@ async function open(configured) {
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
       assert(['list_roster', 'resolve_reference', 'register'].includes(payload.operation))
-      return reply({ ok: true, operation: payload.operation })
+      if (payload.operation === 'list_roster') return reply({ athletes: [] })
+      if (payload.operation === 'resolve_reference') {
+        if (payload.ams_number === 'AMS-2026-0101') return reply({ match_status: 'confirmed', ams_number: 'AMS-2026-0101' })
+        if (payload.ams_number) return reply({ match_status: 'not_found' })
+        if (payload.given_name === 'Dawit' && payload.father_name === 'Bekele' && payload.grandfather_name === 'Tadesse' && payload.date_of_birth === '2012-04-15') {
+          return reply({ match_status: 'possible_duplicate', matched_ams: 'AMS-2026-0101' })
+        }
+        return reply({ match_status: 'clear' })
+      }
+      const newId = crypto.randomUUID()
+      registeredAthletes.set(newId, `${payload.given_name ?? ''} ${payload.father_name ?? ''} ${payload.grandfather_name ?? ''}`.trim())
+      return reply({ ok: true, operation: payload.operation, athlete_id: newId, ams_number: payload.ams_number ?? 'AMS-2026-1001' })
     }
     if(pathname==='/rest/v1/rpc/athlete_profile_command'){
       rpcCalls.athlete_profile_command++
@@ -289,25 +302,51 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/identity_resolution_command'){
       rpcCalls.identity_resolution_command++
       const { payload } = request.postDataJSON()
-      assert(['register_with_dedup', 'record_provisional_attempt', 'resolve_link_existing', 'resolve_confirm_new', 'dispute_case', 'approve_merge'].includes(payload.operation))
-      return reply({ ok: true, operation: payload.operation })
+      assert(['list_cases', 'register_with_dedup', 'record_provisional_attempt', 'resolve_link_existing', 'resolve_confirm_new', 'dispute_case', 'approve_merge'].includes(payload.operation))
+      if (payload.operation === 'list_cases') return reply({ cases: disputedCases, merges: [] })
+      if (payload.operation === 'dispute_case') {
+        disputedCases.unshift({
+          case_id: payload.case_id ?? crypto.randomUUID(),
+          provisional_athlete_id: payload.case_id ?? crypto.randomUUID(),
+          provisional_name: registeredAthletes.get(payload.case_id) ?? 'Abebe Tilahun Kebede',
+          organization_name: 'Gym B',
+          decision_reason: payload.reason ?? 'Disputed identity',
+          status: 'escalated',
+          provisional_attempts: 0,
+        })
+      }
+      return reply({ ok: true, operation: payload.operation, athlete_id: crypto.randomUUID() })
     }
     if(pathname==='/rest/v1/rpc/consent_evidence_command'){
       rpcCalls.consent_evidence_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['record_consent', 'check_consent', 'request_photo_replacement', 'approve_photo_replacement', 'place_evidence_hold'].includes(payload.operation))
+      assert(['list_consents', 'get_athlete_consents', 'record_consent', 'check_consent', 'request_photo_replacement', 'approve_photo_replacement', 'place_evidence_hold'].includes(payload.operation))
+      if (payload.operation === 'list_consents' || payload.operation === 'get_athlete_consents') {
+        return reply({ consents: [], photo_replacements: [], evidence_files: [] })
+      }
       return reply({ ok: true, operation: payload.operation })
     }
     if(pathname==='/rest/v1/rpc/transfer_command'){
       rpcCalls.transfer_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history', 'list_escalations'].includes(payload.operation))
+      assert(['list_transfers', 'list_archived_athletes', 'request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history', 'list_escalations'].includes(payload.operation))
+      if (payload.operation === 'list_transfers') return reply({ transfer_response_hours: 72, transfers: [] })
+      if (payload.operation === 'list_archived_athletes') return reply({ athletes: [] })
+      if (payload.operation === 'get_authorized_history') {
+        return reply({
+          history: [
+            { id: 'h1', assessment_date: '2026-01-18', verified_date: '2026-04-04', test: '20m Sprint', value: '3.35 s', source: 'Former Academy', method: 'Electronic gate', comparable: true, post_transfer: false },
+            { id: 'h2', assessment_date: '2026-02-12', verified_date: '2026-02-14', test: 'Standing Broad Jump', value: '2.10 m', source: 'Former Academy', method: 'Manual tape (incompatible)', comparable: false, post_transfer: false },
+            { id: 'h3', assessment_date: '2026-04-12', verified_date: '2026-04-13', test: '20m Sprint', value: '3.29 s', source: 'Former Academy', method: 'Electronic gate', comparable: true, post_transfer: true },
+          ]
+        })
+      }
       if (payload.operation === 'list_escalations') {
         return reply({ escalations: [{ transfer_id: crypto.randomUUID(), athlete_label: 'AMS-2026-0101', from_org: 'Bole Academy', to_org: 'Yeka FC', hours_pending: 78, state: 'overdue_72h', reason: 'Awaiting release confirmation' }] })
       }
-      return reply({ ok: true, operation: payload.operation })
+      return reply({ ok: true, operation: payload.operation, transfer_id: crypto.randomUUID() })
     }
     if(pathname==='/rest/v1/rpc/system_outlook_command'){
       rpcCalls.system_outlook_command++
@@ -437,15 +476,17 @@ async function open(configured) {
       rpcCalls.roster_import_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['stage_batch', 'confirm_ready_rows', 'correct_row'].includes(payload.operation))
-      return reply({ ok: true, operation: payload.operation })
+      assert(['list_batches', 'stage_batch', 'confirm_ready_rows', 'correct_row'].includes(payload.operation))
+      if (payload.operation === 'list_batches') return reply({ batches: [] })
+      return reply({ ok: true, operation: payload.operation, batch_id: crypto.randomUUID() })
     }
     if(pathname==='/rest/v1/rpc/historical_import_command'){
       rpcCalls.historical_import_command++
       const { payload } = request.postDataJSON()
       assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
-      assert(['stage_batch', 'approve_ready_rows', 'request_reversal', 'approve_reversal'].includes(payload.operation))
-      return reply({ ok: true, operation: payload.operation })
+      assert(['list_batches', 'stage_batch', 'approve_ready_rows', 'request_reversal', 'approve_reversal'].includes(payload.operation))
+      if (payload.operation === 'list_batches') return reply({ batches: [], reversals: [] })
+      return reply({ ok: true, operation: payload.operation, batch_id: crypto.randomUUID() })
     }
     if(pathname==='/rest/v1/rpc/protocol_library_command'){
       rpcCalls.protocol_library_command++
@@ -1428,6 +1469,7 @@ try {
   console.log('Assignment scope, role defaults, isolation and revocation passed')
   console.log('Invitation fixtures, wrong account, replay, uncertain acceptance, retry, filtering and revoke passed')
   await click('Athletes')
+  await page.getByText(/No athletes registered in this organization yet/).waitFor()
   await page.getByLabel('AMS number or QR code (optional)').fill('AMS-9999-0000')
   await click('Check existing identity')
   await see('No matching identity found for that code.')
@@ -1501,7 +1543,7 @@ try {
   await page.getByLabel('Identification photo').check()
   await page.getByLabel('Optional media use').check()
   await click('Save consent decision')
-  await see('Consent recorded by purpose in this tab.')
+  await see('Consent recorded by purpose.')
   await click('Withdraw Optional media use')
   await page.getByText(/Purpose withdrawn. Remaining granted purposes stay active./).waitFor()
   await page.getByLabel('Proposed replacement photo').fill('abebe-2026.jpg')
@@ -1513,6 +1555,7 @@ try {
   await page.getByText(/Identification photo permission is withdrawn. Upload control is hidden./).waitFor()
   assert.equal(await page.getByLabel('Proposed replacement photo').count(),0)
   await click('Transfers')
+  await page.getByText(/No transfer or enrolment requests for this organization yet/).waitFor()
   await click('Start transfer request')
   await page.getByText(/Pending request grants no preview of private results/).waitFor()
   assert(!(await page.getByLabel('Share development priorities (optional)').isChecked()))
@@ -1529,6 +1572,8 @@ try {
   await click('Escalate 72h')
   await page.getByText(/Escalated · Awaiting System Administrator review/).waitFor()
   await click('Import roster')
+  await page.getByText(/No staged roster import rows yet/).waitFor()
+  await click('Load example CSV template')
   await click('Import 1 ready row(s)')
   await page.getByText(/Imported 1 ready row/).waitFor()
   await page.getByLabel("Fix Row 4 grandfather's name").fill('Tesfaye')
@@ -1540,6 +1585,8 @@ try {
   await see('Meron Kebede Tesfaye')
   await see('Yonas Alemu Desta')
   await click('Import past results')
+  await page.getByText(/No historical result import batches yet/).waitFor()
+  await click('Load example historical CSV')
   await click('Approve 2 ready rows')
   await page.getByText(/Approved 2 ready rows/).waitFor()
   await page.getByRole('checkbox',{name:/Samuel Tadesse Girma/}).check()
@@ -1550,6 +1597,8 @@ try {
   await page.getByText(/Pending second-reviewer approval/).waitFor()
   await click('Approve reversal (second reviewer)')
   await see('Import corrected results')
+  const stage4SessionKeys = await page.evaluate(() => Object.keys(sessionStorage).filter(k => /^ams:(athletes|consent|transfers):/.test(k)))
+  assert.deepEqual(stage4SessionKeys, [], 'Zero sessionStorage operational persistence for athletes/consent/transfers')
   console.log('Stage 4.1-4.6 full athlete registry, consent, transfers, roster import and historical result reversal passed')
   await click('Protocol Library')
   assert.equal(await page.getByText(/505 Change of Direction/).count(),0)

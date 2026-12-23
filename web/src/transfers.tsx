@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Archive, ArrowLeftRight, CheckCircle2, Clock, ShieldAlert } from 'lucide-react'
+import { Archive, ArrowLeftRight, CheckCircle2, Clock, RefreshCw, ShieldAlert } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
 
@@ -11,26 +11,71 @@ interface TransferRequest {
   mode: 'transfer' | 'add_enrolment'
   receiving_org: string
   departing_org: string
-  status: 'pending' | 'approved' | 'escalated'
+  status: 'pending' | 'approved' | 'escalated' | 'declined'
   hours_elapsed: number
   share_development: boolean
   share_feedback: boolean
 }
 
-const verifiedHistory = [
-  { id: 'h1', assessment_date: '2026-01-18', verified_date: '2026-04-04', test: '20m Sprint', value: '3.35 s', source: 'Former Academy', method: 'Electronic gate', comparable: true, post_transfer: false },
-  { id: 'h2', assessment_date: '2026-02-12', verified_date: '2026-02-14', test: 'Standing Broad Jump', value: '2.10 m', source: 'Former Academy', method: 'Manual tape (incompatible)', comparable: false, post_transfer: false },
-  { id: 'h3', assessment_date: '2026-04-12', verified_date: '2026-04-13', test: '20m Sprint', value: '3.29 s', source: 'Former Academy', method: 'Electronic gate', comparable: true, post_transfer: true },
-]
-
-function loadTransfers(key: string): TransferRequest[] {
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(key) ?? '[]')
-    return Array.isArray(parsed) ? parsed : []
-  } catch { return [] }
+interface VerifiedHistoryRow {
+  id: string
+  assessment_date: string
+  verified_date: string
+  test: string
+  value: string
+  source: string
+  method: string
+  comparable: boolean
+  post_transfer?: boolean
 }
 
-export default function TransfersPanel({ api, account, orgId, orgName, roster, am }: {
+function parseTransferRow(raw: unknown, orgName: string): TransferRequest | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const id = String(r.id ?? r.transfer_id ?? '')
+  if (!id) return null
+  const statusRaw = String(r.status ?? 'pending')
+  const status = (['pending', 'approved', 'escalated', 'declined'].includes(statusRaw)
+    ? statusRaw
+    : 'pending') as TransferRequest['status']
+  return {
+    id,
+    athlete_id: String(r.athlete_id ?? ''),
+    athlete_name: String(r.athlete_name ?? 'Athlete'),
+    mode: r.mode === 'add_enrolment' || r.kind === 'add_enrolment' ? 'add_enrolment' : 'transfer',
+    receiving_org: String(r.receiving_org ?? r.to_organization_name ?? r.receiving_organization ?? ''),
+    departing_org: String(r.departing_org ?? r.from_organization_name ?? r.departing_organization ?? orgName),
+    status,
+    hours_elapsed: typeof r.hours_elapsed === 'number' ? r.hours_elapsed : (r.escalated_at ? 72 : 0),
+    share_development: Boolean(r.share_development),
+    share_feedback: Boolean(r.share_feedback),
+  }
+}
+
+function parseHistoryRows(data: unknown): VerifiedHistoryRow[] {
+  if (!data || typeof data !== 'object') return []
+  const raw = (data as { history?: unknown[]; rows?: unknown[]; results?: unknown[] }).history
+    ?? (data as { rows?: unknown[] }).rows
+    ?? (data as { results?: unknown[] }).results
+    ?? []
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((h): h is Record<string, unknown> => Boolean(h && typeof h === 'object'))
+    .map((h, i) => ({
+      id: String(h.id ?? `h-${i}`),
+      assessment_date: String(h.assessment_date ?? ''),
+      verified_date: String(h.verified_date ?? ''),
+      test: String(h.test ?? h.protocol_name ?? ''),
+      value: String(h.value ?? ''),
+      source: String(h.source ?? h.source_organization ?? ''),
+      method: String(h.method ?? ''),
+      comparable: h.comparable !== false,
+      post_transfer: Boolean(h.post_transfer),
+    }))
+    .filter(h => !h.post_transfer)
+}
+
+export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
   api?: SupabaseClient
   account: string
   orgId: string
@@ -39,36 +84,100 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
   am: boolean
 }) {
   const t = tr(am)
-  const key = `ams:transfers:${account}:${orgId}`
-  const [requests, setRequests] = useState<TransferRequest[]>(() => loadTransfers(key))
+  const [requests, setRequests] = useState<TransferRequest[]>([])
+  const [archivedAthletes, setArchivedAthletes] = useState<Array<{ id: string; athlete_name: string; status: string }>>([])
+  const [historyByTransfer, setHistoryByTransfer] = useState<Record<string, VerifiedHistoryRow[]>>({})
+  const [loading, setLoading] = useState(Boolean(api))
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busy, setBusy] = useState(false)
+
   const [athleteId, setAthleteId] = useState(() => roster[0]?.id ?? '')
   const [mode, setMode] = useState<'transfer' | 'add_enrolment'>('transfer')
   const [receivingOrg, setReceivingOrg] = useState('Addis Youth Academy')
   const [status, setStatus] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   const athlete = roster.find(a => a.id === athleteId) ?? roster[0]
 
-  function persist(next: TransferRequest[], msg: string) {
-    setRequests(next)
-    try {
-      sessionStorage.setItem(key, JSON.stringify(next))
-      setStatus(msg)
-    } catch {
-      setStatus(t('Could not save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።'))
-    }
-  }
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    setLoading(true)
+    setLoadError('')
+    void Promise.all([
+      api.rpc('transfer_command', { payload: { operation: 'list_transfers', organization_id: orgId } }),
+      api.rpc('transfer_command', { payload: { operation: 'list_archived_athletes', organization_id: orgId } }),
+    ]).then(([trRes, archRes]) => {
+      if (!active) return
+      setLoading(false)
+      if (trRes.error) {
+        setLoadError(t('Could not load transfer requests. Try again.', 'የዝውውር ጥያቄዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+        return
+      }
+      const raw = trRes.data && typeof trRes.data === 'object'
+        ? ((trRes.data as { transfers?: unknown[]; rows?: unknown[] }).transfers
+          ?? (trRes.data as { rows?: unknown[] }).rows
+          ?? [])
+        : []
+      const parsed = Array.isArray(raw)
+        ? raw.map(item => parseTransferRow(item, orgName)).filter((x): x is TransferRequest => Boolean(x))
+        : []
+      setRequests(parsed)
+      if (!archRes.error && archRes.data && typeof archRes.data === 'object') {
+        const rawArch = (archRes.data as { athletes?: unknown[] }).athletes ?? []
+        if (Array.isArray(rawArch)) {
+          setArchivedAthletes(rawArch
+            .filter((a): a is Record<string, unknown> => Boolean(a && typeof a === 'object'))
+            .map(a => ({
+              id: String(a.enrolment_id ?? a.athlete_id ?? crypto.randomUUID()),
+              athlete_name: [a.given_name, a.father_name, a.grandfather_name].filter(Boolean).join(' ') || String(a.athlete_name ?? 'Athlete'),
+              status: String(a.status ?? 'archived'),
+            })))
+        }
+      }
+    })
+    return () => { active = false }
+  }, [api, orgId, orgName, reloadTick])
 
   if (!athlete) {
     return <section className="panel">
       <h2>{t('Enrolments and transfers', 'ምዝገባዎች እና ዝውውሮች')}</h2>
-      <p>{t('Register at least one athlete first to coordinate enrolments or transfers.', 'ምዝገባዎችን ወይም ዝውውሮችን ለማስተባበር መጀመሪያ ቢያንስ አንድ አትሌት ይመዝግቡ።')}</p>
+      <p role="status">{t('Register at least one athlete first to coordinate enrolments or transfers.', 'ምዝገባዎችን ወይም ዝውውሮችን ለማስተባበር መጀመሪያ ቢያንስ አንድ አትሌት ይመዝግቡ።')}</p>
     </section>
   }
 
-  function createRequest() {
+  async function createRequest() {
+    setErrorMsg('')
+    setStatus('')
     if (!receivingOrg.trim()) return setStatus(t('Enter a receiving organization.', 'ተቀባይ ድርጅት ያስገቡ።'))
+    let transferId: string = crypto.randomUUID()
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('transfer_command', {
+          payload: {
+            operation: 'request_transfer',
+            organization_id: orgId,
+            athlete_id: athlete.id,
+            mode,
+            receiving_organization: receivingOrg.trim(),
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not submit transfer request.', 'የዝውውር ጥያቄውን ማቅረብ አልተቻለም።'))
+          return
+        }
+        const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+        if (typeof data.transfer_id === 'string') transferId = data.transfer_id
+        else if (typeof data.id === 'string') transferId = data.id
+      } finally {
+        setBusy(false)
+      }
+    }
     const req: TransferRequest = {
-      id: crypto.randomUUID(),
+      id: transferId,
       athlete_id: athlete.id,
       athlete_name: `${athlete.given_name} ${athlete.father_name} ${athlete.grandfather_name}`,
       mode,
@@ -79,42 +188,52 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
       share_development: false,
       share_feedback: false,
     }
-    persist(
-      [req, ...requests],
-      mode === 'transfer'
-        ? t('Transfer request created. No private results are previewed while pending.', 'የዝውውር ጥያቄ ተፈጥሯል። በመጠባበቅ ላይ ሳለ የግል ውጤቶች አይታዩም።')
-        : t('Additional enrolment request created. Existing enrolments remain active.', 'ተጨማሪ የምዝገባ ጥያቄ ተፈጥሯል። ነባር ምዝገባዎች ንቁ ሆነው ይቆያሉ።')
-    )
-    if (api) {
-      void api.rpc('transfer_command', {
-        payload: {
-          operation: 'request_transfer',
-          organization_id: orgId,
-          athlete_id: athlete.id,
-          mode,
-          receiving_organization: receivingOrg.trim(),
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setRequests(prev => [req, ...prev.filter(x => x.id !== req.id)])
+    setStatus(mode === 'transfer'
+      ? t('Transfer request created. No private results are previewed while pending.', 'የዝውውር ጥያቄ ተፈጥሯል። በመጠባበቅ ላይ ሳለ የግል ውጤቶች አይታዩም።')
+      : t('Additional enrolment request created. Existing enrolments remain active.', 'ተጨማሪ የምዝገባ ጥያቄ ተፈጥሯል። ነባር ምዝገባዎች ንቁ ሆነው ይቆያሉ።'))
   }
 
-  function updateRequest(id: string, patch: Partial<TransferRequest>, msg: string) {
-    persist(requests.map(r => r.id === id ? { ...r, ...patch } : r), msg)
+  async function updateRequest(id: string, patch: Partial<TransferRequest>, msg: string) {
+    setErrorMsg('')
+    setStatus('')
     if (api) {
       if (patch.status === 'approved') {
-        void api.rpc('transfer_command', {
-          payload: { operation: 'approve_transfer', organization_id: orgId, transfer_id: id, request_id: crypto.randomUUID() }
-        }).then(() => {})
-        void api.rpc('transfer_command', {
-          payload: { operation: 'get_authorized_history', organization_id: orgId, transfer_id: id }
-        }).then(() => {})
+        setBusy(true)
+        try {
+          const approveRes = await api.rpc('transfer_command', {
+            payload: { operation: 'approve_transfer', organization_id: orgId, transfer_id: id, request_id: crypto.randomUUID() }
+          })
+          if (approveRes.error) {
+            setErrorMsg(t('Could not approve transfer.', 'ዝውውሩን ማጽደቅ አልተቻለም።'))
+            return
+          }
+          const histRes = await api.rpc('transfer_command', {
+            payload: { operation: 'get_authorized_history', organization_id: orgId, transfer_id: id }
+          })
+          if (!histRes.error) {
+            setHistoryByTransfer(prev => ({ ...prev, [id]: parseHistoryRows(histRes.data) }))
+          }
+        } finally {
+          setBusy(false)
+        }
       } else if (patch.status === 'escalated') {
-        void api.rpc('transfer_command', {
-          payload: { operation: 'dispute_transfer', organization_id: orgId, transfer_id: id, reason: '72h_timeout_escalation', request_id: crypto.randomUUID() }
-        }).then(() => {})
+        setBusy(true)
+        try {
+          const dispRes = await api.rpc('transfer_command', {
+            payload: { operation: 'dispute_transfer', organization_id: orgId, transfer_id: id, reason: '72h_timeout_escalation', request_id: crypto.randomUUID() }
+          })
+          if (dispRes.error) {
+            setErrorMsg(t('Could not escalate transfer.', 'ዝውውሩን ማሳለፍ አልተቻለም።'))
+            return
+          }
+        } finally {
+          setBusy(false)
+        }
       }
     }
+    setRequests(prev => prev.map(r => r.id === id ? { ...r, ...patch } : r))
+    setStatus(msg)
   }
 
   const archived = requests.filter(r => r.mode === 'transfer' && r.status === 'approved')
@@ -123,7 +242,14 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Coordinated transfer and enrolment', 'የተቀናጀ ዝውውር እና ምዝገባ')}</h2>
-        <span className="pill">{t('P83 history', 'P83 ታሪክ')}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="pill">{t('P83 history', 'P83 ታሪክ')}</span>
+          {api && (
+            <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+              <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
+            </button>
+          )}
+        </div>
       </div>
       <p>{t('Prior verified performance history is included automatically on approval, subject to consent. Private coaching notes and identity evidence are never shared.', 'ቀደም ሲል የተረጋገጠ የአፈጻጸም ታሪክ በፈቃድ መሠረት ሲጸድቅ በራስ-ሰር ይካተታል። የግል የአሰልጣኝ ማስታወሻዎች እና የማንነት ማስረጃዎች በፍጹም አይጋሩም።')}</p>
 
@@ -147,26 +273,33 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
         <label>{t('Receiving organization', 'ተቀባይ ድርጅት')}
           <input value={receivingOrg} onChange={e => setReceivingOrg(e.target.value)}/>
         </label>
-        <button type="button" className="primary" onClick={createRequest}>
+        <button type="button" className="primary" disabled={busy} onClick={() => { void createRequest() }}>
           <ArrowLeftRight aria-hidden="true"/>{mode === 'transfer' ? t('Start transfer request', 'የዝውውር ጥያቄ ጀምር') : t('Start add enrolment', 'ተጨማሪ ምዝገባ ጀምር')}
         </button>
       </div>
 
+      {errorMsg && <p role="alert">{errorMsg}</p>}
       <p role="status">{status}</p>
 
-      {archived.length > 0 && <div className="setup-step">
+      {(archived.length > 0 || archivedAthletes.length > 0) && <div className="setup-step">
         <h3><Archive aria-hidden="true"/> {t('Archived athletes', 'የተቀመጡ አትሌቶች')}</h3>
         <p>{t('Closed enrolments retain former organization records only; inherited results are removed from charts and exports.', 'የተዘጉ ምዝገባዎች የቀድሞ ድርጅት መዝገቦችን ብቻ ይይዛሉ፤ የተወረሱ ውጤቶች ከግራፎች እና ከውጪ መላኪያዎች ይወገዳሉ።')}</p>
         {archived.map(item => <div className="row-card" key={item.id}>
           <strong>{item.athlete_name}</strong>
           <p>{t('Departed to', 'የተዛወረበት')}: {item.receiving_org} · {t('Archived', 'ተቀምጧል')}</p>
         </div>)}
+        {archivedAthletes.map(item => <div className="row-card" key={item.id}>
+          <strong>{item.athlete_name}</strong>
+          <p>{t('Archived', 'ተቀምጧል')}</p>
+        </div>)}
       </div>}
     </section>
 
     <section className="panel">
       <h2>{t('Transfer queue and source-labelled history', 'የዝውውር ዝርዝር እና ምንጭ የተሰየመ ታሪክ')}</h2>
-      {!requests.length && <p>{t('No transfer or enrolment requests in this tab yet.', 'በዚህ ትር ውስጥ ገና ምንም የዝውውር ወይም የምዝገባ ጥያቄዎች የሉም።')}</p>}
+      {loading && <p role="status">{t('Loading transfer requests…', 'የዝውውር ጥያቄዎች በመጫን ላይ…')}</p>}
+      {loadError && <p role="alert">{loadError}</p>}
+      {!loading && !loadError && !requests.length && <p role="status">{t('No transfer or enrolment requests for this organization yet.', 'ለዚህ ድርጅት ገና ምንም የዝውውር ወይም የምዝገባ ጥያቄዎች የሉም።')}</p>}
       {requests.map(req => {
         const reminder = req.hours_elapsed >= 72
           ? t('72h deadline passed · Escalated to System Administrator review', 'የ72 ሰዓት ገደብ አልፏል · ለሲስተም አስተዳዳሪ ግምገማ ተልኳል')
@@ -175,6 +308,7 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
             : req.hours_elapsed >= 24
               ? t('24h reminder sent · Next reminder at 48h', 'የ24 ሰዓት ማስታወሻ ተልኳል · ቀጣይ ማስታወሻ በ48 ሰዓት')
               : t('Awaiting outgoing response · Reminders at 24h and 48h, escalation at 72h', 'የወጪ ድርጅት ምላሽ ይጠብቃል · ማስታወሻ በ24 እና 48 ሰዓት፣ ማሳለፊያ በ72 ሰዓት')
+        const historyRows = historyByTransfer[req.id] ?? []
         return <article className="row-card" key={req.id}>
           <div className="row-card-head">
             <strong>{req.athlete_name}</strong>
@@ -190,26 +324,26 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
             {req.mode === 'transfer' && (
               <div className="permissions-grid">
                 <label className="check">
-                  <input type="checkbox" checked={req.share_development} onChange={e => updateRequest(req.id, { share_development: e.target.checked }, t('Supplementary option updated.', 'ተጨማሪ አማራጭ ተዘምኗል።'))}/>
+                  <input type="checkbox" checked={req.share_development} onChange={e => { void updateRequest(req.id, { share_development: e.target.checked }, t('Supplementary option updated.', 'ተጨማሪ አማራጭ ተዘምኗል።')) }}/>
                   {t('Share development priorities (optional)', 'የእድገት ቅድሚያዎችን አጋራ (አማራጭ)')}
                 </label>
                 <label className="check">
-                  <input type="checkbox" checked={req.share_feedback} onChange={e => updateRequest(req.id, { share_feedback: e.target.checked }, t('Supplementary option updated.', 'ተጨማሪ አማራጭ ተዘምኗል።'))}/>
+                  <input type="checkbox" checked={req.share_feedback} onChange={e => { void updateRequest(req.id, { share_feedback: e.target.checked }, t('Supplementary option updated.', 'ተጨማሪ አማራጭ ተዘምኗል።')) }}/>
                   {t('Share marked coaching feedback (optional)', 'የተመረጠ የአሰልጣኝ አስተያየት አጋራ (አማራጭ)')}
                 </label>
               </div>
             )}
             <div className="actions">
-              <button type="button" className="primary" onClick={() => updateRequest(req.id, { status: 'approved' }, t('Transfer approved. Authorized prior verified history is now visible.', 'ዝውውሩ ጸድቋል። የተፈቀደ ቀደም ሲል የተረጋገጠ ታሪክ አሁን ይታያል።'))}>
+              <button type="button" className="primary" disabled={busy} onClick={() => { void updateRequest(req.id, { status: 'approved' }, t('Transfer approved. Authorized prior verified history is now visible.', 'ዝውውሩ ጸድቋል። የተፈቀደ ቀደም ሲል የተረጋገጠ ታሪክ አሁን ይታያል።')) }}>
                 <CheckCircle2 aria-hidden="true"/>{t('Approve transfer', 'ዝውውሩን አጽድቅ')}
               </button>
-              <button type="button" className="secondary" onClick={() => updateRequest(req.id, { hours_elapsed: 24 }, t('24h reminder simulated.', 'የ24 ሰዓት ማስታወሻ ተሞክሯል።'))}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 24 }, t('24h reminder simulated.', 'የ24 ሰዓት ማስታወሻ ተሞክሯል።')) }}>
                 {t('Simulate 24h', '24 ሰዓት ሞክር')}
               </button>
-              <button type="button" className="secondary" onClick={() => updateRequest(req.id, { hours_elapsed: 48 }, t('48h reminder simulated.', 'የ48 ሰዓት ማስታወሻ ተሞክሯል።'))}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 48 }, t('48h reminder simulated.', 'የ48 ሰዓት ማስታወሻ ተሞክሯል።')) }}>
                 {t('Simulate 48h', '48 ሰዓት ሞክር')}
               </button>
-              <button type="button" className="secondary" onClick={() => updateRequest(req.id, { hours_elapsed: 72, status: 'escalated' }, t('Escalated at 72h to System Administrator review.', 'በ72 ሰዓት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።'))}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 72, status: 'escalated' }, t('Escalated at 72h to System Administrator review.', 'በ72 ሰዓት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።')) }}>
                 <ShieldAlert aria-hidden="true"/>{t('Escalate 72h', '72 ሰዓት አሳልፍ')}
               </button>
             </div>
@@ -218,7 +352,9 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
           {req.status === 'approved' && (
             <div className="setup-step">
               <h3>{t('Authorized source-labelled history', 'የተፈቀደ ምንጭ የተሰየመ ታሪክ')}</h3>
-              {verifiedHistory.filter(h => !h.post_transfer).map(h => (
+              {historyRows.length === 0 ? (
+                <p role="status">{t('No prior verified performance history available for this transfer.', 'ለዚህ ዝውውር ቀደም ሲል የተረጋገጠ የአፈጻጸም ታሪክ የለም።')}</p>
+              ) : historyRows.map(h => (
                 <div className="row-card" key={h.id}>
                   <div className="row-card-head">
                     <strong>{h.test} · {h.value}</strong>
@@ -228,7 +364,7 @@ export default function TransfersPanel({ api, account, orgId, orgName, roster, a
                   {!h.comparable && <p>{t('Incompatible method kept separate from comparable trend.', 'የማይጣጣም ዘዴ ከተነጻጻሪ አዝማሚያ ተለይቶ ይቀመጣል።')}</p>}
                 </div>
               ))}
-              <p>{t('Post-transfer April tests at the former organization, private coaching notes and identity evidence are excluded (P83).', 'ከዝውውር በኋላ በቀድሞው ድርጅት የተደረጉ የሚያዝያ ሙከራዎች፣ የግል ማስታወሻዎች እና የማንነት ማስረጃዎች አይካተቱም (P83)።')}</p>
+              <p>{t('Post-transfer tests at the former organization, private coaching notes and identity evidence are excluded (P83).', 'ከዝውውር በኋላ በቀድሞው ድርጅት የተደረጉ ሙከራዎች፣ የግል ማስታወሻዎች እና የማንነት ማስረጃዎች አይካተቱም (P83)።')}</p>
             </div>
           )}
         </article>

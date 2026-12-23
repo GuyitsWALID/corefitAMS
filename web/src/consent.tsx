@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Camera, CheckCircle2, FileCheck2, ShieldAlert, UserCheck, UserRound } from 'lucide-react'
+import { Camera, CheckCircle2, FileCheck2, RefreshCw, ShieldAlert, UserCheck, UserRound } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
 
@@ -67,11 +67,68 @@ function isAdult(dob: string) {
   return ageYears >= 18
 }
 
-function loadMap(key: string): Record<string, ConsentRecord> {
-  try {
-    const parsed = JSON.parse(sessionStorage.getItem(key) ?? '{}')
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch { return {} }
+function parseConsentPayload(data: unknown): ConsentRecord {
+  const base = defaultConsent()
+  if (!data || typeof data !== 'object') return base
+  const obj = data as Record<string, unknown>
+  if (Array.isArray(obj.consents)) {
+    for (const row of obj.consents) {
+      if (!row || typeof row !== 'object') continue
+      const c = row as Record<string, unknown>
+      const p = String(c.purpose ?? '') as ConsentPurpose
+      if (p in base.purposes) {
+        const st = c.status === 'granted' || c.status === 'withdrawn' ? c.status : 'missing'
+        base.purposes[p] = {
+          status: st,
+          method: c.method === 'adult_self' ? 'adult_self' : 'in_person',
+          decider: typeof c.decider_name === 'string' ? c.decider_name : typeof c.decider === 'string' ? c.decider : undefined,
+          version: typeof c.wording_version === 'string' ? c.wording_version : typeof c.version === 'string' ? c.version : 'v1.0',
+          recorded_at: typeof c.recorded_at === 'string' ? c.recorded_at : undefined,
+          recorder: typeof c.recorded_by === 'string' ? c.recorded_by : undefined,
+        }
+      }
+    }
+  }
+  if (Array.isArray(obj.photo_replacements) && obj.photo_replacements.length > 0) {
+    const rep = obj.photo_replacements[0] as Record<string, unknown>
+    if (rep && typeof rep === 'object') {
+      const st = rep.status === 'confirmed' || rep.status === 'held_investigation' ? rep.status : 'pending_review'
+      base.replacement = {
+        proposed_name: String(rep.proposed_name ?? rep.proposed_photo_ref ?? 'replacement.jpg'),
+        status: st,
+        requested_at: String(rep.requested_at ?? rep.created_at ?? ''),
+        note: typeof rep.note === 'string' ? rep.note : undefined,
+      }
+    }
+  }
+  if (obj.purposes && typeof obj.purposes === 'object') {
+    const pMap = obj.purposes as Record<string, Partial<PurposeDecision>>
+    for (const p of Object.keys(base.purposes) as ConsentPurpose[]) {
+      const entry = pMap[p]
+      if (entry && (entry.status === 'granted' || entry.status === 'withdrawn' || entry.status === 'missing')) {
+        base.purposes[p] = {
+          status: entry.status,
+          method: entry.method === 'adult_self' ? 'adult_self' : 'in_person',
+          decider: typeof entry.decider === 'string' ? entry.decider : undefined,
+          version: typeof entry.version === 'string' ? entry.version : 'v1.0',
+          recorded_at: typeof entry.recorded_at === 'string' ? entry.recorded_at : undefined,
+          recorder: typeof entry.recorder === 'string' ? entry.recorder : undefined,
+        }
+      }
+    }
+  }
+  if (obj.replacement && typeof obj.replacement === 'object') {
+    const rep = obj.replacement as Partial<PhotoReplacement>
+    if (typeof rep.proposed_name === 'string' && rep.status) {
+      base.replacement = {
+        proposed_name: rep.proposed_name,
+        status: rep.status,
+        requested_at: rep.requested_at ?? '',
+        note: typeof rep.note === 'string' ? rep.note : undefined,
+      }
+    }
+  }
+  return base
 }
 
 export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am }: {
@@ -83,9 +140,13 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
   am: boolean
 }) {
   const t = tr(am)
-  const key = `ams:consent:${account}:${orgId}`
-  const [records, setRecords] = useState<Record<string, ConsentRecord>>(() => loadMap(key))
+  const [records, setRecords] = useState<Record<string, ConsentRecord>>({})
   const [selectedId, setSelectedId] = useState<string>(() => roster[0]?.id ?? '')
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+
   const athlete = roster.find(a => a.id === selectedId) ?? roster[0]
   const current = athlete ? (records[athlete.id] ?? defaultConsent()) : defaultConsent()
   const eligibleAdult = athlete ? isAdult(athlete.dob) : false
@@ -95,29 +156,72 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
   const [picked, setPicked] = useState<ConsentPurpose[]>(['participation'])
   const [proposedPhoto, setProposedPhoto] = useState('')
   const [status, setStatus] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
-  function persist(next: Record<string, ConsentRecord>, msg: string) {
-    setRecords(next)
-    try {
-      sessionStorage.setItem(key, JSON.stringify(next))
-      setStatus(msg)
-    } catch {
-      setStatus(t('Could not save in this tab.', 'በዚህ ትር ውስጥ ማስቀመጥ አልተቻለም።'))
-    }
-  }
+  useEffect(() => {
+    if (!api || !athlete) return
+    let active = true
+    setLoading(true)
+    setLoadError('')
+    void api.rpc('consent_evidence_command', {
+      payload: {
+        operation: 'list_consents',
+        organization_id: orgId,
+        athlete_id: athlete.id,
+      }
+    }).then(res => {
+      if (!active) return
+      setLoading(false)
+      if (res.error) {
+        setLoadError(t('Could not load consent status for this athlete.', 'ለዚህ አትሌት የፈቃድ ሁኔታን መጫን አልተቻለም።'))
+        return
+      }
+      const parsed = parseConsentPayload(res.data)
+      setRecords(prev => ({
+        ...prev,
+        [athlete.id]: parsed
+      }))
+    })
+    return () => { active = false }
+  }, [api, orgId, athlete?.id, reloadTick])
 
   if (!athlete) {
     return <section className="panel">
       <h2>{t('Consent and photo updates', 'ፈቃድ እና የፎቶ ማሻሻያ')}</h2>
-      <p>{t('Register at least one athlete first to record consent by purpose or manage photo replacements.', 'በዓላማ ፈቃድ ለመመዝገብ ወይም የፎቶ መተካትን ለማስተዳደር መጀመሪያ ቢያንስ አንድ አትሌት ይመዝግቡ።')}</p>
+      <p role="status">{t('Register at least one athlete first to record consent by purpose or manage photo replacements.', 'በዓላማ ፈቃድ ለመመዝገብ ወይም የፎቶ መተካትን ለማስተዳደር መጀመሪያ ቢያንስ አንድ አትሌት ይመዝግቡ።')}</p>
     </section>
   }
 
   const effectiveMethod = eligibleAdult ? method : 'in_person'
 
-  function recordConsent() {
+  async function recordConsent() {
+    setErrorMsg('')
+    setStatus('')
     if (!decider.trim() || !picked.length) {
       return setStatus(t('Enter who gave the decision and choose at least one purpose.', 'ውሳኔውን የሰጠውን ሰው ያስገቡ እና ቢያንስ አንድ ዓላማ ይምረጡ።'))
+    }
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('consent_evidence_command', {
+          payload: {
+            operation: 'record_consent',
+            organization_id: orgId,
+            athlete_id: athlete.id,
+            method: effectiveMethod,
+            decider_name: decider.trim(),
+            purposes: picked,
+            status: 'granted',
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not save consent decision. Check permissions and retry.', 'የፈቃድ ውሳኔውን ማስቀመጥ አልተቻለም። ፈቃዶችን አረጋግጠው እንደገና ይሞክሩ።'))
+          return
+        }
+      } finally {
+        setBusy(false)
+      }
     }
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     const updatedPurposes = { ...current.purposes }
@@ -131,28 +235,35 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
         recorder: account.slice(0, 8)
       }
     }
-    persist(
-      { ...records, [athlete.id]: { ...current, purposes: updatedPurposes } },
-      t('Consent recorded by purpose in this tab.', 'ፈቃድ በዓላማ በዚህ ትር ውስጥ ተመዝግቧል።')
-    )
-    if (api) {
-      void api.rpc('consent_evidence_command', {
-        payload: {
-          operation: 'record_consent',
-          organization_id: orgId,
-          athlete_id: athlete.id,
-          method: effectiveMethod,
-          decider_name: decider.trim(),
-          purposes: picked,
-          status: 'granted',
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setRecords(prev => ({ ...prev, [athlete.id]: { ...current, purposes: updatedPurposes } }))
+    setStatus(t('Consent recorded by purpose.', 'ፈቃድ በዓላማ ተመዝግቧል።'))
     setDecider('')
   }
 
-  function withdrawPurpose(purpose: ConsentPurpose) {
+  async function withdrawPurpose(purpose: ConsentPurpose) {
+    setErrorMsg('')
+    setStatus('')
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('consent_evidence_command', {
+          payload: {
+            operation: 'record_consent',
+            organization_id: orgId,
+            athlete_id: athlete.id,
+            purposes: [purpose],
+            status: 'withdrawn',
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not withdraw consent purpose.', 'የፈቃድ ዓላማውን መሰረዝ አልተቻለም።'))
+          return
+        }
+      } finally {
+        setBusy(false)
+      }
+    }
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     const updatedPurposes = {
       ...current.purposes,
@@ -163,51 +274,67 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
         recorder: account.slice(0, 8)
       }
     }
-    persist(
-      { ...records, [athlete.id]: { ...current, purposes: updatedPurposes } },
-      t('Purpose withdrawn. Remaining granted purposes stay active.', 'ዓላማው ተሰርዟል። የተቀሩት የተፈቀዱ ዓላማዎች እንደነበሩ ይቆያሉ።')
-    )
-    if (api) {
-      void api.rpc('consent_evidence_command', {
-        payload: {
-          operation: 'record_consent',
-          organization_id: orgId,
-          athlete_id: athlete.id,
-          purposes: [purpose],
-          status: 'withdrawn',
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setRecords(prev => ({ ...prev, [athlete.id]: { ...current, purposes: updatedPurposes } }))
+    setStatus(t('Purpose withdrawn. Remaining granted purposes stay active.', 'ዓላማው ተሰርዟል። የተቀሩት የተፈቀዱ ዓላማዎች እንደነበሩ ይቆያሉ።'))
   }
 
-  function requestPhotoReplacement() {
+  async function requestPhotoReplacement() {
+    setErrorMsg('')
+    setStatus('')
     if (!proposedPhoto.trim()) return setStatus(t('Enter a proposed replacement photo filename.', 'የታቀደ የምትክ ፎቶ ፋይል ስም ያስገቡ።'))
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('consent_evidence_command', {
+          payload: {
+            operation: 'request_photo_replacement',
+            organization_id: orgId,
+            athlete_id: athlete.id,
+            proposed_name: proposedPhoto.trim(),
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not submit photo replacement request.', 'የፎቶ መተካት ጥያቄውን ማቅረብ አልተቻለም።'))
+          return
+        }
+      } finally {
+        setBusy(false)
+      }
+    }
     const replacement: PhotoReplacement = {
       proposed_name: proposedPhoto.trim(),
       status: 'pending_review',
       requested_at: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     }
-    persist(
-      { ...records, [athlete.id]: { ...current, replacement } },
-      t('Replacement photo submitted. Current photo remains active until confirmed.', 'የምትክ ፎቶ ጥያቄ ቀርቧል። እስኪረጋገጥ ድረስ ነባሩ ፎቶ እንደነበረ ይቆያል።')
-    )
-    if (api) {
-      void api.rpc('consent_evidence_command', {
-        payload: {
-          operation: 'request_photo_replacement',
-          organization_id: orgId,
-          athlete_id: athlete.id,
-          proposed_name: proposedPhoto.trim(),
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setRecords(prev => ({ ...prev, [athlete.id]: { ...current, replacement } }))
+    setStatus(t('Replacement photo submitted. Current photo remains active until confirmed.', 'የምትክ ፎቶ ጥያቄ ቀርቧል። እስኪረጋገጥ ድረስ ነባሩ ፎቶ እንደነበረ ይቆያል።'))
     setProposedPhoto('')
   }
 
-  function decidePhoto(decision: 'confirmed' | 'held_investigation') {
+  async function decidePhoto(decision: 'confirmed' | 'held_investigation') {
     if (!current.replacement) return
+    setErrorMsg('')
+    setStatus('')
+    if (api) {
+      setBusy(true)
+      try {
+        const res = await api.rpc('consent_evidence_command', {
+          payload: {
+            operation: decision === 'confirmed' ? 'approve_photo_replacement' : 'place_evidence_hold',
+            organization_id: orgId,
+            athlete_id: athlete.id,
+            request_id: crypto.randomUUID()
+          }
+        })
+        if (res.error) {
+          setErrorMsg(t('Could not record photo decision.', 'የፎቶ ውሳኔውን ማስቀመጥ አልተቻለም።'))
+          return
+        }
+      } finally {
+        setBusy(false)
+      }
+    }
     const updated: PhotoReplacement = {
       ...current.replacement,
       status: decision,
@@ -215,22 +342,10 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
         ? t('Previous photo held for identity investigation. No document preview exposed.', 'የቀድሞው ፎቶ ለማንነት ምርመራ ተይዟል። የሰነድ ቅድመ-እይታ አይታይም።')
         : t('Replacement photo confirmed after identity check.', 'የምትክ ፎቶ ከማንነት ማረጋገጫ በኋላ ጸድቋል።')
     }
-    persist(
-      { ...records, [athlete.id]: { ...current, replacement: updated } },
-      decision === 'confirmed'
-        ? t('Photo replacement confirmed.', 'የፎቶ መተካት ጸድቋል።')
-        : t('Previous photo held for investigation.', 'የቀድሞው ፎቶ ለምርመራ ተይዟል።')
-    )
-    if (api) {
-      void api.rpc('consent_evidence_command', {
-        payload: {
-          operation: decision === 'confirmed' ? 'approve_photo_replacement' : 'place_evidence_hold',
-          organization_id: orgId,
-          athlete_id: athlete.id,
-          request_id: crypto.randomUUID()
-        }
-      }).then(() => {})
-    }
+    setRecords(prev => ({ ...prev, [athlete.id]: { ...current, replacement: updated } }))
+    setStatus(decision === 'confirmed'
+      ? t('Photo replacement confirmed.', 'የፎቶ መተካት ጸድቋል።')
+      : t('Previous photo held for investigation.', 'የቀድሞው ፎቶ ለምርመራ ተይዟል።'))
   }
 
   const idPhotoWithdrawn = current.purposes.id_photo.status === 'withdrawn'
@@ -239,13 +354,23 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Consent and assent', 'ፈቃድ እና ስምምነት')}</h2>
-        <span className="pill">{t('Wording v1.0', 'ቃላት v1.0')}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="pill">{t('Wording v1.0', 'ቃላት v1.0')}</span>
+          {api && (
+            <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+              <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
+            </button>
+          )}
+        </div>
       </div>
       <label>{t('Select athlete', 'አትሌት ይምረጡ')}
         <select aria-label={t('Select athlete', 'አትሌት ይምረጡ')} value={athlete.id} onChange={e => setSelectedId(e.target.value)}>
           {roster.map(a => <option key={a.id} value={a.id}>{a.given_name} {a.father_name} {a.grandfather_name} ({a.dob})</option>)}
         </select>
       </label>
+
+      {loading && <p role="status">{t('Loading consent records…', 'የፈቃድ መዝገቦች በመጫን ላይ…')}</p>}
+      {loadError && <p role="alert">{loadError}</p>}
 
       <div className="setup-step">
         <h3><FileCheck2 aria-hidden="true"/> {t('Record authorization', 'ፈቃድ መዝግብ')}</h3>
@@ -275,11 +400,12 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
             </label>
           ))}
         </div>
-        <button type="button" className="primary" onClick={recordConsent}>
+        <button type="button" className="primary" disabled={busy} onClick={() => { void recordConsent() }}>
           <UserCheck aria-hidden="true"/>{t('Save consent decision', 'የፈቃድ ውሳኔን አስቀምጥ')}
         </button>
       </div>
 
+      {errorMsg && <p role="alert">{errorMsg}</p>}
       <p role="status">{status}</p>
     </section>
 
@@ -300,7 +426,7 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
           {entry.status !== 'granted' && <p>{am ? purposeMeta[p].blockedAm : purposeMeta[p].blockedEn}</p>}
           {entry.status === 'granted' && (
             <div className="actions">
-              <button type="button" className="secondary" onClick={() => withdrawPurpose(p)}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => { void withdrawPurpose(p) }}>
                 {t('Withdraw', 'ሰርዝ')} {am ? purposeMeta[p].am : purposeMeta[p].en}
               </button>
             </div>
@@ -320,7 +446,7 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
           <label>{t('Proposed replacement photo', 'የታቀደ ምትክ ፎቶ')}
             <input placeholder="updated-photo.jpg" value={proposedPhoto} onChange={e => setProposedPhoto(e.target.value)}/>
           </label>
-          <button type="button" className="secondary" style={{ marginTop: '0.5rem' }} onClick={requestPhotoReplacement}>
+          <button type="button" className="secondary" style={{ marginTop: '0.5rem' }} disabled={busy} onClick={() => { void requestPhotoReplacement() }}>
             {t('Request photo replacement', 'የፎቶ መተካት ጠይቅ')}
           </button>
         </>}
@@ -330,10 +456,10 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
           {isAdmin && <p>{t('Proposed file (reviewer only)', 'የታቀደ ፋይል (ለገምጋሚ ብቻ)')}: {current.replacement.proposed_name}</p>}
           {current.replacement.note && <p>{current.replacement.note}</p>}
           {isAdmin && current.replacement.status === 'pending_review' && <div className="actions" style={{ marginTop: '0.5rem' }}>
-            <button type="button" className="primary" onClick={() => decidePhoto('confirmed')}>
+            <button type="button" className="primary" disabled={busy} onClick={() => { void decidePhoto('confirmed') }}>
               <CheckCircle2 aria-hidden="true"/>{t('Confirm photo replacement', 'የፎቶ መተካትን አረጋግጥ')}
             </button>
-            <button type="button" className="secondary" onClick={() => decidePhoto('held_investigation')}>
+            <button type="button" className="secondary" disabled={busy} onClick={() => { void decidePhoto('held_investigation') }}>
               <ShieldAlert aria-hidden="true"/>{t('Hold previous photo for investigation', 'የቀድሞውን ፎቶ ለምርመራ ያዝ')}
             </button>
           </div>}
