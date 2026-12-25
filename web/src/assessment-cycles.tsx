@@ -71,7 +71,7 @@ interface PublishedSharedProtocol {
   status: string
 }
 
-const AGE_GROUPS = ['U12', 'U14', 'U16', 'U18', 'U21', 'Senior']
+const AGE_GROUPS = ['U13', 'U15', 'U17', 'U19', 'Senior']
 const SPORTS: Array<[string, string, string]> = [
   ['football', 'Football', 'እግር ኳስ'],
   ['athletics', 'Athletics', 'አትሌቲክስ'],
@@ -84,7 +84,7 @@ const SPORTS: Array<[string, string, string]> = [
 const blankForm = (): CycleFormState => ({
   title: '',
   sport_code: 'football',
-  age_groups: ['U14', 'U16'],
+  age_groups: ['U15', 'U17'],
   organization_ids: [],
   baseline_starts_on: '',
   baseline_ends_on: '',
