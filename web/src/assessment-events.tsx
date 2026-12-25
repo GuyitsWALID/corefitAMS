@@ -199,7 +199,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
             .map(a => ({
               id: String(a.athlete_id ?? a.id ?? crypto.randomUUID()),
               name: [a.given_name, a.father_name, a.grandfather_name].filter(Boolean).join(' ') || 'Athlete',
-              ageGroup: typeof a.age_group === 'string' ? a.age_group : 'U16',
+              ageGroup: typeof a.age_group === 'string' ? a.age_group : 'U17',
               consentActive: a.assessment_consent_active !== false,
               restrictionStatus: (a.restriction_status === 'restricted' || a.restriction_status === 'conditional'
                 ? a.restriction_status

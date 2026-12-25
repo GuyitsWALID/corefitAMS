@@ -173,7 +173,7 @@ export default function ReportRelease({ api, target, am }: { api?: SupabaseClien
   }
 
   return (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Programme Lead review & corrections', 'የፕሮግራም መሪ ግምገማ እና እርማቶች')}</h2>

@@ -111,7 +111,7 @@ export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseCl
   }
 
   return (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Government reporting privacy', 'የመንግሥት ሪፖርት ግላዊነት')}</h2>
@@ -173,7 +173,7 @@ export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseCl
           ))}
         </div>
 
-        {loading ? (
+        {loading && rows.length === 0 ? (
           <p role="status">{t('Evaluating disclosure suppression rules…', 'የግላዊነት መደበቅ ሕጎች በመገምገም ላይ…')}</p>
         ) : rows.length === 0 ? (
           <div className="callout">

@@ -54,3 +54,8 @@ npm run build && npm test
 ```
 
 `test.mjs` includes automated Playwright responsive checks across `320px`, `375px`, `430px`, `768px`, and `1280px` viewports verifying zero horizontal overflow, header fit, KPI column counts, modal/OTP sizing, and mobile touch targets.
+
+## Full-Width Fluid Canvas & Vertical Section Stacking Philosophy
+- **Use the full available workspace width:** `main` spans `width: 100%; max-width: none;` with clean edge padding (`1.75rem 2rem` desktop, `1.125rem 1rem` mobile) — never trap Dashboards, Reports, or Outlook views in a narrow centered `max-width` column with wasted side margins.
+- **Stack major dashboard & report sections vertically (`.stack-col`):** Top KPI strip spans full width, followed by full-width charts, full-width action queues/lists, and full-width report panels. Never cram charts or dense report tables side-by-side in narrow half-width containers.
+- **Tight pill segmented controls:** `.segmented` uses `width: fit-content; align-self: flex-start; max-width: 100%;` so tab bars hug their buttons tightly instead of stretching across the page.

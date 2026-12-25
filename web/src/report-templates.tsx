@@ -265,7 +265,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
   }
 
   return (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Six report templates', 'ስድስት የሪፖርት አብነቶች')}</h2>

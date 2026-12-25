@@ -25,9 +25,9 @@ interface AmbiguousPair {
 }
 
 const defaultAthletes: AthleteAttendance[] = [
-  { id: 'a1', name: 'Samuel Tadesse Girma', ageGroup: 'U16', consentActive: true, restrictionStatus: 'clear', attendance: 'present' },
-  { id: 'a2', name: 'Abebe Tilahun Kebede', ageGroup: 'U16', consentActive: true, restrictionStatus: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
-  { id: 'a3', name: 'Meron Kebede Tesfaye', ageGroup: 'U16', consentActive: true, restrictionStatus: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
+  { id: 'a1', name: 'Samuel Tadesse Girma', ageGroup: 'U17', consentActive: true, restrictionStatus: 'clear', attendance: 'present' },
+  { id: 'a2', name: 'Abebe Tilahun Kebede', ageGroup: 'U17', consentActive: true, restrictionStatus: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
+  { id: 'a3', name: 'Meron Kebede Tesfaye', ageGroup: 'U17', consentActive: true, restrictionStatus: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
   { id: 'a4', name: 'Yonas Alemu Desta', ageGroup: 'U19', consentActive: false, restrictionStatus: 'clear', attendance: 'absent', restriction: 'Assessment consent not active' },
 ]
 

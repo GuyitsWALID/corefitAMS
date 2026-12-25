@@ -207,7 +207,16 @@ export default function SystemOutlook({
         setLoading(false)
         for (const response of [bRes, dRes, fRes]) {
           const issue = readProblem(response)
-          if (issue) return setProblem(issue)
+          if (issue) {
+            if (!programmeMode && issue === 'selection' && (!protocol || protocolOptions.length === 0)) {
+              setBenchRows([])
+              setDumbbellRows([])
+              setFunnelRows([])
+              setProblem(null)
+              return
+            }
+            return setProblem(issue)
+          }
           if (!Array.isArray(response.data.rows)) return setProblem('failed')
         }
         if (!bRes.error && bRes.data && typeof bRes.data === 'object') {
@@ -295,7 +304,7 @@ export default function SystemOutlook({
   const displayMethod = formatMethodLabel(methodLabel || method || 'timing_gate', am)
   const isBenchmarkEmpty = !loading && !problem && benchRows.length === 0 && dumbbellRows.length === 0 && funnelRows.length === 0
   const isTalentEmpty = !loading && !problem && points.length === 0 && shortlist.length === 0
-  const showFilters = !(programmeMode || tab === 'benchmark' ? isBenchmarkEmpty : isTalentEmpty)
+  const showFilters = !loading && !problem && !(programmeMode || tab === 'benchmark' ? isBenchmarkEmpty : isTalentEmpty)
 
   const emptyCtaLabel = programmeMode
     ? t('Go to Assessment Cycles', 'ወደ የምዘና ዙሮች ይሂዱ')
@@ -380,7 +389,13 @@ export default function SystemOutlook({
 
       {loading && <p role="status">{t('Loading analytics…', 'ትንታኔዎችን በመጫን ላይ…')}</p>}
 
-      {loading ? null : problem ? <ReadProblem problem={problem} am={am}/> : programmeMode || tab === 'benchmark' ? (
+      {loading ? null : problem ? (
+        problem === 'selection' && !programmeMode ? (
+          <p role="alert">{t('Check your filter selection and try again.', 'የማጣሪያ ምርጫዎን ያረጋግጡ እና እንደገና ይሞክሩ።')}</p>
+        ) : (
+          <ReadProblem problem={problem} am={am}/>
+        )
+      ) : programmeMode || tab === 'benchmark' ? (
         isBenchmarkEmpty ? (
           <section className="panel">
             <div className="empty" style={{ paddingBlock: '2rem' }}>

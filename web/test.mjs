@@ -358,7 +358,9 @@ async function open(configured) {
     if(pathname==='/rest/v1/rpc/transfer_command'){
       rpcCalls.transfer_command++
       const { payload } = request.postDataJSON()
-      assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      if (payload.organization_id !== undefined || (payload.operation !== 'list_transfers' && payload.operation !== 'list_escalations')) {
+        assert.match(payload.organization_id, /^[a-f0-9-]{36}$/)
+      }
       assert(['list_transfers', 'list_archived_athletes', 'request_transfer', 'approve_transfer', 'dispute_transfer', 'get_authorized_history', 'list_escalations'].includes(payload.operation))
       if (payload.operation === 'list_transfers') return reply({ transfer_response_hours: 72, transfers: [] })
       if (payload.operation === 'list_archived_athletes') return reply({ athletes: [] })
@@ -868,9 +870,9 @@ async function open(configured) {
           cycle_id: payload.cycle_id ?? null,
           cycle_window_id: payload.cycle_window_id ?? null,
           roster: [
-            { athlete_id: 'a1', given_name: 'Samuel', father_name: 'Tadesse Girma', age_group: 'U16', consent_active: true, restriction_status: 'clear', attendance: 'present' },
-            { athlete_id: 'a2', given_name: 'Abebe', father_name: 'Tilahun Kebede', age_group: 'U16', consent_active: true, restriction_status: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
-            { athlete_id: 'a3', given_name: 'Meron', father_name: 'Kebede Tesfaye', age_group: 'U16', consent_active: true, restriction_status: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
+            { athlete_id: 'a1', given_name: 'Samuel', father_name: 'Tadesse Girma', age_group: 'U17', consent_active: true, restriction_status: 'clear', attendance: 'present' },
+            { athlete_id: 'a2', given_name: 'Abebe', father_name: 'Tilahun Kebede', age_group: 'U17', consent_active: true, restriction_status: 'conditional', attendance: 'present', restriction: 'Conditional · Sprint cleared' },
+            { athlete_id: 'a3', given_name: 'Meron', father_name: 'Kebede Tesfaye', age_group: 'U17', consent_active: true, restriction_status: 'restricted', attendance: 'present_deferred', restriction: 'Hamstring tightness — restricted' },
             { athlete_id: 'a4', given_name: 'Yonas', father_name: 'Alemu Desta', age_group: 'U19', consent_active: false, restriction_status: 'clear', attendance: 'absent', restriction: 'Assessment consent not active' },
           ],
           stations: [],
@@ -2820,7 +2822,7 @@ try {
     programme_id: '11111111-1111-1111-1111-111111111111',
     title: '2026 Youth Football Cycle',
     sport_code: 'football',
-    age_groups: ['U14', 'U16'],
+    age_groups: ['U15', 'U17'],
     baseline_window: { window_id: '66666666-6666-4666-8666-666666666611', starts_on: '2026-10-01', ends_on: '2026-10-31' },
     retest_window: { window_id: '66666666-6666-4666-8666-666666666612', starts_on: '2026-12-01', ends_on: '2026-12-20' },
     organizations: [{ organization_id: cp5OrgId, organization_name: 'Bole Youth Academy' }],
@@ -3021,7 +3023,7 @@ try {
     programme_id: cp6ProgId,
     title: '2026 Youth Football Cycle',
     sport_code: 'football',
-    age_groups: ['U14', 'U16'],
+    age_groups: ['U15', 'U17'],
     protocol_version_id: cp5VersionId,
     protocol_name_en: '20m Linear Sprint',
     protocol_name_am: '20ሜ ሩጫ',
@@ -3365,7 +3367,7 @@ try {
     programme_id: cp7ProgId,
     title: '2026 Clean Acceptance Cycle',
     sport_code: 'football',
-    age_groups: ['U14', 'U16'],
+    age_groups: ['U15', 'U17'],
     protocol_version_id: sharedVersions[0].version_id,
     protocol_name_en: 'Acceptance Sprint 20m',
     protocol_name_am: '20ሜ ሩጫ',
@@ -3546,6 +3548,13 @@ try {
   ])
   await respPage.locator('.page-eyebrow', { hasText: 'System Admin Workspace' }).waitFor()
   await respPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  await respPage.getByRole('heading', { name: 'Platform Snapshot' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open Organizations' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open Programmes & Leads' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open Escalations' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open Users' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open System Health' }).waitFor()
+  await respPage.getByRole('button', { name: 'Open Audit Logs' }).waitFor()
   if (await respPage.locator('.walkthrough-dock').count()) {
     await respPage.getByRole('button', { name: 'Skip', exact: true }).click()
     await respPage.locator('.walkthrough-dock').waitFor({ state: 'detached' })

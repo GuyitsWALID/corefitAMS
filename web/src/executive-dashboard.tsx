@@ -1,7 +1,10 @@
 import { ReadProblem, readProblem, type Problem } from './programme-records'
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertCircle, ArrowRight, BarChart3, CheckCircle2 } from 'lucide-react'
+import {
+  Activity, AlertCircle, ArrowRight, ArrowRightLeft, BarChart3, Building2,
+  CheckCircle2, FileText, Fingerprint, Layers, ShieldCheck, Users
+} from 'lucide-react'
 import { ActivityAreaChart, Sparkline, type ActivityPoint } from './analytics-charts'
 import { tr } from './i18n'
 
@@ -25,6 +28,38 @@ export interface ActionQueueItem {
   target_view?: string
   route_hint?: string
   severity?: string
+}
+
+interface PlatformSnapshotState {
+  activeOrgs: number
+  pendingApps: number
+  activeProgrammes: number
+  assignedLeads: number
+  overdueTransfers: number
+  openIdentityCases: number
+  totalUsers: number
+  mfaPct: number
+  rlsCoveragePct: number
+  deliveryQueueStatus: string
+  latestMigration: string
+  audit24h: number
+  audit7d: number
+}
+
+const emptySnapshot: PlatformSnapshotState = {
+  activeOrgs: 0,
+  pendingApps: 0,
+  activeProgrammes: 0,
+  assignedLeads: 0,
+  overdueTransfers: 0,
+  openIdentityCases: 0,
+  totalUsers: 0,
+  mfaPct: 0,
+  rlsCoveragePct: 100,
+  deliveryQueueStatus: 'Healthy',
+  latestMigration: '—',
+  audit24h: 0,
+  audit7d: 0,
 }
 
 function defaultTargetView(item: ActionQueueItem, scope: 'system' | 'programme' | 'org'): string {
@@ -72,6 +107,7 @@ export default function ExecutiveDashboard({
   const [kpis, setKpis] = useState<ExecutiveKpi[]>([])
   const [trend, setTrend] = useState<ActivityPoint[]>([])
   const [queue, setQueue] = useState<ActionQueueItem[]>([])
+  const [snapshot, setSnapshot] = useState<PlatformSnapshotState>(emptySnapshot)
 
   useEffect(() => {
     let active = true
@@ -102,9 +138,96 @@ export default function ExecutiveDashboard({
     return () => { active = false }
   }, [api, organizationId, programmeId])
 
+  useEffect(() => {
+    if (!api || scope !== 'system') return
+    let active = true
+    void Promise.allSettled([
+      api.rpc('system_health_command', { p_action: 'overview', p_payload: {} }),
+      api.rpc('platform_user_command', { p_action: 'list_users', p_payload: {} }),
+      api.rpc('platform_user_command', { p_action: 'list_programmes_and_leads', p_payload: {} }),
+      api.rpc('audit_log_command', { p_action: 'summary_pulse', p_payload: {} }),
+      api.rpc('organization_provisioning_command', { payload: { operation: 'list_applications' } }),
+      api.rpc('transfer_command', { payload: { operation: 'list_transfers' } }),
+      api.rpc('identity_resolution_command', { payload: { operation: 'list_cases' } }),
+    ]).then(([healthRes, usersRes, progsRes, auditRes, appsRes, transfersRes, idRes]) => {
+      if (!active) return
+      const next: PlatformSnapshotState = { ...emptySnapshot }
+
+      if (healthRes.status === 'fulfilled' && !healthRes.value.error && healthRes.value.data && typeof healthRes.value.data === 'object') {
+        const h = healthRes.value.data as Record<string, unknown>
+        const rlsPct = typeof h.rls_coverage_pct === 'number'
+          ? h.rls_coverage_pct
+          : (typeof h.rls_tables_enabled === 'number' && typeof h.rls_tables_total === 'number' && h.rls_tables_total > 0
+            ? Math.round((h.rls_tables_enabled / h.rls_tables_total) * 100)
+            : 100)
+        next.rlsCoveragePct = rlsPct
+        const failedJobs = typeof h.failed_deliveries === 'number' ? h.failed_deliveries : 0
+        const pendingJobs = typeof h.pending_deliveries === 'number' ? h.pending_deliveries : 0
+        next.deliveryQueueStatus = failedJobs > 0
+          ? `${failedJobs} failed`
+          : pendingJobs > 0
+            ? `${pendingJobs} queued`
+            : 'Healthy'
+        if (typeof h.latest_migration === 'string' && h.latest_migration) {
+          next.latestMigration = h.latest_migration
+        }
+      }
+
+      if (usersRes.status === 'fulfilled' && !usersRes.value.error && usersRes.value.data && typeof usersRes.value.data === 'object') {
+        const users = Array.isArray((usersRes.value.data as { users?: unknown[] }).users)
+          ? (usersRes.value.data as { users: Array<{ mfa_enabled?: boolean }> }).users
+          : []
+        next.totalUsers = users.length
+        const mfaCount = users.filter(u => u?.mfa_enabled === true).length
+        next.mfaPct = users.length > 0 ? Math.round((mfaCount / users.length) * 100) : 0
+      }
+
+      if (progsRes.status === 'fulfilled' && !progsRes.value.error && progsRes.value.data && typeof progsRes.value.data === 'object') {
+        const progs = Array.isArray((progsRes.value.data as { programmes?: unknown[] }).programmes)
+          ? (progsRes.value.data as { programmes: Array<{ active?: boolean; leads?: unknown[] }> }).programmes
+          : []
+        next.activeProgrammes = progs.filter(p => p?.active !== false).length
+        next.assignedLeads = progs.reduce((acc, p) => acc + (Array.isArray(p?.leads) ? p.leads.length : 0), 0)
+      }
+
+      if (auditRes.status === 'fulfilled' && !auditRes.value.error && auditRes.value.data && typeof auditRes.value.data === 'object') {
+        const a = auditRes.value.data as Record<string, unknown>
+        next.audit24h = Number(a.count_24h ?? a.last_24h ?? a.events_24h ?? 0) || 0
+        next.audit7d = Number(a.count_7d ?? a.last_7d ?? a.events_7d ?? 0) || 0
+      }
+
+      if (appsRes.status === 'fulfilled' && !appsRes.value.error && appsRes.value.data && typeof appsRes.value.data === 'object') {
+        const apps = Array.isArray((appsRes.value.data as { applications?: unknown[] }).applications)
+          ? (appsRes.value.data as { applications: Array<{ decision?: string }> }).applications
+          : []
+        next.activeOrgs = apps.filter(a => a?.decision === 'approved').length
+        next.pendingApps = apps.filter(a => a?.decision === 'pending').length
+      }
+
+      if (transfersRes.status === 'fulfilled' && !transfersRes.value.error && transfersRes.value.data && typeof transfersRes.value.data === 'object') {
+        const transfers = Array.isArray((transfersRes.value.data as { transfers?: unknown[] }).transfers)
+          ? (transfersRes.value.data as { transfers: Array<{ status?: string; escalated_at?: string | null }> }).transfers
+          : []
+        next.overdueTransfers = transfers.filter(trItem => trItem?.status === 'escalated' || Boolean(trItem?.escalated_at)).length
+      }
+
+      if (idRes.status === 'fulfilled' && !idRes.value.error && idRes.value.data && typeof idRes.value.data === 'object') {
+        const cases = Array.isArray((idRes.value.data as { cases?: unknown[] }).cases)
+          ? (idRes.value.data as { cases: Array<{ status?: string }> }).cases
+          : []
+        next.openIdentityCases = cases.filter(c => c?.status === 'disputed' || c?.status === 'pending_review' || c?.status === 'open').length
+      }
+
+      setSnapshot(next)
+    })
+    return () => { active = false }
+  }, [api, scope])
+
   if (loading) return <p role="status">{t('Loading metrics…', 'መለኪያዎችን በመጫን ላይ…')}</p>
   if (problem) return <ReadProblem problem={problem} am={am}/>
-  if (!programmeMode && !kpis.length && !trend.length && !queue.length) return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
+  if (!programmeMode && scope !== 'system' && !kpis.length && !trend.length && !queue.length) {
+    return <p role="status">{t('No activity yet.', 'እንቅስቃሴ የለም።')}</p>
+  }
 
   const next = queue.find(item => item.count > 0 && ['draft_protocols', 'draft_cycles', 'no_active_cycle', 'testing_windows', 'orgs_behind_window', 'pending_report_releases'].includes(item.type ?? ''))
   return (
@@ -124,23 +247,26 @@ export default function ExecutiveDashboard({
           </button>
         </div>
       </section>}
-      <div className="kpi-strip exec-kpi-strip">
-        {kpis.slice(0, 4).map((item, idx) => (
-          <div className="kpi-tile exec-kpi-tile" key={item.id ?? item.key ?? `kpi-${idx}`}>
-            <div className="exec-kpi-top">
-              <span>{item.label}</span>
-              {item.delta && <small className="exec-kpi-delta">{item.delta}</small>}
-            </div>
-            <div className="exec-kpi-bottom">
-              <strong>{item.value ?? '—'}</strong>
-              {Array.isArray(item.sparkline) && item.sparkline.length > 1 && <Sparkline values={item.sparkline} />}
-            </div>
-            {item.sublabel && <p className="exec-kpi-sublabel">{item.sublabel}</p>}
-          </div>
-        ))}
-      </div>
 
-      <div className="split-layout">
+      {kpis.length > 0 && (
+        <div className="kpi-strip exec-kpi-strip">
+          {kpis.slice(0, 4).map((item, idx) => (
+            <div className="kpi-tile exec-kpi-tile" key={item.id ?? item.key ?? `kpi-${idx}`}>
+              <div className="exec-kpi-top">
+                <span>{item.label}</span>
+                {item.delta && <small className="exec-kpi-delta">{item.delta}</small>}
+              </div>
+              <div className="exec-kpi-bottom">
+                <strong>{item.value ?? '—'}</strong>
+                {Array.isArray(item.sparkline) && item.sparkline.length > 1 && <Sparkline values={item.sparkline} />}
+              </div>
+              {item.sublabel && <p className="exec-kpi-sublabel">{item.sublabel}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="stack-col">
         <section className="panel">
           <div className="row-card-head">
             <h2>{isOrg ? t(`${organizationName ?? 'Organization'} Monthly Activity`, 'የድርጅት ወርሃዊ እንቅስቃሴ') : scope === 'programme' ? t('Programme Monthly Activity', 'የፕሮግራም ወርሃዊ እንቅስቃሴ') : t('City-Wide Monthly Activity', 'ከተማ አቀፍ ወርሃዊ እንቅስቃሴ')}</h2>
@@ -186,6 +312,105 @@ export default function ExecutiveDashboard({
           )}
         </section>
       </div>
+
+      {scope === 'system' && (
+        <section className="panel exec-snapshot-section">
+          <div className="row-card-head">
+            <div>
+              <h2>{t('Platform Snapshot', 'የመድረክ አጠቃላይ እይታ')}</h2>
+              <p style={{ margin: '0.2rem 0 0' }}>{t('Live status and direct entry across core System Administration domains.', 'በዋና የሲስተም አስተዳደር ክፍሎች ላይ የቀጥታ ሁኔታ እና ቀጥታ መግቢያ።')}</p>
+            </div>
+            <span className="pill pill-accent">{t('Live overview', 'የቀጥታ እይታ')}</span>
+          </div>
+
+          <div className="exec-snapshot-grid">
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><Building2 aria-hidden="true" /> {t('Organizations & Onboarding', 'ድርጅቶች እና ምዝገባ')}</strong>
+                <span className={snapshot.pendingApps > 0 ? 'pill pill-accent' : 'pill'}>
+                  {snapshot.pendingApps} {t('pending', 'በመጠባበቅ ላይ')}
+                </span>
+              </div>
+              <p>{t('Active organizations', 'ንቁ ድርጅቶች')}: <strong>{snapshot.activeOrgs}</strong> · {t('Pending applications', 'በመጠባበቅ ላይ ያሉ ማመልከቻዎች')}: <strong>{snapshot.pendingApps}</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('organizations')}>
+                  {t('Open Organizations', 'ድርጅቶችን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><Layers aria-hidden="true" /> {t('Programmes & Leads', 'ፕሮግራሞች እና መሪዎች')}</strong>
+                <span className="pill">{snapshot.activeProgrammes} {t('active', 'ንቁ')}</span>
+              </div>
+              <p>{t('Active programmes', 'ንቁ ፕሮግራሞች')}: <strong>{snapshot.activeProgrammes}</strong> · {t('Assigned leads', 'የተመደቡ መሪዎች')}: <strong>{snapshot.assignedLeads}</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('programmes')}>
+                  {t('Open Programmes & Leads', 'ፕሮግራሞችን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><ArrowRightLeft aria-hidden="true" /> {t('Transfer Escalations & Identity', 'የዝውውር ጉዳዮች እና ማንነት')}</strong>
+                <span className={(snapshot.overdueTransfers + snapshot.openIdentityCases) > 0 ? 'pill pill-accent' : 'pill'}>
+                  {snapshot.overdueTransfers + snapshot.openIdentityCases} {t('open', 'ክፍት')}
+                </span>
+              </div>
+              <p>{t('Overdue >72h transfers', 'ከ72 ሰዓት በላይ የቆዩ ዝውውሮች')}: <strong>{snapshot.overdueTransfers}</strong> · {t('Open identity cases', 'ክፍት የማንነት ጉዳዮች')}: <strong>{snapshot.openIdentityCases}</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('escalations')}>
+                  {t('Open Escalations', 'ጉዳዮችን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('identity')}>
+                  <Fingerprint aria-hidden="true" /> {t('Identity', 'ማንነት')}
+                </button>
+              </div>
+            </article>
+
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><Users aria-hidden="true" /> {t('Users & 2FA Security', 'ተጠቃሚዎች እና 2FA ደህንነት')}</strong>
+                <span className="pill pill-accent"><ShieldCheck aria-hidden="true" /> {snapshot.mfaPct}% MFA</span>
+              </div>
+              <p>{t('Total staff accounts', 'ጠቅላላ የሠራተኛ መለያዎች')}: <strong>{snapshot.totalUsers}</strong> · {t('2FA adoption', 'የ2FA አጠቃቀም')}: <strong>{snapshot.mfaPct}%</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('users')}>
+                  {t('Open Users', 'ተጠቃሚዎችን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><Activity aria-hidden="true" /> {t('System Health', 'የሲስተም ጤና')}</strong>
+                <span className="pill pill-accent">RLS {snapshot.rlsCoveragePct}%</span>
+              </div>
+              <p>{t('Delivery queue', 'የማድረስ ወረፋ')}: <strong>{snapshot.deliveryQueueStatus}</strong> · {t('Latest migration', 'የቅርብ ጊዜ ሽግግር')}: <strong>{snapshot.latestMigration}</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('health')}>
+                  {t('Open System Health', 'የሲስተም ጤናን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+
+            <article className="row-card exec-snapshot-card">
+              <div className="row-card-head">
+                <strong><FileText aria-hidden="true" /> {t('Recent Audit Pulse', 'የቅርብ ጊዜ ኦዲት እንቅስቃሴ')}</strong>
+                <span className="pill">24h: {snapshot.audit24h}</span>
+              </div>
+              <p>{t('Privileged events (24h)', 'ልዩ ፈቃድ ክስተቶች (24 ሰዓት)')}: <strong>{snapshot.audit24h}</strong> · {t('Last 7 days', 'ያለፉት 7 ቀናት')}: <strong>{snapshot.audit7d}</strong></p>
+              <div className="actions">
+                <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => onNavigate('audit')}>
+                  {t('Open Audit Logs', 'የኦዲት መዝገቦችን ክፈት')} <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
