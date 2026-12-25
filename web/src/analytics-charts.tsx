@@ -123,20 +123,30 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
     return <p className="chart-empty">{t('No monthly activity recorded yet.', 'ወርሃዊ እንቅስቃሴ ገና አልተመዘገበም።')}</p>
   }
 
-  const w = 640
-  const h = 196
-  const padL = 40
-  const padR = 18
+  const formatMonthLabel = (raw: string) => {
+    const match = /^(\d{4})-(\d{2})$/.exec(raw.trim())
+    if (!match) return raw
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const mIdx = Number(match[2]) - 1
+    if (mIdx < 0 || mIdx > 11) return raw
+    return `${monthNames[mIdx]} ${match[1]}`
+  }
+
+  const w = Math.max(960, normalized.length * 140)
+  const h = 216
+  const padL = 44
+  const padR = 44
   const padT = 18
-  const padB = 30
+  const padB = 32
   const innerW = w - padL - padR
   const innerH = h - padT - padB
   const maxVal = Math.max(...normalized.map(d => d.count), 1)
+  const yTicks = maxVal <= 1 ? [0, 1] : [0, Math.round(maxVal / 2), maxVal]
 
   const coords = normalized.map((d, i) => {
     const x = normalized.length === 1 ? padL + innerW / 2 : padL + (i / (normalized.length - 1)) * innerW
     const y = padT + innerH - (d.count / maxVal) * innerH
-    return { ...d, x, y }
+    return { ...d, label: formatMonthLabel(d.month), x, y }
   })
 
   const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
@@ -144,44 +154,56 @@ export function ActivityAreaChart({ data, am }: { data: ActivityPoint[]; am: boo
 
   return (
     <div className="chart-shell">
-      <svg viewBox={`0 0 ${w} ${h}`} className="chart-svg" role="img" aria-label={t('Monthly activity trend', 'ወርሃዊ የእንቅስቃሴ አዝማሚያ')}>
-        <defs>
-          <linearGradient id="ams-area-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--tint)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--tint)" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-        {[0, 0.5, 1].map(ratio => {
-          const y = padT + innerH * (1 - ratio)
-          return (
-            <g key={ratio}>
-              <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="var(--line)" strokeDasharray="3 3" />
-              <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="var(--ink-subtle)">
-                {String(Math.round(maxVal * ratio))}
+      <div className="chart-scroll-x" role="region" aria-label={t('Scrollable monthly activity chart', 'ወደ ጎን የሚንቀሳቀስ ወርሃዊ የእንቅስቃሴ ገበታ')}>
+        <svg
+          width={w}
+          height={h}
+          viewBox={`0 0 ${w} ${h}`}
+          className="chart-svg-fixed"
+          role="img"
+          aria-label={t('Monthly activity trend', 'ወርሃዊ የእንቅስቃሴ አዝማሚያ')}
+        >
+          <defs>
+            <linearGradient id="ams-area-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--tint)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--tint)" stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+          {yTicks.map(tickVal => {
+            const ratio = maxVal > 0 ? tickVal / maxVal : 0
+            const y = padT + innerH * (1 - ratio)
+            return (
+              <g key={tickVal}>
+                <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="var(--line)" strokeWidth="1" strokeDasharray="3 3" />
+                <text x={padL - 10} y={y + 3.5} textAnchor="end" fontSize="11" fontWeight="400" fill="var(--ink-subtle)">
+                  {String(tickVal)}
+                </text>
+              </g>
+            )
+          })}
+          <motion.path d={areaPath} fill="url(#ams-area-fill)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} />
+          <motion.path d={linePath} fill="none" stroke="var(--tint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ type: 'spring', bounce: 0, duration: 0.55 }} />
+          {coords.map((p, i) => (
+            <g
+              key={`${p.month}-${i}`}
+              onMouseEnter={() => setHovered(i)}
+              onMouseLeave={() => setHovered(null)}
+              onClick={() => setHovered(curr => curr === i ? null : i)}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle cx={p.x} cy={p.y} r={16} fill="transparent" />
+              <circle cx={p.x} cy={p.y} r={hovered === i ? 5 : 3.5} fill="var(--surface)" stroke="var(--tint)" strokeWidth="2" />
+              <text x={p.x} y={h - 10} textAnchor="middle" fontSize="11" fontWeight="400" fill="var(--ink-subtle)">
+                {p.label}
               </text>
             </g>
-          )
-        })}
-        <motion.path d={areaPath} fill="url(#ams-area-fill)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }} />
-        <motion.path d={linePath} fill="none" stroke="var(--tint)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ type: 'spring', bounce: 0, duration: 0.55 }} />
-        {coords.map((p, i) => (
-          <g
-            key={`${p.month}-${i}`}
-            onMouseEnter={() => setHovered(i)}
-            onMouseLeave={() => setHovered(null)}
-            onClick={() => setHovered(curr => curr === i ? null : i)}
-            style={{ cursor: 'pointer' }}
-          >
-            <circle cx={p.x} cy={p.y} r={16} fill="transparent" />
-            <circle cx={p.x} cy={p.y} r={hovered === i ? 5.5 : 3.5} fill="var(--surface)" stroke="var(--tint)" strokeWidth="2.2" />
-            <text x={p.x} y={h - 8} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">{p.month}</text>
-          </g>
-        ))}
-      </svg>
+          ))}
+        </svg>
+      </div>
       {hovered !== null && coords[hovered] && (
         <div className="chart-tooltip">
-          <strong>{coords[hovered].month}</strong> · {coords[hovered].count} {t('assessments', 'ምዘናዎች')}
+          <strong>{coords[hovered].label}</strong> · {coords[hovered].count} {t('assessments', 'ምዘናዎች')}
           {coords[hovered].athletes != null ? ` · ${coords[hovered].athletes} ${t('athletes', 'አትሌቶች')}` : ''}
         </div>
       )}
