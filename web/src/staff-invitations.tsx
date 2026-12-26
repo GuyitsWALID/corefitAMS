@@ -71,7 +71,7 @@ export default function StaffInvitations({
         transition={{ type: 'spring', bounce: 0, duration: 0.28 }}
       >
         {tab === 'staff'
-          ? <StaffEditor api={api} account={account} target={target} am={am} />
+          ? <StaffEditor api={api} account={account} target={target} am={am} onOpenInvitations={() => setTab('invitations')} />
           : <Invitations api={api} target={target} am={am} />}
       </motion.div>
     </div>

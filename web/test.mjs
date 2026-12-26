@@ -239,6 +239,23 @@ async function open(configured) {
         return reply({ ok: true, accepted: true })
       }
       assert.match(request_id,/^[a-f0-9-]{36}$/)
+      if (operation === 'issue' && body.role === 'branch_manager') {
+        const created = {
+          invitation_id: crypto.randomUUID(),
+          organization_id: body.organization_id,
+          branch_id: body.branch_id,
+          site_id: body.site_id ?? null,
+          team_id: body.team_id ?? null,
+          role: body.role,
+          email: body.email,
+          actions: Array.isArray(body.actions) ? body.actions : [],
+          state: 'pending',
+          delivery_status: 'sent',
+          expires_at: '2026-12-31T23:59:59Z',
+        }
+        invites = [created, ...invites]
+        return reply(created)
+      }
       const example=fixtures['staff-invitations'].find(item=>item.request.operation===operation)
       assert.deepEqual({...body,request_id:example.request.request_id},example.request)
       if(operation==='list') return reply({invitations:invites})
@@ -1523,13 +1540,133 @@ async function open(configured) {
       rpcCalls.staff_permission_command++
       const { payload } = request.postDataJSON()
       if (payload.operation === 'list_templates') return reply({ templates: roleTemplates })
+      if (!globalThis.__mockStaffDir) {
+        globalThis.__mockStaffDir = {
+          branches: [
+            { branch_id: '33333333-3333-3333-3333-333333333333', name: 'Bole Branch' },
+            { branch_id: '44444444-4444-4444-4444-444444444444', name: 'Yeka Branch' },
+          ],
+          sites: [
+            { site_id: '55555555-5555-4555-8555-555555555551', branch_id: '33333333-3333-3333-3333-333333333333', name: 'Pitch A' },
+            { site_id: '55555555-5555-4555-8555-555555555552', branch_id: '44444444-4444-4444-4444-444444444444', name: 'Pitch B' },
+          ],
+          teams: [
+            { team_id: '66666666-6666-4666-8666-666666666651', branch_id: '33333333-3333-3333-3333-333333333333', name: 'U15' },
+            { team_id: '66666666-6666-4666-8666-666666666652', branch_id: '44444444-4444-4444-4444-444444444444', name: 'U17' },
+          ],
+          assignments: [
+            {
+              assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+              user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+              display_name: 'Admin Selam',
+              staff_name: 'Admin Selam',
+              email: 'admin@bole.et',
+              role: 'organization_administrator',
+              branch_id: null,
+              branch_name: null,
+              site_id: null,
+              site_name: null,
+              team_id: null,
+              team_name: null,
+              actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'],
+              mfa_enrolled: true,
+              status: 'active',
+              revoked_at: null,
+            },
+            {
+              assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+              user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2',
+              display_name: 'Coach Selamawit',
+              staff_name: 'Coach Selamawit',
+              email: 'selam@bole.et',
+              role: 'head_coach',
+              branch_id: '33333333-3333-3333-3333-333333333333',
+              branch_name: 'Bole Branch',
+              scope_label: 'Bole Branch',
+              site_id: '55555555-5555-4555-8555-555555555551',
+              site_name: 'Pitch A',
+              team_id: '66666666-6666-4666-8666-666666666651',
+              team_name: 'U15',
+              actions: ['entry', 'finalize'],
+              mfa_enrolled: false,
+              status: 'active',
+              revoked_at: null,
+            },
+            {
+              assignment_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3',
+              user_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3',
+              display_name: 'Coach Robel',
+              staff_name: 'Coach Robel',
+              email: 'robel@bole.et',
+              role: 'performance_coach',
+              branch_id: '33333333-3333-3333-3333-333333333333',
+              branch_name: 'Bole Branch',
+              scope_label: 'Bole Branch',
+              site_id: null,
+              site_name: null,
+              team_id: null,
+              team_name: null,
+              actions: ['entry'],
+              mfa_enrolled: false,
+              status: 'active',
+              revoked_at: null,
+            },
+          ],
+        }
+      }
+      const dir = globalThis.__mockStaffDir
       if (payload.operation === 'list_assignments') {
         return reply({
-          assignments: [
-            { assignment_id: crypto.randomUUID(), staff_name: 'Coach Selamawit', email: 'selam@bole.et', role: 'head_coach', scope_label: 'Bole Branch', status: 'active' },
-            { assignment_id: crypto.randomUUID(), staff_name: 'Coach Robel', email: 'robel@bole.et', role: 'performance_coach', scope_label: 'Bole Branch', status: 'active' }
-          ]
+          assignments: dir.assignments,
+          branches: dir.branches,
+          sites: dir.sites,
+          teams: dir.teams,
         })
+      }
+      if (payload.operation === 'assign_role') {
+        const member = dir.assignments.find(a => a.user_id === payload.user_id)
+        const b = dir.branches.find(x => x.branch_id === payload.branch_id)
+        const s = dir.sites.find(x => x.site_id === payload.site_id)
+        const tm = dir.teams.find(x => x.team_id === payload.team_id)
+        const created = {
+          assignment_id: crypto.randomUUID(),
+          user_id: payload.user_id,
+          display_name: member?.display_name ?? 'Assigned Staff',
+          staff_name: member?.display_name ?? 'Assigned Staff',
+          email: member?.email ?? 'staff@bole.et',
+          role: payload.role,
+          branch_id: payload.branch_id ?? null,
+          branch_name: b?.name ?? null,
+          site_id: payload.site_id ?? null,
+          site_name: s?.name ?? null,
+          team_id: payload.team_id ?? null,
+          team_name: tm?.name ?? null,
+          actions: Array.isArray(payload.actions) ? payload.actions : ['entry'],
+          mfa_enrolled: Boolean(member?.mfa_enrolled),
+          status: 'active',
+          revoked_at: null,
+        }
+        dir.assignments.push(created)
+        return reply(created)
+      }
+      if (payload.operation === 'update_assignment') {
+        assert.match(payload.assignment_id, /^[a-f0-9-]{36}$/)
+        const existing = dir.assignments.find(a => a.assignment_id === payload.assignment_id)
+        if (!existing) return reply({ message: 'not_found' }, 404)
+        const b = dir.branches.find(x => x.branch_id === payload.branch_id)
+        const s = dir.sites.find(x => x.site_id === payload.site_id)
+        const tm = dir.teams.find(x => x.team_id === payload.team_id)
+        Object.assign(existing, {
+          role: payload.role ?? existing.role,
+          branch_id: payload.branch_id ?? null,
+          branch_name: b?.name ?? null,
+          site_id: payload.site_id ?? null,
+          site_name: s?.name ?? null,
+          team_id: payload.team_id ?? null,
+          team_name: tm?.name ?? null,
+          actions: Array.isArray(payload.actions) ? payload.actions : existing.actions,
+        })
+        return reply(existing)
       }
       assert.match(payload.assignment_id, /^[a-f0-9-]{36}$/)
       if (payload.operation === 'set_actions') {
@@ -1540,6 +1677,17 @@ async function open(configured) {
         return reply({ assignment_id: payload.assignment_id, role: 'performance_coach', actions: ['entry'] })
       }
       if (payload.operation === 'revoke_assignment') {
+        const existing = dir.assignments.find(a => a.assignment_id === payload.assignment_id)
+        if (existing && existing.role === 'organization_administrator') {
+          const activeAdmins = dir.assignments.filter(a => a.status === 'active' && a.role === 'organization_administrator')
+          if (activeAdmins.length <= 1) {
+            return reply({ code: 'PT409', message: 'last_org_admin' }, 409)
+          }
+        }
+        if (existing) {
+          existing.status = 'revoked'
+          existing.revoked_at = new Date().toISOString()
+        }
         return reply({ assignment_id: payload.assignment_id, revoked: true })
       }
       return reply({ message: 'validation_failed' }, 422)
@@ -1918,10 +2066,13 @@ try {
   await page.getByRole('button',{name:'Organization Users',exact:true}).waitFor()
   await page.getByRole('button',{name:'Organization Defaults',exact:true}).waitFor()
   await click('Staff & Invitations')
-  await page.getByLabel('Staff name').waitFor()
-  assert(await page.getByLabel('Branch',{exact:true}).isDisabled())
-  assert(await page.getByLabel('Finalize results',{exact:true}).isDisabled())
-  assert.equal(await page.getByLabel('Role template').locator('option').count(),4)
+  await see('Coach Selamawit')
+  assert.equal(await page.getByRole('heading',{name:'Locations and teams'}).count(),0)
+  await click('Assign role')
+  assert(await page.locator('dialog[open]').getByLabel('Branch',{exact:true}).isDisabled())
+  assert(await page.locator('dialog[open]').getByLabel('Finalize results',{exact:true}).isDisabled())
+  assert.equal(await page.locator('dialog[open]').getByLabel('Role template').locator('option').count(),4)
+  await page.locator('dialog[open]').getByRole('button',{name:'Cancel',exact:true}).click()
   context={assignments:[{...yeka,branch_id:null,role:'organization_administrator',actions:['entry','register_athletes','manage_invitations']}]}
   await page.reload()
   if(await page.locator('.walkthrough-dock').count()){ await click('Skip'); await page.locator('.walkthrough-dock').waitFor({state:'detached'}) }
@@ -1930,35 +2081,43 @@ try {
   await page.getByRole('button',{name:'Organization Users',exact:true}).waitFor()
   await page.getByRole('button',{name:'Organization Defaults',exact:true}).waitFor()
   await click('Staff & Invitations')
-  const addUnit=async (unit,value)=>{
-    await page.getByLabel('New '+unit).fill(value)
-    await click('Add '+unit)
-  }
-  await addUnit('branch','Bole')
-  await addUnit('site','Pitch A')
-  await addUnit('team','U16')
-  await page.getByLabel('Staff name').fill('Coach A')
-  await page.getByLabel('Register athletes').check()
-  await click('Save assignment')
-  await see('Coach A · Bole')
-  await click('New assignment')
-  await page.getByLabel('Staff name').fill('Coach B')
-  await addUnit('branch','Yeka')
-  await addUnit('site','Pitch B')
-  assert(!(await page.getByLabel('Register athletes').isChecked()))
-  await click('Save assignment')
-  await see('Coach B · Yeka')
-  await click('Coach A · Bole')
-  assert(await page.getByLabel('Register athletes').isChecked())
-  assert.equal(await page.getByLabel('Team',{exact:true}).inputValue(),'U16')
-  await click('Reset permissions')
-  await see('Permissions reset to role defaults.')
-  assert(!(await page.getByLabel('Register athletes').isChecked()))
-  await click('Revoke assignment')
-  await see('Assignment revoked.')
-  await click('Coach B · Yeka')
-  assert.equal(await page.getByLabel('Site',{exact:true}).inputValue(),'Pitch B')
-  console.log('Assignment scope, role defaults, isolation and revocation passed')
+  await see('Coach Selamawit')
+  await see('Coach Robel')
+  // Assign an additional Branch Manager role to Coach Robel via modal
+  await click('Assign role')
+  await page.locator('dialog[open]').getByLabel('Staff member').selectOption('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3')
+  await page.locator('dialog[open]').getByLabel('Role template').selectOption('branch_manager')
+  await page.locator('dialog[open]').getByLabel('Branch',{exact:true}).selectOption('33333333-3333-3333-3333-333333333333')
+  await page.locator('dialog[open]').getByLabel('Register athletes').check()
+  await page.locator('dialog[open]').getByRole('button',{name:'Assign role',exact:true}).click()
+  await see('Role assigned successfully.')
+  // Edit Coach Robel's assignment via modal -> switch to Yeka Branch & reset to defaults
+  await page.getByRole('button',{name:'Edit Coach Robel'}).first().click()
+  await page.locator('dialog[open]').getByLabel('Branch',{exact:true}).selectOption('44444444-4444-4444-4444-444444444444')
+  await page.locator('dialog[open]').getByRole('button',{name:'Reset to defaults',exact:true}).click()
+  await page.locator('dialog[open]').getByRole('button',{name:'Save changes',exact:true}).click()
+  await see('Role assignment updated.')
+  await see('Yeka Branch')
+  // Attempting to delete last active Org Admin shows friendly conflict alert
+  await page.getByRole('button',{name:'Delete Admin Selam'}).first().click()
+  await click('Confirm delete')
+  await page.getByText(/Cannot remove the last active Organization Administrator/).waitFor()
+  // Delete Coach Robel's extra assignment cleanly
+  await page.getByRole('button',{name:'Delete Coach Robel'}).last().click()
+  await click('Confirm delete')
+  await see('Role assignment removed.')
+  const staffSessionKeys = await page.evaluate(() => Object.keys(sessionStorage).filter(k => /^ams:staff:/.test(k)))
+  assert.deepEqual(staffSessionKeys, [], 'Zero sessionStorage operational persistence for Staff & Roles')
+  // Org Admin (branch_id: null) invites a Branch Manager to Bole Branch and sees it in the list
+  await page.getByRole('tab',{name:'Invitations',exact:true}).click()
+  await page.getByLabel('Recipient email').fill('bm.bole@addisyouth.et')
+  await page.getByLabel('Staff role').selectOption('branch_manager')
+  await page.getByLabel('Invitation branch').selectOption('33333333-3333-3333-3333-333333333333')
+  await page.getByLabel('entry',{exact:true}).check()
+  await click('Issue invitation')
+  await see('bm.bole@addisyouth.et')
+  await page.getByText(/Branch manager · Bole Branch/i).first().waitFor()
+  console.log('Live Staff & Roles directory (Assign role / Edit / Delete modals, last_org_admin guard) and Org Admin Branch Manager invitation passed')
   console.log('Invitation fixtures, wrong account, replay, uncertain acceptance, retry, filtering and revoke passed')
   await click('Athletes')
   await page.getByText(/No athletes registered in this organization yet/).waitFor()
@@ -2249,6 +2408,7 @@ try {
   await page.getByLabel('Concern or deferral reason').fill('Phone degraded link deferral')
   await click('Record deferral')
   await see('Saved on this device')
+  await page.waitForTimeout(200)
   await page.context().setOffline(false)
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await click('Sync pending changes')
@@ -2326,6 +2486,7 @@ try {
   await page.getByLabel('Concern or deferral reason').fill('IndexedDB reload persistence test deferral')
   await click('Record deferral')
   await see('Saved on this device')
+  await page.waitForTimeout(200)
   await page.context().setOffline(false)
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await page.reload()
@@ -2802,7 +2963,7 @@ try {
   assert(rpcCalls.staff_notice_command >= 5, 'staff_notice_command RPC was not called')
   assert(rpcCalls.submit_organization_application >= 1, 'submit_organization_application RPC was not called')
   assert(rpcCalls.organization_provisioning_command >= 3, 'organization_provisioning_command RPC was not called')
-  assert(rpcCalls.organization_setup_command >= 5, 'organization_setup_command RPC was not called')
+  assert(rpcCalls.organization_setup_command >= 3, 'organization_setup_command RPC was not called')
   assert(rpcCalls.staff_permission_command >= 4, 'staff_permission_command RPC was not called')
   assert(rpcCalls.workspace_preferences_command >= 4, 'workspace_preferences_command RPC was not called')
   assert(rpcCalls.athlete_registry_command >= 3, 'athlete_registry_command RPC was not called')
