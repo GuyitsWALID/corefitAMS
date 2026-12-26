@@ -239,6 +239,9 @@ select set_config('test.copy_org',:'outside',true);
 \ir sprint2_storage_exports.sql
 \ir ../migrations/20261213005800_sprint3_workers.sql
 \ir sprint3_workers.sql
+\ir ../migrations/20261213005900_fix_deferred_trigger_definer.sql
+\ir ../migrations/20261213006000_invite_onboarding.sql
+\ir invite_onboarding.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
