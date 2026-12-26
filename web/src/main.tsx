@@ -10,7 +10,7 @@ import WalkthroughModal, { hasSeenWalkthrough, markWalkthroughSeen, type Walkthr
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { ThemeProvider } from 'next-themes'
+import { ThemeProvider } from './theme'
 import {
   ClipboardList, Compass, Menu, X, PanelLeft, Building2, ChevronDown, ChevronRight, ArrowRight, Check, Eye, EyeOff, Lock,
   LayoutDashboard, Bell, KeyRound, SlidersHorizontal, Users, ShieldCheck, LogOut, UserRoundPlus, Fingerprint, BookMarked, CalendarClock, TrendingUp, BarChart3, Archive, Settings as SettingsIcon,

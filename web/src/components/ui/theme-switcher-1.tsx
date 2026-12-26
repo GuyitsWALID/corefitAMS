@@ -2,7 +2,7 @@
 
 import { MonitorIcon, MoonStarIcon, SunIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/theme";
 import type { JSX } from "react";
 import { useEffect, useState } from "react";
 
