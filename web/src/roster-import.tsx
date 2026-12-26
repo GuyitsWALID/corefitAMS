@@ -18,10 +18,10 @@ interface SourceRow {
 }
 
 const exampleTemplateRows: SourceRow[] = [
-  { row_num: 2, given_name: 'Samuel', father_name: 'Tadesse', grandfather_name: 'Girma', dob: '2011-03-14', branch: 'Bole', team: 'U16' },
-  { row_num: 3, given_name: 'Dawit', father_name: 'Bekele', grandfather_name: 'Tadesse', dob: '2012-04-15', branch: 'Bole', team: 'U16' },
+  { row_num: 2, given_name: 'Samuel', father_name: 'Tadesse', grandfather_name: 'Girma', dob: '2011-03-14', branch: 'Bole', team: 'U15' },
+  { row_num: 3, given_name: 'Dawit', father_name: 'Bekele', grandfather_name: 'Tadesse', dob: '2012-04-15', branch: 'Bole', team: 'U15' },
   { row_num: 4, given_name: 'Meron', father_name: 'Kebede', grandfather_name: '', dob: '2013-07-21', branch: '', team: '' },
-  { row_num: 5, given_name: 'Yonas', father_name: 'Alemu', grandfather_name: 'Desta', dob: 'not-a-date', branch: 'Yeka', team: 'U14' },
+  { row_num: 5, given_name: 'Yonas', father_name: 'Alemu', grandfather_name: 'Desta', dob: 'not-a-date', branch: 'Yeka', team: 'U13' },
 ]
 
 function parseCsvText(csv: string): SourceRow[] {
@@ -62,7 +62,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
     dob: 'birth_date',
   })
   const [bulkBranch, setBulkBranch] = useState(defaultBranch || 'Main branch')
-  const [bulkTeam, setBulkTeam] = useState('U16')
+  const [bulkTeam, setBulkTeam] = useState('U15')
   const [filter, setFilter] = useState<'all' | Group>('all')
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
@@ -208,7 +208,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
       : `Imported ${created.length} ready row(s) awaiting activation. Fix remaining rows and retry without duplicating.`)
   }
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Import roster (CSV / Excel)', 'ዝርዝር አስገባ (CSV / Excel)')}</h2>

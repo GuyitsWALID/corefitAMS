@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CheckCircle2, Mail, ShieldCheck, Users } from 'lucide-react'
+import { CheckCircle2, Mail, RefreshCw, ShieldCheck, Users } from 'lucide-react'
 import { roleLabel, tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
@@ -25,6 +25,8 @@ export default function BranchStaff({
   const t = tr(am)
   const [rows, setRows] = useState<BranchStaffMember[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
   const [query, setQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
 
@@ -32,6 +34,7 @@ export default function BranchStaff({
     if (!api) return
     let active = true
     setLoading(true)
+    setLoadError('')
     void api.rpc('staff_permission_command', {
       payload: {
         operation: 'list_assignments',
@@ -41,7 +44,12 @@ export default function BranchStaff({
     }).then(res => {
       if (!active) return
       setLoading(false)
-      if (!res.error && res.data && typeof res.data === 'object') {
+      if (res.error) {
+        setLoadError(res.error.message || t('Could not load branch staff assignments. Try again.', 'የቅርንጫፍ ሠራተኛ ምደባዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+        setRows([])
+        return
+      }
+      if (res.data && typeof res.data === 'object') {
         const list = (res.data as {
           assignments?: Array<{
             assignment_id?: string
@@ -68,7 +76,7 @@ export default function BranchStaff({
       }
     })
     return () => { active = false }
-  }, [api, target.organization_id, target.branch_id, am])
+  }, [api, target.organization_id, target.branch_id, am, reloadTick])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -116,7 +124,18 @@ export default function BranchStaff({
 
         {loading && <p role="status">{t('Loading branch staff…', 'የቅርንጫፍ ሠራተኞችን በመጫን ላይ…')}</p>}
 
-        {!loading && !filtered.length ? (
+        {loadError && (
+          <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
+            <span>{loadError}</span>
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button type="button" className="secondary" onClick={() => setReloadTick(n => n + 1)}>
+                <RefreshCw aria-hidden="true"/>{t('Retry', 'እንደገና ሞክር')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!loading && !loadError && !filtered.length ? (
           <p className="chart-empty">
             {t('No staff assignments found for this branch yet.', 'ለዚህ ቅርንጫፍ የተመደቡ ሠራተኞች ገና የሉም።')}
           </p>

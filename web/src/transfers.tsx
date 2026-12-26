@@ -238,7 +238,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
 
   const archived = requests.filter(r => r.mode === 'transfer' && r.status === 'approved')
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Coordinated transfer and enrolment', 'የተቀናጀ ዝውውር እና ምዝገባ')}</h2>

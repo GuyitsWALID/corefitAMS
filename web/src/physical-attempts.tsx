@@ -133,7 +133,30 @@ export default function PhysicalAttempts({
         }
       })
       if (res.error) {
+        const errCode = (res.error as { code?: string; message?: string }).code ?? ''
+        const errMsg = res.error.message ?? ''
+        if (errCode === 'PT409' || /conflict|ambiguous|collision/i.test(errMsg)) {
+          setAmbiguous({
+            request_id: reqId,
+            athlete,
+            first: { source: 'Existing server capture', time: new Date().toISOString().slice(11, 19) + ' UTC', value: `${value.trim()} s` },
+            second: { source: 'This device', time: new Date().toISOString().slice(11, 19) + ' UTC', value: `${value.trim()} s` },
+          })
+          setStatus(t('Ambiguous save detected from two devices. Choose Same run or Separate runs.', 'ከሁለት መሣሪያዎች አሻሚ ምዝገባ ተገኝቷል። ተመሳሳይ ሩጫ ወይም የተለያዩ ሩጫዎች የሚለውን ይምረጡ።'))
+          return
+        }
         setBlockError(t('Server rejected this attempt. Verify athlete eligibility, consent, and active restrictions.', 'አገልጋዩ ይህን ሙከራ ውድቅ አድርጓል። የአትሌቱን ብቁነት፣ ፈቃድ እና ንቁ ገደቦችን ያረጋግጡ።'))
+        return
+      }
+      if (res.data && typeof res.data === 'object' && (res.data as { collision?: boolean; ambiguous?: boolean }).collision) {
+        const d = res.data as { first?: { source: string; time: string; value: string }; second?: { source: string; time: string; value: string } }
+        setAmbiguous({
+          request_id: reqId,
+          athlete,
+          first: d.first ?? { source: 'Existing server capture', time: new Date().toISOString().slice(11, 19) + ' UTC', value: `${value.trim()} s` },
+          second: d.second ?? { source: 'This device', time: new Date().toISOString().slice(11, 19) + ' UTC', value: `${value.trim()} s` },
+        })
+        setStatus(t('Ambiguous save detected from two devices. Choose Same run or Separate runs.', 'ከሁለት መሣሪያዎች አሻሚ ምዝገባ ተገኝቷል። ተመሳሳይ ሩጫ ወይም የተለያዩ ሩጫዎች የሚለውን ይምረጡ።'))
         return
       }
     }
@@ -151,21 +174,6 @@ export default function PhysicalAttempts({
     persistRuns([...runs, entry])
     setLastRequestId(reqId)
     setStatus(t('Attempt saved directly. No disambiguation needed for an unambiguous save.', 'ሙከራው በቀጥታ ተቀምጧል። ለግልጽ ምዝገባ ማጣሪያ አያስፈልግም።'))
-  }
-
-  function triggerAmbiguous() {
-    setBlockError('')
-    if (eligibilityBlockReason) {
-      setBlockError(eligibilityBlockReason)
-      return
-    }
-    setAmbiguous({
-      request_id: crypto.randomUUID(),
-      athlete,
-      first: { source: 'Coach Phone A', time: '09:15:10 UTC', value: `${value.trim() || '3.38'} s` },
-      second: { source: 'Coach Phone B', time: '09:15:12 UTC', value: `${value.trim() || '3.38'} s` },
-    })
-    setStatus(t('Ambiguous save detected from two devices. Choose Same run or Separate runs.', 'ከሁለት መሣሪያዎች አሻሚ ምዝገባ ተገኝቷል። ተመሳሳይ ሩጫ ወይም የተለያዩ ሩጫዎች የሚለውን ይምረጡ።'))
   }
 
   async function resolve(choice: 'same' | 'separate') {
@@ -237,7 +245,7 @@ export default function PhysicalAttempts({
     }
   }
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Station entry and physical runs', 'የጣቢያ ምዝገባ እና ሩጫዎች')}</h2>
@@ -302,9 +310,6 @@ export default function PhysicalAttempts({
         <div className="actions">
           <button type="button" className="primary" disabled={Boolean(eligibilityBlockReason)} onClick={() => { void saveNormal() }}>
             <CheckCircle2 aria-hidden="true"/>{t('Save attempt', 'ሙከራ አስቀምጥ')}
-          </button>
-          <button type="button" className="secondary" disabled={Boolean(eligibilityBlockReason)} onClick={triggerAmbiguous}>
-            <AlertTriangle aria-hidden="true"/>{t('Simulate concurrent device save', 'የሁለት መሣሪያ አሻሚ ምዝገባ ሞክር')}
           </button>
           {lastRequestId && (
             <button type="button" className="secondary" onClick={() => { void retryLast() }}>

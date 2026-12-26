@@ -55,7 +55,6 @@ export default function EventFinalization({
   ])
   const [overrideReason, setOverrideReason] = useState('')
   const [finalized, setFinalized] = useState<{ at: string; override?: string; officialHash: string } | null>(null)
-  const [reconnects, setReconnects] = useState(0)
   const [status, setStatus] = useState('')
   const [alertMsg, setAlertMsg] = useState('')
   const [corrAthlete, setCorrAthlete] = useState('Samuel Tadesse Girma')
@@ -131,17 +130,6 @@ export default function EventFinalization({
       : t('Event finalized. Official results locked.', 'ክስተቱ ተጠናቋል። ኦፊሴላዊ ውጤቶች ተቆልፈዋል።'))
   }
 
-  async function simulateReconnect() {
-    setAlertMsg('')
-    if (api && orgId) {
-      await api.rpc('event_finalization_command', {
-        payload: { operation: 'finalize_event', organization_id: orgId, event_id: eventId, idempotent_reconnect: true, request_id: crypto.randomUUID() }
-      })
-    }
-    setReconnects(n => n + 1)
-    setStatus(t('Reconnected after finalization — official results remain locked and unchanged.', 'ከተጠናቀቀ በኋላ እንደገና ተገናኝቷል — ኦፊሴላዊ ውጤቶች ተቆልፈው እንዳሉ ይቆያሉ።'))
-  }
-
   async function submitCorrection() {
     setAlertMsg('')
     if (!corrValue.trim() || !corrReason.trim()) {
@@ -178,7 +166,7 @@ export default function EventFinalization({
     setStatus(t('Correction submitted for independent second approval. Original finalized result remains preserved.', 'ማስተካከያው ለሁለተኛ ገለልተኛ ማጽደቂያ ቀርቧል። የመጀመሪያው የተጠናቀቀ ውጤት እንደተጠበቀ ይቆያል።'))
   }
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Station confirmations and conflicts', 'የጣቢያ ማረጋገጫዎች እና ግጭቶች')}</h2>
@@ -259,16 +247,16 @@ export default function EventFinalization({
             </label>
           )}
           <div className="actions">
-            {unconfirmed.length === 0 ? (
-              <button type="button" className="primary" disabled={!canFinalize} onClick={() => { void finalize(false) }}>
+            {!canFinalize ? (
+              <p role="status">{t('Finalization requires finalize permission.', 'ማጠናቀቅ የማጠናቀቅ ፈቃድ ይጠይቃል።')}</p>
+            ) : unconfirmed.length === 0 ? (
+              <button type="button" className="primary" onClick={() => { void finalize(false) }}>
                 <Lock aria-hidden="true"/>{t('Finalize event', 'ክስተቱን አጠናቅቅ')}
               </button>
-            ) : canFinalize ? (
+            ) : (
               <button type="button" className="primary" onClick={() => { void finalize(true) }}>
                 <ShieldAlert aria-hidden="true"/>{t('Finalize with reasoned override', 'በምክንያት ማለፍ አጠናቅቅ')}
               </button>
-            ) : (
-              <p>{t('Finalization requires finalization permission.', 'ማጠናቀቅ የማጠናቀቅ ፈቃድ ይጠይቃል።')}</p>
             )}
           </div>
         </div>
@@ -278,12 +266,6 @@ export default function EventFinalization({
             <Lock aria-hidden="true"/> {t('Official results locked at', 'ኦፊሴላዊ ውጤቶች የተቆለፉበት ጊዜ')} <strong>{finalized.at}</strong> ({finalized.officialHash}).
           </div>
           {finalized.override && <p><strong>{t('Recorded override', 'የተመዘገበ ማለፍ')}:</strong> {finalized.override}</p>}
-          <p>{t('Post-finalization reconnect checks', 'ከተጠናቀቀ በኋላ የተደረጉ የዳግም ግንኙነት ፍተሻዎች')}: <strong>{reconnects}</strong></p>
-          <div className="actions">
-            <button type="button" className="secondary" onClick={() => { void simulateReconnect() }}>
-              {t('Simulate reconnect after finalization', 'ከተጠናቀቀ በኋላ ዳግም ግንኙነት ሞክር')}
-            </button>
-          </div>
 
           {canFinalize && (
             <div className="setup-step" style={{ marginTop: '1rem' }}>

@@ -237,7 +237,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
   }
 
   return (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Personal access request (Phase 2)', 'የግል መዳረሻ ጥያቄ (ምዕራፍ 2)')}</h2>

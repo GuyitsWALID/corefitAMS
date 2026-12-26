@@ -55,7 +55,7 @@ function parseCatalogueItem(raw: unknown, am: boolean): ProtocolTemplate | null 
     name,
     category: normalizeCategory(r.category ?? def.category),
     equipment: String(r.apparatus ?? def.apparatus ?? r.equipment ?? 'Standard equipment'),
-    eligibility: String(r.eligibility ?? def.eligibility ?? 'U14, U16, U18'),
+    eligibility: String(r.eligibility ?? def.eligibility ?? 'U13, U15, U17, U19, Senior'),
     source,
     designation,
     version: typeof r.version_number === 'number' ? r.version_number : (typeof r.version === 'number' ? r.version : 1),
@@ -209,7 +209,7 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
       name: draftName.trim(),
       category: draftCategory,
       equipment: draftEquipment.trim() || 'Standard equipment',
-      eligibility: 'U16, U18',
+      eligibility: 'U15, U17',
       source: 'local',
       designation: 'local',
       version: 1,
@@ -315,7 +315,7 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
       <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
         <ValidationExceptions api={api} orgId={target.organization_id} canReview={canAuthor || target.actions.includes('finalize')} am={am} />
       </Suspense>
-    ) : <div className="split-layout">
+    ) : <div className="stack-col">
       <section className="panel">
         {readOnly && (
           <div className="callout" style={{ marginBottom: '1rem' }}>
@@ -369,7 +369,7 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
             <option value="Measuring tape">Measuring tape</option>
           </select></label>
           <label>{t('Eligibility', 'ብቁነት')}<select aria-label={t('Eligibility', 'ብቁነት')} value={eligibility} onChange={e => setEligibility(e.target.value)}>
-            {['All', 'U14', 'U16', 'U18', 'Senior'].map(g => <option key={g} value={g}>{g}</option>)}
+            {['All', 'U13', 'U15', 'U17', 'U19', 'Senior'].map(g => <option key={g} value={g}>{g}</option>)}
           </select></label>
         </div>
 

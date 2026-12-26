@@ -353,7 +353,7 @@ export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am 
 
   const idPhotoWithdrawn = current.purposes.id_photo.status === 'withdrawn'
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Consent and assent', 'ፈቃድ እና ስምምነት')}</h2>

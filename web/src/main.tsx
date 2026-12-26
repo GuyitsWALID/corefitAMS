@@ -529,6 +529,11 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     ? { page: 'org_cycles' }
     : resolveRoute(destination?.required_action)
   const [view, setView] = useState<string>(initialRoute.page)
+  useEffect(() => {
+    if (programmeLead && programmeIds.length > 1 && !programmeId && view === 'settings') {
+      setView('pl_dashboard')
+    }
+  }, [programmeLead, programmeIds.length, programmeId, view])
   const [staffTab, setStaffTab] = useState<'staff' | 'invitations'>(initialRoute.staffTab ?? 'staff')
   const [plReportTab, setPlReportTab] = useState<'government' | 'benchmarks'>('government')
   const [selectedCycleId, setSelectedCycleId] = useState<string | null>(() =>
@@ -896,7 +901,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           <Dashboard api={api} organizationId={org} storageKey={layoutKey} scopes={scopes} target={target} open={open} am={am}/>
         </Suspense> :
           view === 'athletes' && (can('register_athletes') || branchManager || headCoach || performanceCoach) && target ? <Suspense fallback={<p>{t('Loading athletes…', 'አትሌቶች በመጫን ላይ…')}</p>}>
-          <Athletes api={api} account={account} target={target} canRegister={Boolean(can('register_athletes') || branchManager || administrator)} am={am} ethiopic={prefs.ethiopic}/>
+          <Athletes api={api} account={account} target={target} canRegister={Boolean(can('register_athletes') || administrator)} am={am} ethiopic={prefs.ethiopic}/>
         </Suspense> :
           view === 'protocols' && target ? <Suspense fallback={<p>{t('Loading protocol library…', 'የፕሮቶኮል ቤተ-መጻሕፍት በመጫን ላይ…')}</p>}>
           <ProtocolLibrary api={api} account={account} target={target} readOnly={branchManager || performanceCoach} am={am}/>

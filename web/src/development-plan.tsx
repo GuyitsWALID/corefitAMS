@@ -283,7 +283,7 @@ export default function DevelopmentPlan({ api, target, am }: { api?: SupabaseCli
         <AthletePortal api={api} target={target} am={am}/>
       </Suspense>
     ) : (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Individual Development Plan', 'የግል የእድገት ዕቅድ')}</h2>

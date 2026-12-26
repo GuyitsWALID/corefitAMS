@@ -481,7 +481,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
           am={am}
         />
       </Suspense>
-    ) : <div className="split-layout">
+    ) : <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Create assessment event', 'የምዘና ክስተት ፍጠር')}</h2>
@@ -502,7 +502,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
             <button type="button" aria-pressed={mode === 'team'} onClick={() => setMode('team')}>{t('Multi-coach team', 'የብዙ አሰልጣኞች ቡድን')}</button>
           </div>
           <div className="org-grid" style={{ marginTop: '0.875rem' }}>
-            <label>{t('Event title', 'የክስተት ርዕስ')}<input value={title} onChange={e => setTitle(e.target.value)} placeholder="U18 Sprint Retest"/></label>
+            <label>{t('Event title', 'የክስተት ርዕስ')}<input value={title} onChange={e => setTitle(e.target.value)} placeholder="U17 Sprint Retest"/></label>
             {mode === 'team' && (
               <label>{t('Event lead', 'የክስተት መሪ')}<input value={lead} onChange={e => setLead(e.target.value)}/></label>
             )}

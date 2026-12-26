@@ -266,7 +266,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
       </div>
     )}
 
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Coach-confirmed pre-injury reference', 'በአሰልጣኝ የተረጋገጠ የቅድመ-ጉዳት ማጣቀሻ')}</h2>

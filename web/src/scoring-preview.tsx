@@ -122,7 +122,7 @@ export default function ScoringPreview({ api, orgId, am }: { api?: SupabaseClien
   const bestRight = parsed.filter((a): a is typeof a & { right: number } => a.right !== null)
     .reduce<null | (typeof parsed[number] & { right: number })>((b, c) => !b || c.right > b.right ? c : b, null)
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Structured station entry', 'የተደራጀ የጣቢያ ምዝገባ')}</h2>

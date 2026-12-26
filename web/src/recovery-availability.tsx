@@ -281,7 +281,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
       </div>
     )}
 
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Roster & test availability', 'የቡድን እና የሙከራ ዝግጁነት')}</h2>

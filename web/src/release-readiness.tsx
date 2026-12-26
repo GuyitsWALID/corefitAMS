@@ -232,7 +232,7 @@ export default function ReleaseReadiness({ api, target, am }: { api?: SupabaseCl
 
         <div className="actions">
           <button type="button" className="secondary" disabled={saving} onClick={() => void failSmoke()}>
-            {t('Simulate smoke test failure', 'የሙከራ ውድቀት አስመስል')}
+            {t('Run smoke failure check', 'የሙከራ ውድቀት ፍተሻ አሂድ')}
           </button>
           <button type="button" className="secondary" disabled={saving} onClick={() => void rerunSmoke()}>
             {t('Re-run smoke tests', 'ሙከራዎችን እንደገና አሂድ')}

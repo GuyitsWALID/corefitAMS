@@ -371,9 +371,11 @@ export default function SystemOutlook({
             <label>{t('Age band', 'የዕድሜ ቡድን')}
               <select value={ageBand} onChange={e => setAgeBand(e.target.value)}>
                 <option value="all">{t('All age bands', 'ሁሉም የዕድሜ ቡድኖች')}</option>
-                <option value="U14">U14</option>
-                <option value="U16">U16</option>
-                <option value="U18">U18</option>
+                <option value="U13">U13</option>
+                <option value="U15">U15</option>
+                <option value="U17">U17</option>
+                <option value="U19">U19</option>
+                <option value="Senior">Senior</option>
               </select>
             </label>
             <label>{t('Sex', 'ጾታ')}

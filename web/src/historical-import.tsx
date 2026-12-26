@@ -179,7 +179,7 @@ export default function HistoricalImport({ api, orgId, am }: { api?: SupabaseCli
     setStatus(t('Reversal approved by second reviewer. Affected rows are reversed; you can now import corrected results.', 'መቀልበሱ በሁለተኛ ገምጋሚ ጸድቋል። የተጎዱ ረድፎች ተቀልብሰዋል፤ አሁን የተስተካከሉ ውጤቶችን ማስገባት ይችላሉ።'))
   }
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Import past results', 'ያለፉ ውጤቶችን አስገባ')}</h2>

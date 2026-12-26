@@ -115,6 +115,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
 
   const availableTemplates = templates.filter(tpl => {
     if (isOrgRole && tpl.id === 'government') return false
+    if (target.role === 'head_coach' && tpl.id === 'organization') return false
     if (tpl.requiresRecovery && !recoveryAccess) return false
     return true
   })

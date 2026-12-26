@@ -150,7 +150,7 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
   }, [loadComparison])
 
   return (
-    <div className="split-layout">
+    <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Athlete result & peer context', 'የአትሌት ውጤት እና የእኩዮች ንጽጽር')}</h2>

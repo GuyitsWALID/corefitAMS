@@ -351,7 +351,7 @@ function Verified({ api, session, onPortalDeny, children }: {
   }, [revision, leaving, session, api, onPortalDeny])
   useEffect(() => {
     if (typeof screen !== 'object' || !('context' in screen)) return
-    const recheck = () => refresh(selected)
+    const recheck = () => setRevision(n => n + 1)
     window.addEventListener('focus', recheck)
     window.addEventListener('online', recheck)
     return () => {

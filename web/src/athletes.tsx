@@ -289,12 +289,12 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                 grandfather_name: gf,
                 date_of_birth: dob,
                 ams_number: confirmedAms,
-                photo_ref: photoMode === 'granted' ? (photoFile.trim() || 'pending-photo-upload') : null,
-                photo_exception: photoMode === 'declined',
-                photo_exception_reason: photoMode === 'declined' ? exceptionMethod.trim() : null,
-                photo_declined: photoMode === 'declined',
-                photo_name: photoMode === 'granted' ? photoFile.trim() : null,
-                exception_method: photoMode === 'declined' ? exceptionMethod.trim() : null,
+                photo_ref: (isAdmin && photoMode === 'declined') ? null : (photoFile.trim() || 'pending-photo-upload'),
+                photo_exception: isAdmin && photoMode === 'declined',
+                photo_exception_reason: (isAdmin && photoMode === 'declined') ? exceptionMethod.trim() : null,
+                photo_declined: isAdmin && photoMode === 'declined',
+                photo_name: (isAdmin && photoMode === 'declined') ? null : photoFile.trim(),
+                exception_method: (isAdmin && photoMode === 'declined') ? exceptionMethod.trim() : null,
               }
             })
         if (res.error) {
@@ -510,7 +510,7 @@ export default function Athletes({ api, account, target, canRegister = true, am,
         onBack={() => setSelectedAthleteId(null)}
       />
     </Suspense>
-  ) : <div className={canRegister ? 'split-layout' : 'stack'}>
+  ) : <div className="stack-col">
     {canRegister && <section className="panel">
       <div className="row-card-head">
         <h2>{t('Register athlete', 'አትሌት መዝግብ')}</h2>
@@ -557,15 +557,17 @@ export default function Athletes({ api, account, target, canRegister = true, am,
 
         <div className="setup-step">
           <h3><Camera aria-hidden="true"/> {t('Profile photo and identity check', 'የመገለጫ ፎቶ እና የማንነት ማረጋገጫ')}</h3>
-          <div className="segmented" role="group" aria-label={t('Profile photo permission', 'የመገለጫ ፎቶ ፈቃድ')}>
-            <button type="button" aria-pressed={photoMode === 'granted'} onClick={() => setPhotoMode('granted')}>
-              {t('Photo permitted', 'ፎቶ ተፈቅዷል')}
-            </button>
-            <button type="button" aria-pressed={photoMode === 'declined'} onClick={() => setPhotoMode('declined')}>
-              {t('Photo declined', 'ፎቶ አልተፈቀደም')}
-            </button>
-          </div>
-          {photoMode === 'granted' ? (
+          {isAdmin && (
+            <div className="segmented" role="group" aria-label={t('Profile photo permission', 'የመገለጫ ፎቶ ፈቃድ')}>
+              <button type="button" aria-pressed={photoMode === 'granted'} onClick={() => setPhotoMode('granted')}>
+                {t('Photo permitted', 'ፎቶ ተፈቅዷል')}
+              </button>
+              <button type="button" aria-pressed={photoMode === 'declined'} onClick={() => setPhotoMode('declined')}>
+                {t('Photo declined', 'ፎቶ አልተፈቀደም')}
+              </button>
+            </div>
+          )}
+          {(!isAdmin || photoMode === 'granted') ? (
             <div className="photo-dropzone">
               <div className="photo-dropzone-head">
                 <span className="icon-tile"><Camera aria-hidden="true"/></span>
@@ -664,6 +666,14 @@ export default function Athletes({ api, account, target, canRegister = true, am,
         </div>
       </div>
       <p>{target.organization_name} · {scopeLabel(target)}</p>
+      {!canRegister && (
+        <div className="callout" role="status" style={{ marginBottom: '0.75rem' }}>
+          {t(
+            'Read-only roster view. Athlete registration is managed by the Organization Administrator unless delegated via override.',
+            'የሚነበብ ብቻ የዝርዝር እይታ። የአትሌት ምዝገባ በልዩ ፈቃድ ካልተሰጠ በስተቀር በድርጅት አስተዳዳሪ ይከናወናል።'
+          )}
+        </div>
+      )}
       {loading && <p role="status">{t('Loading organization roster…', 'የድርጅቱን ዝርዝር በመጫን ላይ…')}</p>}
       {loadError && (
         <div className="callout" role="alert">

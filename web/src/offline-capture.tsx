@@ -38,11 +38,22 @@ export default function OfflineCapture({
   const [prepared, setPrepared] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
-  const [offline, setOffline] = useState(false)
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' ? !navigator.onLine : false)
   const [athlete, setAthlete] = useState(() => athleteNames[0])
   const [concern, setConcern] = useState('')
   const [changes, setChanges] = useState<OfflineChange[]>([])
   const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    const onOnline = () => setOffline(false)
+    const onOffline = () => setOffline(true)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -80,6 +91,13 @@ export default function OfflineCapture({
       })
       if (res.error) {
         setStatus(t('Could not download offline bundle. Check connection and access.', 'ከመስመር ውጭ ጥቅሉን ማውረድ አልተቻለም። ግንኙነትን እና መዳረሻን ያረጋግጡ።'))
+        return
+      }
+      if (res.data && typeof res.data === 'object' && (res.data as { stale?: boolean }).stale) {
+        setStale(true)
+        setPrepared(true)
+        setRefreshedAt(now)
+        setStatus(t('Offline bundle downloaded with a stale restriction warning. Refresh roster before clearing conditional athletes.', 'ከመስመር ውጭ ጥቅሉ ከቆየ የገደብ ማስጠንቀቂያ ጋር ወርዷል።'))
         return
       }
     }
@@ -181,7 +199,7 @@ export default function OfflineCapture({
     rejected: 'Rejected'
   }[s])
 
-  return <div className="split-layout">
+  return <div className="stack-col">
     <section className="panel">
       <div className="row-card-head">
         <h2>{t('Offline preparation and freshness', 'ከመስመር ውጭ ዝግጅት እና ወቅታዊነት')}</h2>
@@ -202,14 +220,6 @@ export default function OfflineCapture({
         <button type="button" className="primary" disabled={offline} onClick={() => { void prepareOffline() }}>
           <CloudDownload aria-hidden="true"/>{t('Prepare for offline use', 'ከመስመር ውጭ ለመጠቀም አዘጋጅ')}
         </button>
-        <button type="button" className="secondary" onClick={() => setOffline(o => !o)}>
-          {offline ? t('Go online', 'መስመር ላይ ግባ') : t('Simulate offline', 'ከመስመር ውጭ ሞክር')}
-        </button>
-        {prepared && (
-          <button type="button" className="secondary" onClick={() => setStale(true)}>
-            {t('Simulate stale roster', 'የቆየ ዝርዝር ሞክር')}
-          </button>
-        )}
         {pendingCount > 0 && (
           <button type="button" className="secondary" disabled={offline} onClick={() => { void syncPending() }}>
             <RefreshCw aria-hidden="true"/>{t('Sync pending changes', 'በመጠባበቅ ላይ ያሉትን አመሳስል')}
