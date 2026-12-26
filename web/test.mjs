@@ -15,6 +15,7 @@ let acceptance='denied'
 let issueRetry
 let attempts=0
 let recoverCalls = 0, passwordUpdateCalls = 0
+let invitePreviewCalls = 0, inviteRegisterCalls = 0, inviteAutoAcceptCalls = 0
 let platform={roles:[]}
 const leadCalls = []
 let catalogueState = 'empty'
@@ -178,8 +179,8 @@ async function open(configured) {
     const request = route.request()
     const {hostname,pathname} = new URL(request.url())
     if(hostname === 'ams.test'){
-      const file = output.find(f=>f.fileName === (pathname==='/'?'index.html':pathname.slice(1)))
-      return file ? route.fulfill({body:file.code ? (configured ? file.code : file.code.replaceAll('https://api.test','')) : file.source, contentType:pathname==='/'?'text/html':pathname.endsWith('.js')?'text/javascript':'text/css'})
+      const file = output.find(f=>f.fileName === (pathname==='/' || pathname==='/invite' ? 'index.html' : pathname.slice(1)))
+      return file ? route.fulfill({body:file.code ? (configured ? file.code : file.code.replaceAll('https://api.test','')) : file.source, contentType:(pathname==='/' || pathname==='/invite')?'text/html':pathname.endsWith('.js')?'text/javascript':'text/css'})
         : route.fulfill({path:'public'+pathname})
     }
     const reply = (json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}})
@@ -193,6 +194,50 @@ async function open(configured) {
     if(pathname==='/functions/v1/staff-invitations'){
       const body=request.postDataJSON()
       const {operation,request_id}=body
+      if (operation === 'preview') {
+        invitePreviewCalls++
+        if (body.secret === 'new-user-secret') {
+          return reply({ invited_email: email, organization_name: 'Addis Youth FC', role: 'head_coach', account_exists: false })
+        }
+        if (body.secret === 'existing-user-secret') {
+          return reply({ invited_email: email, organization_name: 'Addis Youth FC', role: 'performance_coach', account_exists: true })
+        }
+        return reply(fixtures.error, 404)
+      }
+      if (operation === 'register_and_accept') {
+        inviteRegisterCalls++
+        assert.equal(body.secret, 'new-user-secret')
+        assert(typeof body.password === 'string' && body.password.length >= 8)
+        context = {
+          assignments: [{
+            assignment_id: crypto.randomUUID(),
+            organization_id: '22222222-2222-4222-8222-222222222222',
+            organization_name: 'Addis Youth FC',
+            role: 'head_coach',
+            branch_id: '33333333-3333-4333-8333-333333333333',
+            site_id: null,
+            team_id: null,
+            actions: ['entry', 'finalize'],
+          }]
+        }
+        return reply({ ok: true, invited_email: email, organization_name: 'Addis Youth FC' })
+      }
+      if (operation === 'accept' && (body.secret === 'new-user-secret' || body.secret === 'existing-user-secret')) {
+        inviteAutoAcceptCalls++
+        context = {
+          assignments: [{
+            assignment_id: crypto.randomUUID(),
+            organization_id: '22222222-2222-4222-8222-222222222222',
+            organization_name: 'Addis Youth FC',
+            role: body.secret === 'new-user-secret' ? 'head_coach' : 'performance_coach',
+            branch_id: '33333333-3333-4333-8333-333333333333',
+            site_id: null,
+            team_id: null,
+            actions: body.secret === 'new-user-secret' ? ['entry', 'finalize'] : ['entry'],
+          }]
+        }
+        return reply({ ok: true, accepted: true })
+      }
       assert.match(request_id,/^[a-f0-9-]{36}$/)
       const example=fixtures['staff-invitations'].find(item=>item.request.operation===operation)
       assert.deepEqual({...body,request_id:example.request.request_id},example.request)
@@ -3678,4 +3723,57 @@ try {
   assert(!ebText.includes('ErrorTestProbe'), 'ErrorBoundary leaked internal stack trace')
   await s3Page.close()
   console.log('Sprint 3 (14.1-14.2) Forgot password, PASSWORD_RECOVERY reset, ErrorBoundary (zero stack traces) and security headers passed')
+
+  // Invite-Bound Account Creation & Auto-Accept (/invite?secret=...) — New user, Existing user, Invalid/expired + 375px mobile check
+  required = false
+  verified = false
+  user.factors = []
+  platform = { roles: [] }
+  context = { assignments: [] }
+
+  // 1. Invalid / expired invitation secret
+  const invBadPage = await open(true)
+  await invBadPage.goto('https://ams.test/invite?secret=expired-secret')
+  await invBadPage.getByRole('heading', { name: 'Invitation unavailable or expired' }).waitFor()
+  assert.equal(new URL(invBadPage.url()).search, '', 'Invite secret must be cleared from URL bar')
+  await invBadPage.getByRole('button', { name: 'Back to sign-in' }).click()
+  await invBadPage.getByText('Staff sign-in').waitFor()
+  await invBadPage.close()
+
+  // 2. Brand-new invited user (account_exists: false) @ 375px mobile -> create password -> sign in -> auto-accept -> lands in org workspace
+  const invNewPage = await open(true)
+  await invNewPage.setViewportSize({ width: 375, height: 812 })
+  await invNewPage.goto('https://ams.test/invite?secret=new-user-secret')
+  await invNewPage.getByRole('heading', { name: 'Create your Core Fit AMS account' }).waitFor()
+  assert.equal(new URL(invNewPage.url()).search, '', 'Invite secret must be cleared from URL bar')
+  const invMobileOverflow = await invNewPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
+  assert(invMobileOverflow, 'Invite registration card overflowed 375px viewport')
+  await invNewPage.getByLabel('Create password', { exact: true }).fill('short')
+  await invNewPage.getByLabel('Confirm password', { exact: true }).fill('short')
+  await invNewPage.getByRole('button', { name: 'Create account & join Addis Youth FC' }).click()
+  await invNewPage.getByText('Password must be at least 8 characters.').waitFor()
+  await invNewPage.getByLabel('Create password', { exact: true }).fill('NewCoachPass2026!')
+  await invNewPage.getByLabel('Confirm password', { exact: true }).fill('MismatchPass2026!')
+  await invNewPage.getByRole('button', { name: 'Create account & join Addis Youth FC' }).click()
+  await invNewPage.getByText('Passwords do not match.').waitFor()
+  await invNewPage.getByLabel('Confirm password', { exact: true }).fill('NewCoachPass2026!')
+  await invNewPage.getByRole('button', { name: 'Create account & join Addis Youth FC' }).click()
+  await invNewPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  assert(inviteRegisterCalls >= 1, 'register_and_accept was not called')
+  assert(inviteAutoAcceptCalls >= 1, 'accept was not called after invite registration')
+  await invNewPage.close()
+
+  // 3. Existing Core Fit user (account_exists: true) -> pre-filled email + invite banner -> sign in -> auto-accept -> lands in org workspace
+  const beforeExistingAccept = inviteAutoAcceptCalls
+  const invExistPage = await open(true)
+  await invExistPage.goto('https://ams.test/invite?secret=existing-user-secret')
+  await invExistPage.getByText(/Sign in to join Addis Youth FC as Performance Coach/i).first().waitFor()
+  assert.equal(await invExistPage.getByLabel('Staff email').inputValue(), email)
+  await invExistPage.getByLabel('Password', { exact: true }).fill('synthetic')
+  await invExistPage.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await invExistPage.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  assert(inviteAutoAcceptCalls > beforeExistingAccept, 'Existing user invite auto-accept was not called')
+  assert(invitePreviewCalls >= 3, 'preview was not called for all 3 invite scenarios')
+  await invExistPage.close()
+  console.log('Invite-bound onboarding (new user register_and_accept, existing user auto-accept, expired invite & 375px) passed')
 } finally { await browser.close() }

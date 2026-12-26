@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import { ArrowLeft, Eye, EyeOff, LogOut, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react'
 import { ThemeSwitcher } from '@/components/ui/theme-switcher-1'
+import { roleLabel } from './i18n'
 import { coversNotice, type Notice } from './notices'
 import { Authenticator } from './security'
 import { parsePlatform, type PlatformRole, parseWorkspace, type WorkspaceContext } from './workspace'
@@ -48,20 +49,25 @@ export function clearPortalSession(): void {
   } catch {}
 }
 
-function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }: {
+function SignIn({ api, mode = 'staff', initialEmail = '', inviteBanner, portalAlert, onClearAlert, onExitAdmin }: {
   api: SupabaseClient
   mode?: PortalMode
+  initialEmail?: string
+  inviteBanner?: string
   portalAlert?: string
   onClearAlert?: () => void
   onExitAdmin?: () => void
 }) {
   const admin = mode === 'admin'
   const [method, setMethod] = useState<'password' | 'email' | 'verify' | 'forgot'>('password')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  useEffect(() => {
+    if (initialEmail) setEmail(initialEmail)
+  }, [initialEmail])
   async function submit(value: string) {
     setBusy(true)
     setError(false)
@@ -104,8 +110,13 @@ function SignIn({ api, mode = 'staff', portalAlert, onClearAlert, onExitAdmin }:
       <p>Enter your staff email address to receive a recovery link.</p>
     </> : <>
       <h1>Staff sign-in</h1>
-      <p>Use the email address on your invitation.</p>
+      <p>{inviteBanner || 'Use the email address on your invitation.'}</p>
     </>}
+    {inviteBanner && !admin && method === 'password' && (
+      <div className="callout" role="status" style={{ marginBottom: '0.75rem' }}>
+        <UserPlus aria-hidden="true" /> {inviteBanner}
+      </div>
+    )}
     <fieldset disabled={busy}>
       <label>{admin ? 'Administrator email' : 'Staff email'}<input type="email" autoComplete="username" required value={email}
         readOnly={method === 'verify'} onChange={e => setEmail(e.target.value)}/></label>
@@ -462,15 +473,232 @@ function SetNewPassword({ api, onComplete }: { api: SupabaseClient; onComplete: 
   </form>
 }
 
+interface InvitePreview {
+  invited_email: string
+  organization_name: string
+  role: string
+  account_exists: boolean
+  expires_at?: string
+}
+
+type InviteState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'accepting'; preview: InvitePreview }
+  | { status: 'ready'; preview: InvitePreview }
+
+function InviteRegister({ api, secret, preview, onJoined, onBack }: {
+  api: SupabaseClient
+  secret: string
+  preview: InvitePreview
+  onJoined: () => void
+  onBack: () => void
+}) {
+  const roleTitle = roleLabel(preview.role, false)
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setErrorMsg('')
+    if (password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters.')
+      return
+    }
+    if (password !== confirm) {
+      setErrorMsg('Passwords do not match.')
+      return
+    }
+    setBusy(true)
+    try {
+      const reg = await api.functions.invoke('staff-invitations', {
+        body: {
+          operation: 'register_and_accept',
+          secret,
+          password,
+          request_id: crypto.randomUUID(),
+        },
+      })
+      if (reg.error) {
+        const status = reg.error.context?.status
+        setErrorMsg(status === 404
+          ? 'This invitation is no longer available or has expired.'
+          : 'Could not create your account. Check your password and try again.')
+        return
+      }
+      try {
+        sessionStorage.setItem(PORTAL_MODE_KEY, 'staff')
+        sessionStorage.removeItem(ADMIN_KEY_VERIFIED_KEY)
+      } catch {}
+      const signInRes = await api.auth.signInWithPassword({
+        email: preview.invited_email,
+        password,
+      })
+      if (signInRes.error) {
+        setErrorMsg('Account created, but automatic sign-in failed. Sign in with your new password.')
+        return
+      }
+      await api.functions.invoke('staff-invitations', {
+        body: {
+          operation: 'accept',
+          secret,
+          request_id: crypto.randomUUID(),
+        },
+      }).catch(() => undefined)
+      onJoined()
+    } catch {
+      setErrorMsg('Could not complete invitation onboarding. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <form onSubmit={handleSubmit}>
+    <div className="admin-login-badge"><UserPlus aria-hidden="true"/><span>Staff Invitation</span></div>
+    <h1>Create your Core Fit AMS account</h1>
+    <p>You&apos;ve been invited to join <strong>{preview.organization_name}</strong> as <strong>{roleTitle}</strong>.</p>
+    <fieldset disabled={busy}>
+      <label>Email
+        <input type="email" value={preview.invited_email} readOnly autoComplete="username" />
+      </label>
+      <label>Create password
+        <div className="password-field">
+          <input
+            required
+            type={showNew ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showNew ? 'Hide password' : 'Show password'}
+            aria-pressed={showNew}
+            onClick={() => setShowNew(v => !v)}
+          >
+            {showNew ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>
+      <label>Confirm password
+        <div className="password-field">
+          <input
+            required
+            type={showConfirm ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={e => setConfirm(e.target.value)}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+            aria-pressed={showConfirm}
+            onClick={() => setShowConfirm(v => !v)}
+          >
+            {showConfirm ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+          </button>
+        </div>
+      </label>
+      {errorMsg && <p role="alert">{errorMsg}</p>}
+      <button type="submit" className="primary">
+        {busy ? 'Creating account…' : `Create account & join ${preview.organization_name}`}
+      </button>
+      <button type="button" onClick={onBack}>Back to sign-in</button>
+    </fieldset>
+  </form>
+}
+
+function readInitialInviteSecret(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const secret = params.get('secret')?.trim() ?? ''
+    if (secret) {
+      window.history.replaceState({}, '', '/')
+    }
+    return secret
+  } catch {
+    return ''
+  }
+}
+
 export function Access({ children }: { children: Render }) {
   const [applying, setApplying] = useState(false)
   const [adminGateOpen, setAdminGateOpen] = useState(false)
   const [adminMode, setAdminMode] = useState(false)
   const [portalAlert, setPortalAlert] = useState<string>()
+  const [inviteSecret, setInviteSecret] = useState<string>(() => readInitialInviteSecret())
+  const [inviteState, setInviteState] = useState<InviteState>(() =>
+    inviteSecret ? { status: 'loading' } : { status: 'idle' }
+  )
+  const [inviteAlreadySignedIn, setInviteAlreadySignedIn] = useState(false)
   const [recoveryMode, setRecoveryMode] = useState(() =>
     typeof window !== 'undefined' && window.location.hash.includes('type=recovery')
   )
   const [session, setSession] = useState<Session | null>()
+  useEffect(() => {
+    if (!client || !inviteSecret) return
+    let active = true
+    setInviteState({ status: 'loading' })
+    void client.functions.invoke('staff-invitations', {
+      body: { operation: 'preview', secret: inviteSecret },
+    }).then(res => {
+      if (!active) return
+      if (res.error || !res.data || typeof res.data !== 'object') {
+        setInviteState({ status: 'unavailable' })
+        return
+      }
+      const d = res.data as Record<string, unknown>
+      const invited_email = typeof d.invited_email === 'string' ? d.invited_email : (typeof d.email === 'string' ? d.email : '')
+      const organization_name = typeof d.organization_name === 'string' ? d.organization_name : 'Organization'
+      const role = typeof d.role === 'string' ? d.role : 'performance_coach'
+      const account_exists = Boolean(d.account_exists)
+      if (!invited_email) {
+        setInviteState({ status: 'unavailable' })
+        return
+      }
+      setInviteState({
+        status: 'ready',
+        preview: {
+          invited_email,
+          organization_name,
+          role,
+          account_exists,
+          expires_at: typeof d.expires_at === 'string' ? d.expires_at : undefined,
+        },
+      })
+    }).catch(() => {
+      if (active) setInviteState({ status: 'unavailable' })
+    })
+    return () => { active = false }
+  }, [inviteSecret])
+
+  const inviteAcceptInFlightRef = useRef(false)
+  useEffect(() => {
+    if (!session || !inviteSecret || inviteState.status !== 'ready') return
+    if (!inviteState.preview.account_exists || inviteAlreadySignedIn) return
+    if (inviteAcceptInFlightRef.current || !client) return
+    const currentEmail = session.user.email?.toLowerCase()
+    const targetEmail = inviteState.preview.invited_email.toLowerCase()
+    if (!currentEmail || currentEmail !== targetEmail) return
+    inviteAcceptInFlightRef.current = true
+    setInviteState({ status: 'accepting', preview: inviteState.preview })
+    void client.functions.invoke('staff-invitations', {
+      body: { operation: 'accept', secret: inviteSecret, request_id: crypto.randomUUID() },
+    }).finally(() => {
+      inviteAcceptInFlightRef.current = false
+      setInviteSecret('')
+      setInviteState({ status: 'idle' })
+    })
+  }, [session, inviteSecret, inviteState, inviteAlreadySignedIn])
+
   useEffect(() => {
     const onHash = () => {
       if (window.location.hash.includes('type=recovery')) setRecoveryMode(true)
@@ -480,7 +708,12 @@ export function Access({ children }: { children: Render }) {
   }, [])
   useEffect(() => {
     if (!client) return
+    let initial = true
     const { data } = client.auth.onAuthStateChange((event, value) => {
+      if (initial && value && inviteSecret) {
+        setInviteAlreadySignedIn(true)
+      }
+      initial = false
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryMode(true)
       }
@@ -512,6 +745,89 @@ export function Access({ children }: { children: Render }) {
     setPortalAlert(message)
     setSession(null)
   }, [])
+  if (client && inviteSecret && inviteState.status === 'loading') {
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <p role="status">Checking your invitation…</p>
+    </main>
+  }
+  if (client && inviteSecret && inviteState.status === 'unavailable') {
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <h1>Invitation unavailable or expired</h1>
+      <p>This invitation link is no longer valid or has already been used. Ask your organization administrator for a new invitation.</p>
+      <button type="button" className="primary" onClick={() => { setInviteSecret(''); setInviteState({ status: 'idle' }) }}>
+        Back to sign-in
+      </button>
+    </main>
+  }
+  if (client && inviteSecret && inviteState.status === 'accepting') {
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <p role="status">Joining {inviteState.preview.organization_name}…</p>
+    </main>
+  }
+  if (client && inviteSecret && inviteState.status === 'ready' && !inviteState.preview.account_exists && !session) {
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <InviteRegister
+        api={client}
+        secret={inviteSecret}
+        preview={inviteState.preview}
+        onJoined={() => {
+          setInviteSecret('')
+          setInviteState({ status: 'idle' })
+        }}
+        onBack={() => {
+          setInviteSecret('')
+          setInviteState({ status: 'idle' })
+        }}
+      />
+    </main>
+  }
+  if (client && inviteSecret && inviteState.status === 'ready' && session && inviteAlreadySignedIn) {
+    const { preview } = inviteState
+    const roleTitle = roleLabel(preview.role, false)
+    return <main className="access">
+      <div className="access-bar">
+        <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
+        <ThemeSwitcher />
+      </div>
+      <div className="admin-login-badge"><UserPlus aria-hidden="true"/><span>Staff Invitation</span></div>
+      <h1>Join {preview.organization_name}</h1>
+      <p>You&apos;ve been invited to join <strong>{preview.organization_name}</strong> as <strong>{roleTitle}</strong>.</p>
+      <button
+        type="button"
+        className="primary"
+        onClick={async () => {
+          setInviteState({ status: 'accepting', preview })
+          await client.functions.invoke('staff-invitations', {
+            body: { operation: 'accept', secret: inviteSecret, request_id: crypto.randomUUID() },
+          }).catch(() => undefined)
+          setInviteAlreadySignedIn(false)
+          setInviteSecret('')
+          setInviteState({ status: 'idle' })
+        }}
+      >
+        <CheckCircle2 aria-hidden="true" /> Accept &amp; join {preview.organization_name}
+      </button>
+      <button type="button" onClick={() => { setInviteAlreadySignedIn(false); setInviteSecret(''); setInviteState({ status: 'idle' }) }}>
+        Cancel
+      </button>
+    </main>
+  }
   if (client && recoveryMode) {
     return <main className="access">
       <div className="access-bar">
@@ -529,6 +845,7 @@ export function Access({ children }: { children: Render }) {
   }
   if (client && session) return <Verified key={session.user.id} session={session} api={client} onPortalDeny={handlePortalDeny}>{children}</Verified>
   if (applying) return <Suspense fallback={<p>Loading application…</p>}><Apply api={client} close={()=>setApplying(false)}/></Suspense>
+  const invitePreview = inviteSecret && inviteState.status === 'ready' && inviteState.preview.account_exists ? inviteState.preview : null
   return <main className={adminMode ? 'access access-admin' : 'access'}>
     <div className="access-bar">
       <div className="brand"><img src="/corefit-192.png" alt="" width="36"/>Core Fit AMS</div>
@@ -537,9 +854,11 @@ export function Access({ children }: { children: Render }) {
     {!client ? <p role="alert">Staff sign-in is not configured. Contact your administrator.</p>
       : session === undefined ? <p role="status">Checking session…</p>
       : <SignIn
-          key={adminMode ? 'admin' : 'staff'}
+          key={adminMode ? 'admin' : invitePreview ? `invite-${invitePreview.invited_email}` : 'staff'}
           api={client}
           mode={adminMode ? 'admin' : 'staff'}
+          initialEmail={invitePreview?.invited_email ?? ''}
+          inviteBanner={invitePreview ? `Sign in to join ${invitePreview.organization_name} as ${roleLabel(invitePreview.role, false)}.` : undefined}
           portalAlert={portalAlert}
           onClearAlert={() => setPortalAlert(undefined)}
           onExitAdmin={() => { setPortalAlert(undefined); setAdminMode(false) }}
