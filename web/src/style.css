@@ -185,7 +185,7 @@
     font-weight: 550;
     color: var(--ink);
   }
-  input, select, textarea {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
     width: 100%;
     min-height: 42px;
     border: 1px solid var(--line-strong);
@@ -197,6 +197,31 @@
     color: var(--ink);
     touch-action: manipulation;
     transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease, transform 100ms ease-out;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  label.check,
+  label.check-row,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    margin-top: 0.375rem;
+    font-weight: 500;
+    font-size: 0.875rem;
+    cursor: pointer;
   }
   select {
     cursor: pointer;
@@ -1637,16 +1662,19 @@ dialog.admin-gate-modal form label {
 .panel h2 { margin: 0; }
 .panel > .row-card-head { margin-bottom: 0.5rem; }
 .panel > p:first-of-type { margin-top: 0.5rem; }
-.check {
+.check,
+.check-row {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 38px;
+  min-height: 44px;
   margin: 0;
   font-weight: 500;
   font-size: 0.875rem;
+  cursor: pointer;
 }
-.check input { width: 17px; min-height: 17px; accent-color: var(--tint); }
+.check input,
+.check-row input { width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0; accent-color: var(--accent); margin: 0; }
 .panel form, .panel label { max-width: 520px; }
 
 /* Workspace Hero & Quick Action Bento */
@@ -2229,17 +2257,18 @@ dialog.admin-gate-modal form label {
 @media (pointer: coarse), (max-width: 760px) {
   button:not([role="radio"]):not(.walkthrough-dot),
   summary,
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     min-height: 44px;
   }
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     font-size: 16px;
   }
-  .check {
+  .check,
+  .check-row {
     min-height: 44px;
   }
   .password-field input,

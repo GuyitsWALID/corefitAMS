@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { motion } from 'motion/react'
 import { CheckCircle2, Lock, RefreshCw, ShieldAlert, UserCheck } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
@@ -81,11 +80,11 @@ function normalizeEpisode(raw: Record<string, unknown>, idx: number): RecoveryEp
 
 export default function RecoveryAvailability({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const [viewMode, setViewMode] = useState<'authorized' | 'station'>('authorized')
+  const roleRestrictedAccess = target.role === 'organization_administrator' || target.role === 'head_coach' || target.actions.includes('view_restricted_recovery')
   const [episodes, setEpisodes] = useState<RecoveryEpisode[]>([])
   const [roster, setRoster] = useState<RosterMember[]>([])
   const [tests, setTests] = useState<TestEntry[]>([])
-  const [restrictedAccess, setRestrictedAccess] = useState(true)
+  const [serverRestrictedAccess, setServerRestrictedAccess] = useState<boolean>(roleRestrictedAccess)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
@@ -108,7 +107,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
     try {
       const { data, error } = await api.rpc('recovery_command', {
         payload: {
-          operation: viewMode === 'authorized' ? 'list_episodes' : 'get_availability',
+          operation: roleRestrictedAccess ? 'list_episodes' : 'get_availability',
           organization_id: target.organization_id,
         }
       })
@@ -120,7 +119,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
         return
       }
       const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
-      setRestrictedAccess(payload.restricted_access !== false && viewMode === 'authorized')
+      setServerRestrictedAccess(payload.restricted_access !== false && roleRestrictedAccess)
       const rawEps = Array.isArray(payload.episodes) ? payload.episodes as Record<string, unknown>[] : []
       const normalizedEps = rawEps.map(normalizeEpisode)
       setEpisodes(normalizedEps)
@@ -171,7 +170,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
     } finally {
       setLoading(false)
     }
-  }, [api, target.organization_id, viewMode, am])
+  }, [api, target.organization_id, roleRestrictedAccess, am])
 
   useEffect(() => {
     void loadRecovery()
@@ -190,7 +189,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
 
   const activeCount = episodes.filter(e => e.status === 'active').length
   const primaryAthleteName = episodes[0]?.athlete_name ?? roster[0]?.name ?? ''
-  const showRestrictedDetails = viewMode === 'authorized' && restrictedAccess
+  const showRestrictedDetails = roleRestrictedAccess && serverRestrictedAccess
 
   function availabilityLabel(a: Availability) {
     if (a === 'available') return t('Available', 'ዝግጁ')
@@ -273,17 +272,6 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
   }
 
   return <>
-    <div className="segmented" role="group" aria-label={t('Assignment visibility preview', 'የምደባ እይታ ቅድመ እይታ')} style={{ marginBottom: '1rem' }}>
-      <button type="button" aria-pressed={viewMode === 'authorized'} onClick={() => setViewMode('authorized')}>
-        {viewMode === 'authorized' && <motion.span layoutId="rec-view-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Authorized recovery staff', 'የተፈቀደ የማገገሚያ ባለሙያ')}
-      </button>
-      <button type="button" aria-pressed={viewMode === 'station'} onClick={() => setViewMode('station')}>
-        {viewMode === 'station' && <motion.span layoutId="rec-view-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Station coach (limited view)', 'የጣቢያ አሰልጣኝ (የተገደበ እይታ)')}
-      </button>
-    </div>
-
     {errorMsg && (
       <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
         <span>{errorMsg}</span>

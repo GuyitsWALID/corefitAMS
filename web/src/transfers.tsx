@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Archive, ArrowLeftRight, CheckCircle2, Clock, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Archive, ArrowLeftRight, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
 import type { AthleteRecord } from './athletes'
 
@@ -336,15 +336,6 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
             <div className="actions">
               <button type="button" className="primary" disabled={busy} onClick={() => { void updateRequest(req.id, { status: 'approved' }, t('Transfer approved. Authorized prior verified history is now visible.', 'ዝውውሩ ጸድቋል። የተፈቀደ ቀደም ሲል የተረጋገጠ ታሪክ አሁን ይታያል።')) }}>
                 <CheckCircle2 aria-hidden="true"/>{t('Approve transfer', 'ዝውውሩን አጽድቅ')}
-              </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 24 }, t('24h reminder simulated.', 'የ24 ሰዓት ማስታወሻ ተሞክሯል።')) }}>
-                {t('Simulate 24h', '24 ሰዓት ሞክር')}
-              </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 48 }, t('48h reminder simulated.', 'የ48 ሰዓት ማስታወሻ ተሞክሯል።')) }}>
-                {t('Simulate 48h', '48 ሰዓት ሞክር')}
-              </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => { void updateRequest(req.id, { hours_elapsed: 72, status: 'escalated' }, t('Escalated at 72h to System Administrator review.', 'በ72 ሰዓት ለሲስተም አስተዳዳሪ ግምገማ ተልኳል።')) }}>
-                <ShieldAlert aria-hidden="true"/>{t('Escalate 72h', '72 ሰዓት አሳልፍ')}
               </button>
             </div>
           </>}

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { Archive, Lock, RefreshCw, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
+import { Archive, RefreshCw, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
 import { tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -80,7 +80,6 @@ function normalizeRequest(raw: Record<string, unknown>, idx: number): DeletionRe
 export default function RetentionDeletion({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const [section, setSection] = useState<'retention' | 'release'>('retention')
-  const [accessState, setAccessState] = useState<'active' | 'expired'>('active')
   const [policies, setPolicies] = useState<RetentionPolicy[]>([])
   const [requests, setRequests] = useState<DeletionRequest[]>([])
   const [loading, setLoading] = useState(false)
@@ -150,10 +149,6 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
   }
 
   async function restoreRecord(id: string) {
-    if (accessState === 'expired') {
-      setStatus(t('Recovery action blocked: your access has expired.', 'የማገገሚያ ተግባር ተከልክሏል፦ መዳረሻዎ ጊዜው አልፏል።'))
-      return
-    }
     if (!reason.trim()) {
       setStatus(t('Enter a decision reason before restoring a recoverable record.', 'ሊመለስ የሚችል መዝገብ ከመመለስዎ በፊት የውሳኔ ምክንያት ያስገቡ።'))
       return
@@ -207,17 +202,6 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
       </Suspense>
     ) : (
     <>
-    <div className="segmented" role="group" aria-label={t('Access rehearsal state', 'የመዳረሻ ልምምድ ሁኔታ')} style={{ marginBottom: '1rem' }}>
-      <button type="button" aria-pressed={accessState === 'active'} onClick={() => { setAccessState('active'); setStatus('') }}>
-        {accessState === 'active' && <motion.span layoutId="ret-acc-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Active admin access', 'ንቁ የአስተዳዳሪ መዳረሻ')}
-      </button>
-      <button type="button" aria-pressed={accessState === 'expired'} onClick={() => { setAccessState('expired'); setStatus('') }}>
-        {accessState === 'expired' && <motion.span layoutId="ret-acc-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-        {t('Expired access rehearsal', 'ጊዜው ያለፈበት መዳረሻ ልምምድ')}
-      </button>
-    </div>
-
     {errorMsg && (
       <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
         <span>{errorMsg}</span>
@@ -258,56 +242,48 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
           <span className="pill"><Archive aria-hidden="true"/> {t('Audit logged', 'በኦዲት የተመዘገበ')}</span>
         </div>
 
-        {accessState === 'expired' ? (
+        <div className="setup-step">
+          <label>{t('Decision reason (required for recovery actions)', 'የውሳኔ ምክንያት (ለማገገሚያ ተግባራት ያስፈልጋል)')}
+            <input
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+              placeholder={t('Enter decision reason for recovery audit log', 'ለማገገሚያ ኦዲት መዝገብ የውሳኔ ምክንያት ያስገቡ')}
+            />
+          </label>
+        </div>
+
+        {status && <p role="status">{status}</p>}
+
+        {loading ? (
+          <p role="status">{t('Loading deletion queue…', 'የስረዛ ወረፋ በመጫን ላይ…')}</p>
+        ) : requests.length === 0 ? (
           <div className="callout">
-            <Lock aria-hidden="true"/> {t('Access expired — deletion records and recovery actions are concealed until re-authorized.', 'መዳረሻ ጊዜው አልፏል — እንደገና እስኪፈቀድ ድረስ የስረዛ መዝገቦች እና የማገገሚያ ተግባራት ተደብቀዋል።')}
+            {t('No pending or historical deletion requests for this organization.', 'ለዚህ ድርጅት ምንም በመጠባበቅ ላይ ያለ ወይም ታሪካዊ የስረዛ ጥያቄ የለም።')}
           </div>
-        ) : (
-          <>
-            <div className="setup-step">
-              <label>{t('Decision reason (required for recovery actions)', 'የውሳኔ ምክንያት (ለማገገሚያ ተግባራት ያስፈልጋል)')}
-                <input
-                  value={reason}
-                  onChange={e => setReason(e.target.value)}
-                  placeholder={t('Enter decision reason for recovery audit log', 'ለማገገሚያ ኦዲት መዝገብ የውሳኔ ምክንያት ያስገቡ')}
-                />
-              </label>
+        ) : requests.map(req => (
+          <article className="row-card" key={req.id}>
+            <div className="row-card-head">
+              <strong>{am && req.recordAm ? req.recordAm : req.record}</strong>
+              <span className={req.status === 'restored' ? 'pill pill-accent' : 'pill'}>
+                {req.status === 'restored' ? t('Restored', 'ተመልሷል') : actionLabel(req.actionType)}
+              </span>
             </div>
-
-            {status && <p role="status">{status}</p>}
-
-            {loading ? (
-              <p role="status">{t('Loading deletion queue…', 'የስረዛ ወረፋ በመጫን ላይ…')}</p>
-            ) : requests.length === 0 ? (
-              <div className="callout">
-                {t('No pending or historical deletion requests for this organization.', 'ለዚህ ድርጅት ምንም በመጠባበቅ ላይ ያለ ወይም ታሪካዊ የስረዛ ጥያቄ የለም።')}
+            {req.windowNote && <p>{am && req.windowNoteAm ? req.windowNoteAm : req.windowNote}</p>}
+            <p>{t('Affected records preview', 'የተጎዱ መዝገቦች ቅድመ እይታ')}: <strong>{req.affectedCount}</strong> · {req.category}</p>
+            {req.recoverable && req.status !== 'restored' ? (
+              <div className="actions">
+                <button type="button" className="primary" disabled={saving} onClick={() => void restoreRecord(req.id)}>
+                  <RotateCcw aria-hidden="true"/>{t('Restore recoverable record', 'ሊመለስ የሚችል መዝገብ መልስ')}
+                </button>
               </div>
-            ) : requests.map(req => (
-              <article className="row-card" key={req.id}>
-                <div className="row-card-head">
-                  <strong>{am && req.recordAm ? req.recordAm : req.record}</strong>
-                  <span className={req.status === 'restored' ? 'pill pill-accent' : 'pill'}>
-                    {req.status === 'restored' ? t('Restored', 'ተመልሷል') : actionLabel(req.actionType)}
-                  </span>
-                </div>
-                {req.windowNote && <p>{am && req.windowNoteAm ? req.windowNoteAm : req.windowNote}</p>}
-                <p>{t('Affected records preview', 'የተጎዱ መዝገቦች ቅድመ እይታ')}: <strong>{req.affectedCount}</strong> · {req.category}</p>
-                {req.recoverable && req.status !== 'restored' ? (
-                  <div className="actions">
-                    <button type="button" className="primary" disabled={saving} onClick={() => void restoreRecord(req.id)}>
-                      <RotateCcw aria-hidden="true"/>{t('Restore recoverable record', 'ሊመለስ የሚችል መዝገብ መልስ')}
-                    </button>
-                  </div>
-                ) : !req.recoverable && req.status !== 'restored' ? (
-                  <div className="callout">
-                    {req.actionType === 'permanent_delete' ? <Trash2 aria-hidden="true"/> : <ShieldAlert aria-hidden="true"/>}
-                    {' '}{t('Restoration unavailable — irreversible or past recovery expiry.', 'መመለስ አይቻልም — የማይመለስ ወይም የማገገሚያ ጊዜው ያለፈበት።')}
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </>
-        )}
+            ) : !req.recoverable && req.status !== 'restored' ? (
+              <div className="callout">
+                {req.actionType === 'permanent_delete' ? <Trash2 aria-hidden="true"/> : <ShieldAlert aria-hidden="true"/>}
+                {' '}{t('Restoration unavailable — irreversible or past recovery expiry.', 'መመለስ አይቻልም — የማይመለስ ወይም የማገገሚያ ጊዜው ያለፈበት።')}
+              </div>
+            ) : null}
+          </article>
+        ))}
       </section>
     </div>
     </>

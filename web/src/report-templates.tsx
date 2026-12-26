@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { motion } from 'motion/react'
 import { Download, FileSpreadsheet, FileText, Lock, RefreshCw } from 'lucide-react'
 import { tr } from './i18n'
 import { downloadReportExcel, downloadReportPdf } from './report-download'
@@ -77,8 +76,8 @@ const templates: TemplateDef[] = [
   },
   {
     id: 'organization',
-    name: 'Organization',
-    nameAm: 'ድርጅት',
+    name: 'Organization summary',
+    nameAm: 'የድርጅት ማጠቃለያ',
     summary: 'Branch comparisons, assessment coverage and comparable trends.',
     summaryAm: 'የቅርንጫፍ ንጽጽሮች፣ የምዘና ሽፋን እና ተነጻጻሪ አዝማሚያዎች።',
     sections: [
@@ -100,11 +99,29 @@ const templates: TemplateDef[] = [
   },
 ]
 
+const PRESET_PERIODS = [
+  { value: 'Last 30 days', labelEn: 'Last 30 days', labelAm: 'ያለፉት 30 ቀናት' },
+  { value: 'Last 90 days', labelEn: 'Last 90 days', labelAm: 'ያለፉት 90 ቀናት' },
+  { value: 'Current season', labelEn: 'Current season', labelAm: 'የአሁኑ የውድድር ዘመን' },
+  { value: 'Year to date', labelEn: 'Year to date', labelAm: 'ከዓመቱ መጀመሪያ ጀምሮ' },
+]
+
 export default function ReportTemplates({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
+  const isOrgRole = target.role === 'organization_administrator' || target.role === 'head_coach' || target.role === 'branch_manager' || target.role === 'performance_coach'
+  const roleRecoveryAccess = target.role === 'organization_administrator' || target.actions.includes('view_restricted_recovery')
+  const [serverRecoveryAccess, setServerRecoveryAccess] = useState<boolean | null>(null)
+  const recoveryAccess = serverRecoveryAccess === null ? roleRecoveryAccess : (roleRecoveryAccess && serverRecoveryAccess)
+
+  const availableTemplates = templates.filter(tpl => {
+    if (isOrgRole && tpl.id === 'government') return false
+    if (tpl.requiresRecovery && !recoveryAccess) return false
+    return true
+  })
+
   const [templateId, setTemplateId] = useState<TemplateId>('individual')
-  const [period, setPeriod] = useState('2026 Cycle 1 (Jan–Jun)')
-  const [recoveryAccess, setRecoveryAccess] = useState(true)
+  const [period, setPeriod] = useState('Last 90 days')
+  const [cyclePeriods, setCyclePeriods] = useState<Array<{ value: string; label: string }>>([])
   const [includeLogo, setIncludeLogo] = useState(true)
   const [disabledSections, setDisabledSections] = useState<Record<string, boolean>>({})
   const [exportsLog, setExportsLog] = useState<ExportLogItem[]>([])
@@ -113,18 +130,25 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
   const [errorMsg, setErrorMsg] = useState('')
   const [exportStatus, setExportStatus] = useState('')
 
-  const activeTemplate = templates.find(item => item.id === templateId) ?? templates[0]
+  const activeTemplate = availableTemplates.find(item => item.id === templateId) ?? availableTemplates[0] ?? templates[0]
+
+  useEffect(() => {
+    if (!availableTemplates.some(item => item.id === templateId) && availableTemplates[0]) {
+      setTemplateId(availableTemplates[0].id)
+    }
+  }, [availableTemplates, templateId])
 
   const loadTemplatesAndExports = useCallback(async () => {
     if (!api) {
       setExportsLog([])
+      setCyclePeriods([])
       setLoading(false)
       return
     }
     setLoading(true)
     setErrorMsg('')
     try {
-      const [tplRes, expRes] = await Promise.all([
+      const [tplRes, expRes, cycRes] = await Promise.all([
         api.rpc('report_export_command', {
           payload: {
             operation: 'list_templates',
@@ -137,12 +161,35 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
             organization_id: target.organization_id,
           }
         }),
+        api.rpc('programme_cycle_command', {
+          payload: {
+            operation: 'list_org_cycles',
+            organization_id: target.organization_id,
+          }
+        }),
       ])
       if (tplRes.error) {
         setErrorMsg(tplRes.error.message || t('Unable to load report templates.', 'የሪፖርት አብነቶችን መጫን አልተቻለም።'))
       } else if (tplRes.data && typeof tplRes.data === 'object') {
         const d = tplRes.data as { recovery_access?: boolean }
-        if (typeof d.recovery_access === 'boolean') setRecoveryAccess(d.recovery_access)
+        if (typeof d.recovery_access === 'boolean') setServerRecoveryAccess(d.recovery_access)
+      }
+      if (!cycRes.error && cycRes.data && typeof cycRes.data === 'object') {
+        const rawCycles = Array.isArray((cycRes.data as { cycles?: unknown[] }).cycles)
+          ? (cycRes.data as { cycles: Record<string, unknown>[] }).cycles
+          : []
+        setCyclePeriods(rawCycles
+          .map(c => {
+            const title = typeof c.title === 'string' ? c.title.trim() : ''
+            if (!title) return null
+            const start = typeof c.baseline_start === 'string' ? c.baseline_start.slice(0, 10) : ''
+            const end = typeof c.retest_end === 'string' ? c.retest_end.slice(0, 10) : ''
+            const label = start && end ? `${title} (${start}–${end})` : title
+            return { value: label, label }
+          })
+          .filter((x): x is { value: string; label: string } => Boolean(x)))
+      } else {
+        setCyclePeriods([])
       }
       if (expRes.error) {
         setErrorMsg(prev => prev || expRes.error?.message || t('Unable to load recent exports.', 'የቅርብ ጊዜ መላኪያዎችን መጫን አልተቻለም።'))
@@ -268,7 +315,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
     <div className="stack-col">
       <section className="panel">
         <div className="row-card-head">
-          <h2>{t('Six report templates', 'ስድስት የሪፖርት አብነቶች')}</h2>
+          <h2>{t('Report templates & exports', 'የሪፖርት አብነቶች እና መላኪያዎች')}</h2>
           <span className="pill">{target.organization_name}</span>
         </div>
 
@@ -281,31 +328,23 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
           </div>
         )}
 
-        <div className="segmented" role="group" aria-label={t('Recovery permission preview', 'የማገገሚያ ፈቃድ ቅድመ እይታ')} style={{ marginBottom: '1rem' }}>
-          <button type="button" aria-pressed={recoveryAccess} onClick={() => { setRecoveryAccess(true); setExportStatus('') }}>
-            {recoveryAccess && <motion.span layoutId="tpl-rec-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-            {t('Recovery access: Granted', 'የማገገሚያ መዳረሻ፦ ተፈቅዷል')}
-          </button>
-          <button type="button" aria-pressed={!recoveryAccess} onClick={() => { setRecoveryAccess(false); setExportStatus('') }}>
-            {!recoveryAccess && <motion.span layoutId="tpl-rec-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-            {t('Recovery access: Removed', 'የማገገሚያ መዳረሻ፦ ተወግዷል')}
-          </button>
-        </div>
-
         <div className="setup-step">
           <h3>{t('Choose template & period', 'አብነት እና ጊዜ ይምረጡ')}</h3>
           <label>{t('Report template', 'የሪፖርት አብነት')}
-            <select value={templateId} onChange={e => { setTemplateId(e.target.value as TemplateId); setExportStatus('') }}>
-              {templates.map(tpl => (
+            <select value={activeTemplate.id} onChange={e => { setTemplateId(e.target.value as TemplateId); setExportStatus('') }}>
+              {availableTemplates.map(tpl => (
                 <option key={tpl.id} value={tpl.id}>{am ? tpl.nameAm : tpl.name}</option>
               ))}
             </select>
           </label>
           <label>{t('Reporting period', 'የሪፖርት ጊዜ')}
             <select value={period} onChange={e => setPeriod(e.target.value)}>
-              <option value="2026 Cycle 1 (Jan–Jun)">2026 Cycle 1 (Jan–Jun)</option>
-              <option value="2026 Cycle 2 (Jul–Dec)">2026 Cycle 2 (Jul–Dec)</option>
-              <option value="Full Year 2026">Full Year 2026</option>
+              {PRESET_PERIODS.map(opt => (
+                <option key={opt.value} value={opt.value}>{am ? opt.labelAm : opt.labelEn}</option>
+              ))}
+              {cyclePeriods.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
           </label>
           <label className="check-row">

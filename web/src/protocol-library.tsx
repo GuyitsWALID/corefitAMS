@@ -7,7 +7,6 @@ import type { WorkspaceAssignment } from './workspace'
 
 const ScoringPreview = lazy(() => import('./scoring-preview'))
 const ValidationExceptions = lazy(() => import('./validation-exceptions'))
-const LibraryNotices = lazy(() => import('./library-notices'))
 
 export interface ProtocolTemplate {
   id: string
@@ -93,7 +92,7 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
   const [draftUnit, setDraftUnit] = useState('s')
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
-  const [section, setSection] = useState<'catalogue' | 'scoring' | 'validation' | 'notices'>('catalogue')
+  const [section, setSection] = useState<'catalogue' | 'validation'>('catalogue')
 
   const canAuthor = !readOnly && (target.role === 'organization_administrator' || target.role === 'head_coach')
 
@@ -297,11 +296,9 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
   const preview = items.find(p => p.id === previewId)
 
   const fieldReference = readOnly && target.role === 'performance_coach'
-  const tabs: Array<['catalogue' | 'scoring' | 'validation' | 'notices', string]> = [
-    ['catalogue', t('Protocol library', 'የፕሮቶኮል ቤተ-መጻሕፍት')],
-    ['scoring', t('Structured entry & scoring', 'የተደራጀ ምዝገባ እና ውጤት')],
-    ['validation', t('Validation & exceptions', 'ማረጋገጫ እና ልዩ ፈቃዶች')],
-    ['notices', t('Release notices', 'የሕትመት ማሳወቂያዎች')],
+  const tabs: Array<['catalogue' | 'validation', string]> = [
+    ['catalogue', t('Standards & Local Protocols', 'የጋራ እና አካባቢያዊ ፕሮቶኮሎች')],
+    ['validation', t('Validation Exceptions', 'የማረጋገጫ ልዩነቶች')],
   ]
 
   return <>
@@ -314,17 +311,9 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
       ))}
     </div>}
 
-    {!fieldReference && section === 'scoring' ? (
-      <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
-        <ScoringPreview api={api} orgId={target.organization_id} am={am} />
-      </Suspense>
-    ) : !fieldReference && section === 'validation' ? (
+    {!fieldReference && section === 'validation' ? (
       <Suspense fallback={<p>{t('Loading validation…', 'ማረጋገጫ በመጫን ላይ…')}</p>}>
         <ValidationExceptions api={api} orgId={target.organization_id} canReview={canAuthor || target.actions.includes('finalize')} am={am} />
-      </Suspense>
-    ) : !fieldReference && section === 'notices' ? (
-      <Suspense fallback={<p>{t('Loading release notices…', 'የሕትመት ማሳወቂያዎች በመጫን ላይ…')}</p>}>
-        <LibraryNotices api={api} orgId={target.organization_id} protocols={items} am={am} onOpenProtocol={id => { setPreviewId(id); setSection('catalogue') }} />
       </Suspense>
     ) : <div className="split-layout">
       <section className="panel">
@@ -473,6 +462,11 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
             {preview.source === 'local' && (
               <div className="callout">{t('Local copy — has its own identity and cannot satisfy a required government reporting test.', 'አካባቢያዊ ቅጂ — የራሱ ማንነት አለው፤ አስፈላጊ የመንግሥት ሪፖርት ሙከራን አያሟላም።')}</div>
             )}
+            <div style={{ marginTop: '1rem' }}>
+              <Suspense fallback={<p>{t('Loading scoring preview…', 'የውጤት ቅድመ-እይታ በመጫን ላይ…')}</p>}>
+                <ScoringPreview api={api} orgId={target.organization_id} am={am} />
+              </Suspense>
+            </div>
           </div>
         )}
       </section>

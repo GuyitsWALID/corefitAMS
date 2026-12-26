@@ -96,6 +96,7 @@ const AssessmentLibrary = lazy(() => import('./assessment-library'))
 const AssessmentCycles = lazy(() => import('./assessment-cycles'))
 const OrgCycles = lazy(() => import('./org-cycles'))
 const ProgrammeReports = lazy(() => import('./programme-reports'))
+const ReportTemplates = lazy(() => import('./report-templates'))
 const RetentionDeletion = lazy(() => import('./retention-deletion'))
 const StaffInvitations = lazy(() => import('./staff-invitations'))
 const Setup = lazy(() => import('./setup'))
@@ -577,7 +578,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
     if (administrator || branchManager || headCoach || performanceCoach) actions.push(['development', t('Development & Recovery', 'እድገት እና ማገገሚያ')])
     if (administrator || branchManager || headCoach || performanceCoach) actions.push(['protocols', t('Protocol Library', 'የፕሮቶኮል ቤተ-መጻሕፍት')])
     if (branchManager) actions.push(['branch_staff', t('Branch Staff', 'የቅርንጫፍ ሠራተኞች')])
-    if (administrator || headCoach) actions.push(['reports', t('Programme Reports', 'የፕሮግራም ሪፖርቶች')])
+    if (administrator || headCoach) actions.push(['reports', t('Reports & Exports', 'ሪፖርቶች እና መላኪያዎች')])
     if (manager) actions.push(['staff_invites', t('Staff & Invitations', 'ሠራተኞች እና ግብዣዎች')])
     if (administrator) actions.push(['setup', t('Organization Setup', 'የድርጅት ማዋቀር')], ['org_audit', t('Audit Logs', 'የኦዲት መዝገቦች')], ['retention', t('Retention & Deletion', 'ማቆየት እና ስረዛ')])
     actions.push(['notifications', t('Notifications', 'ማሳወቂያዎች')])
@@ -919,8 +920,8 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           view === 'development' && target ? <Suspense fallback={<p>{t('Loading development & recovery…', 'እድገት እና ማገገሚያ በመጫን ላይ…')}</p>}>
           <DevelopmentPlan api={api} target={target} am={am}/>
         </Suspense> :
-          view === 'reports' && target && (administrator || headCoach) ? <Suspense fallback={<p>{t('Loading programme reports…', 'የፕሮግራም ሪፖርቶች በመጫን ላይ…')}</p>}>
-          <ProgrammeReports api={api} target={target} readOnly={headCoach} squadScoped={headCoach} am={am}/>
+          view === 'reports' && target && (administrator || headCoach) ? <Suspense fallback={<p>{t('Loading reports & exports…', 'ሪፖርቶች እና መላኪያዎች በመጫን ላይ…')}</p>}>
+          <ReportTemplates api={api} target={target} am={am}/>
         </Suspense> :
           view === 'staff_invites' && manager && target ? <Suspense fallback={<p>{t('Loading staff & invitations…', 'ሠራተኞች እና ግብዣዎች በመጫን ላይ…')}</p>}>
           <StaffInvitations api={api} account={account} target={target} am={am} initialTab={staffTab}/>
