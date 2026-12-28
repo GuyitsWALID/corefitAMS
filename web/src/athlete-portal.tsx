@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, Lock, RefreshCw, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
-import { humanizeError, tr } from './i18n'
+import { humanizeError, humanizeSlug, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type AccessStatus = 'birthday_no_auto' | 'requested' | 'rejected' | 'verified'
@@ -30,7 +30,46 @@ function asString(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v : v == null ? fallback : String(v)
 }
 
-export default function AthletePortal({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
+function parseReadOnlySummary(
+  vd: Record<string, unknown>,
+  fallbackName: string,
+  fallbackSibling?: string,
+): AthleteReadOnlySummary {
+  const athleteObj = vd.athlete && typeof vd.athlete === 'object' ? vd.athlete as Record<string, unknown> : null
+  const results = Array.isArray(vd.results) ? vd.results as Record<string, unknown>[] : []
+  const firstResult = results[0] ?? null
+  const derivedName = athleteObj
+    ? [asString(athleteObj.given_name), asString(athleteObj.father_name)].filter(Boolean).join(' ')
+    : ''
+  const derivedLatest = firstResult
+    ? `${asString(firstResult.measured_value)} ${asString(firstResult.unit)}${firstResult.assessment_date ? ` (${asString(firstResult.assessment_date).slice(0, 10)})` : ''}`.trim()
+    : '—'
+  return {
+    athlete_name: asString(vd.athlete_name, derivedName || fallbackName),
+    protocol_name: asString(vd.protocol_name, firstResult ? asString(firstResult.protocol_code, 'Assessment summary') : '20m Sprint'),
+    latest_result: asString(vd.latest_result, derivedLatest),
+    personal_best: asString(vd.personal_best, derivedLatest),
+    next_retest: asString(vd.next_retest, '—'),
+    development_focus: asString(vd.development_focus, ''),
+    isolated_sibling_name: vd.isolated_sibling_name ? asString(vd.isolated_sibling_name) : fallbackSibling,
+  }
+}
+
+export default function AthletePortal({
+  api,
+  target,
+  athleteId,
+  athleteName,
+  am,
+  embedded = false,
+}: {
+  api?: SupabaseClient
+  target: WorkspaceAssignment
+  athleteId?: string
+  athleteName?: string
+  am: boolean
+  embedded?: boolean
+}) {
   const t = tr(am)
   const [accessStatus, setAccessStatus] = useState<AccessStatus>('birthday_no_auto')
   const [activeRequest, setActiveRequest] = useState<AccessRequestItem | null>(null)
@@ -43,7 +82,13 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
 
   const loadAccessStatus = useCallback(async () => {
     if (!api) {
-      setActiveRequest(null)
+      setActiveRequest(athleteId ? {
+        request_id: '',
+        athlete_id: athleteId,
+        athlete_name: athleteName || 'Athlete',
+        binding_role: 'adult_athlete',
+        status: 'birthday_no_auto',
+      } : null)
       setSummary(null)
       setLoading(false)
       return
@@ -55,6 +100,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         payload: {
           operation: 'get_access_status',
           organization_id: target.organization_id,
+          ...(athleteId ? { athlete_id: athleteId } : {}),
         }
       })
       if (error) {
@@ -66,12 +112,16 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
       const bindings = Array.isArray(d.bindings) ? d.bindings as Record<string, unknown>[] : []
       const requests = Array.isArray(d.requests) ? d.requests as Record<string, unknown>[] : []
 
-      if (bindings.length > 0) {
-        const b = bindings[0]
+      const matchedBinding = (athleteId ? bindings.find(b => asString(b.athlete_id) === athleteId) : null) ?? bindings[0] ?? null
+      const matchedRequest = (athleteId ? requests.find(r => asString(r.athlete_id) === athleteId) : null) ?? requests[0] ?? null
+
+      if (matchedBinding) {
+        const b = matchedBinding
+        const resolvedName = asString(b.athlete_name, athleteName || 'Athlete')
         setActiveRequest({
           request_id: asString(b.binding_id),
           athlete_id: asString(b.athlete_id),
-          athlete_name: asString(b.athlete_name, 'Athlete'),
+          athlete_name: resolvedName,
           binding_role: asString(b.binding_role, 'adult_athlete'),
           status: 'verified',
         })
@@ -84,25 +134,16 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
           }
         })
         if (!viewRes.error && viewRes.data && typeof viewRes.data === 'object') {
-          const vd = viewRes.data as Record<string, unknown>
-          setSummary({
-            athlete_name: asString(vd.athlete_name, asString(b.athlete_name, 'Athlete')),
-            protocol_name: asString(vd.protocol_name, '20m Sprint'),
-            latest_result: asString(vd.latest_result, '—'),
-            personal_best: asString(vd.personal_best, '—'),
-            next_retest: asString(vd.next_retest, '—'),
-            development_focus: asString(vd.development_focus, ''),
-            isolated_sibling_name: vd.isolated_sibling_name ? asString(vd.isolated_sibling_name) : undefined,
-          })
+          setSummary(parseReadOnlySummary(viewRes.data as Record<string, unknown>, resolvedName))
         }
-      } else if (requests.length > 0) {
-        const r = requests[0]
+      } else if (matchedRequest) {
+        const r = matchedRequest
         const st = asString(r.status, 'birthday_no_auto')
         const sib = r.isolated_sibling && typeof r.isolated_sibling === 'object' ? r.isolated_sibling as Record<string, unknown> : null
         setActiveRequest({
           request_id: asString(r.request_id),
           athlete_id: asString(r.athlete_id),
-          athlete_name: asString(r.athlete_name, 'Athlete'),
+          athlete_name: asString(r.athlete_name, athleteName || 'Athlete'),
           binding_role: asString(r.binding_role, 'adult_athlete'),
           status: st,
           birthday_note: r.birthday_note ? asString(r.birthday_note) : undefined,
@@ -114,6 +155,16 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
               : st === 'pending' || st === 'requested' ? 'requested'
                 : 'birthday_no_auto'
         )
+      } else if (athleteId) {
+        setActiveRequest({
+          request_id: '',
+          athlete_id: athleteId,
+          athlete_name: athleteName || 'Athlete',
+          binding_role: 'adult_athlete',
+          status: 'birthday_no_auto',
+        })
+        setSummary(null)
+        setAccessStatus('birthday_no_auto')
       } else {
         setActiveRequest(null)
         setSummary(null)
@@ -124,7 +175,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
     } finally {
       setLoading(false)
     }
-  }, [api, target.organization_id, am])
+  }, [api, target.organization_id, athleteId, athleteName, am])
 
   useEffect(() => {
     void loadAccessStatus()
@@ -137,7 +188,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
     setErrorMsg('')
     setStatus('')
     try {
-      const { error } = await api.rpc('athlete_access_command', {
+      const { data, error } = await api.rpc('athlete_access_command', {
         payload: {
           operation: 'request_binding',
           organization_id: target.organization_id,
@@ -150,6 +201,10 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
       if (error) {
         setErrorMsg(humanizeError(error, am, t('Unable to submit personal access request.', 'የግል መዳረሻ ጥያቄን ማቅረብ አልተቻለም።')))
         return
+      }
+      if (data && typeof data === 'object' && typeof (data as { request_id?: unknown }).request_id === 'string') {
+        const returnedId = (data as { request_id: string }).request_id
+        setActiveRequest(prev => prev ? { ...prev, request_id: returnedId, status: 'pending' } : prev)
       }
       setAccessStatus('requested')
       setStatus(t('Personal access request submitted. Pending staff identity verification.', 'የግል መዳረሻ ጥያቄ ቀርቧል። የሠራተኛ ማንነት ማረጋገጫ በመጠባበቅ ላይ ነው።'))
@@ -216,16 +271,11 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (!viewRes.error && viewRes.data && typeof viewRes.data === 'object') {
-        const vd = viewRes.data as Record<string, unknown>
-        setSummary({
-          athlete_name: asString(vd.athlete_name, activeRequest.athlete_name),
-          protocol_name: asString(vd.protocol_name, 'Assessment summary'),
-          latest_result: asString(vd.latest_result, '—'),
-          personal_best: asString(vd.personal_best, '—'),
-          next_retest: asString(vd.next_retest, '—'),
-          development_focus: asString(vd.development_focus, ''),
-          isolated_sibling_name: vd.isolated_sibling_name ? asString(vd.isolated_sibling_name) : activeRequest.isolated_sibling?.name,
-        })
+        setSummary(parseReadOnlySummary(
+          viewRes.data as Record<string, unknown>,
+          activeRequest.athlete_name,
+          activeRequest.isolated_sibling?.name,
+        ))
       }
       setAccessStatus('verified')
       setStatus(t(`Verified transition completed. Read-only personal summary unlocked for ${activeRequest.athlete_name} only; sibling records remain isolated.`, `የተረጋገጠ ሽግግር ተጠናቋል። ለ${activeRequest.athlete_name} ብቻ የሚነበብ ማጠቃለያ ተከፍቷል፤ የእህት/ወንድም መዝገቦች እንደተለዩ ይቆያሉ።`))
@@ -236,11 +286,15 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
     }
   }
 
+  const Container = embedded ? 'div' : 'section'
+  const containerClass = embedded ? 'setup-step' : 'panel'
+  const Heading = embedded ? 'h3' : 'h2'
+
   return (
     <div className="stack-col">
-      <section className="panel">
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Personal access request (Phase 2)', 'የግል መዳረሻ ጥያቄ (ምዕራፍ 2)')}</h2>
+          <Heading>{t('Personal access request (Phase 2)', 'የግል መዳረሻ ጥያቄ (ምዕራፍ 2)')}</Heading>
           <span className="pill">{target.organization_name}</span>
         </div>
         <p>{t('Turning 18 never grants automatic account access. A verified identity transition is required, and siblings in the same household remain strictly isolated.', '18 ዓመት መሙላት በራስ-ሰር የመለያ መዳረሻ አይሰጥም። የተረጋገጠ የማንነት ሽግግር ያስፈልጋል፤ በአንድ ቤተሰብ ውስጥ ያሉ እህትማማቾች/ወንድማማቾች በጥብቅ የተለዩ ናቸው።')}</p>
@@ -248,9 +302,11 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         {errorMsg && (
           <div className="callout" role="alert">
             <span>{errorMsg}</span>
-            <button type="button" className="secondary" onClick={() => void loadAccessStatus()} style={{ marginLeft: '0.75rem' }}>
-              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
-            </button>
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => void loadAccessStatus()}>
+                <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+              </button>
+            </div>
           </div>
         )}
 
@@ -267,12 +323,15 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
               <div className="row-card">
                 <div className="row-card-head">
                   <strong>{activeRequest.athlete_name}{activeRequest.birthday_note ? ` · ${activeRequest.birthday_note}` : ''}</strong>
-                  <span className={accessStatus === 'verified' ? 'pill pill-accent' : 'pill'}>
-                    {accessStatus === 'birthday_no_auto' ? t('No automatic access', 'ራስ-ሰር መዳረሻ የለም')
-                      : accessStatus === 'requested' ? t('Pending verification', 'ማረጋገጫ በመጠባበቅ ላይ')
-                      : accessStatus === 'rejected' ? t('Rejected', 'ውድቅ የተደረገ')
-                      : t('Verified transition', 'የተረጋገጠ ሽግግር')}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexWrap: 'wrap' }}>
+                    <span className="pill">{humanizeSlug(activeRequest.binding_role, am)}</span>
+                    <span className={accessStatus === 'verified' ? 'pill pill-accent' : 'pill'}>
+                      {accessStatus === 'birthday_no_auto' ? t('No automatic access', 'ራስ-ሰር መዳረሻ የለም')
+                        : accessStatus === 'requested' ? t('Pending verification', 'ማረጋገጫ በመጠባበቅ ላይ')
+                        : accessStatus === 'rejected' ? t('Rejected', 'ውድቅ የተደረገ')
+                        : t('Verified transition', 'የተረጋገጠ ሽግግር')}
+                    </span>
+                  </div>
                 </div>
                 <p>{t('18th birthday does not automatically enable login. Requires verified personal access request.', '18ኛ ልደት በራስ-ሰር መግባትን አያነቃም። የተረጋገጠ የግል መዳረሻ ጥያቄ ያስፈልጋል።')}</p>
               </div>
@@ -293,13 +352,13 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
                 <input value={verificationCode} onChange={e => setVerificationCode(e.target.value)} placeholder={t('Enter verification reference code', 'የማረጋገጫ ማጣቀሻ ኮድ ያስገቡ')}/>
               </label>
               <div className="actions">
-                <button type="button" className="secondary" disabled={saving} onClick={() => void submitRequest()}>
+                <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={saving} onClick={() => void submitRequest()}>
                   {t('Submit personal access request', 'የግል መዳረሻ ጥያቄ አቅርብ')}
                 </button>
-                <button type="button" className="secondary" disabled={saving} onClick={() => void rejectRequest()}>
+                <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={saving || !activeRequest.request_id} onClick={() => void rejectRequest()}>
                   <XCircle aria-hidden="true"/>{t('Reject request', 'ጥያቄን ውድቅ አድርግ')}
                 </button>
-                <button type="button" className="primary" disabled={saving} onClick={() => void approveTransition()}>
+                <button type="button" className="primary" style={{ minHeight: 44 }} disabled={saving || !activeRequest.request_id} onClick={() => void approveTransition()}>
                   <CheckCircle2 aria-hidden="true"/>{t('Verify identity & approve transition', 'ማንነትን አረጋግጥ እና ሽግግርን ፍቀድ')}
                 </button>
               </div>
@@ -308,11 +367,11 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         )}
 
         {status && <p role="status">{status}</p>}
-      </section>
+      </Container>
 
-      <section className="panel">
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Athlete read-only summary', 'የአትሌት የሚነበብ ብቻ ማጠቃለያ')}</h2>
+          <Heading>{t('Athlete read-only summary', 'የአትሌት የሚነበብ ብቻ ማጠቃለያ')}</Heading>
           <span className="pill"><ShieldCheck aria-hidden="true"/> {t('Read-only', 'የሚነበብ ብቻ')}</span>
         </div>
 
@@ -337,7 +396,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
             </div>
           </div>
         )}
-      </section>
+      </Container>
     </div>
   )
 }

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CheckCircle2, Lock, RefreshCw, ShieldAlert, UserCheck } from 'lucide-react'
-import { humanizeError, tr } from './i18n'
+import { CheckCircle2, ChevronDown, Lock, RefreshCw, Scale, ShieldAlert, UserCheck } from 'lucide-react'
+import { humanizeError, statusLabel, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
+
+const RecoveryReference = lazy(() => import('./recovery-reference'))
 
 type Availability = 'available' | 'conditional' | 'restricted'
 type TestStatus = 'permitted' | 'conditional' | 'restricted'
@@ -49,7 +51,7 @@ function normalizeEpisode(raw: Record<string, unknown>, idx: number): RecoveryEp
   if (Array.isArray(raw.active_restrictions)) {
     for (const item of raw.active_restrictions) {
       const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
-      const testName = asString(r.test_name ?? r.protocol_name ?? r.protocol_code)
+      const testName = asString(r.test_name ?? r.protocol_name ?? r.protocol_code ?? r.target_code)
       const level = asString(r.restriction_level ?? r.status, 'restricted')
       if (testName) {
         rawAffects[testName] = level === 'conditional' ? 'conditional' : level === 'permitted' ? 'permitted' : 'restricted'
@@ -92,6 +94,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().slice(0, 10))
   const [recorder, setRecorder] = useState('')
   const [nonParticipationLogged, setNonParticipationLogged] = useState<Record<string, boolean>>({})
+  const [referenceOpen, setReferenceOpen] = useState(false)
   const [status, setStatus] = useState('')
 
   const loadRecovery = useCallback(async () => {
@@ -191,18 +194,6 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
   const primaryAthleteName = episodes[0]?.athlete_name ?? roster[0]?.name ?? ''
   const showRestrictedDetails = roleRestrictedAccess && serverRestrictedAccess
 
-  function availabilityLabel(a: Availability) {
-    if (a === 'available') return t('Available', 'ዝግጁ')
-    if (a === 'conditional') return t('Conditional', 'በሁኔታ የተፈቀደ')
-    return t('Restricted', 'የተገደበ')
-  }
-
-  function testStatusLabel(s: TestStatus) {
-    if (s === 'permitted') return t('Permitted', 'የተፈቀደ')
-    if (s === 'conditional') return t('Conditional', 'በሁኔታ የተፈቀደ')
-    return t('Restricted', 'የተገደበ')
-  }
-
   async function recordClearance(epId: string) {
     if (!api) {
       setErrorMsg(t('Sign in with an active workspace to record clearance.', 'ማጽደቂያን ለመመዝገብ በንቁ የሥራ ቦታ ይግቡ።'))
@@ -271,17 +262,19 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
     }
   }
 
-  return <>
-    {errorMsg && (
-      <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
-        <span>{errorMsg}</span>
-        <button type="button" className="secondary" onClick={() => void loadRecovery()} style={{ marginLeft: '0.75rem' }}>
-          <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
-        </button>
-      </div>
-    )}
-
+  return (
     <div className="stack-col">
+      {errorMsg && (
+        <div className="callout" role="alert">
+          <span>{errorMsg}</span>
+          <div className="actions" style={{ marginTop: '0.5rem' }}>
+            <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => void loadRecovery()}>
+              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          </div>
+        </div>
+      )}
+
       <section className="panel">
         <div className="row-card-head">
           <h2>{t('Roster & test availability', 'የቡድን እና የሙከራ ዝግጁነት')}</h2>
@@ -304,7 +297,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
                   <div className="row-card-head">
                     <strong>{member.name}</strong>
                     <span className={member.availability === 'available' ? 'pill pill-accent' : 'pill'}>
-                      {availabilityLabel(member.availability)}
+                      {statusLabel(member.availability, am)}
                     </span>
                   </div>
                   {!showRestrictedDetails && member.availability !== 'available' && (
@@ -325,16 +318,16 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
                       <div className="row-card-head">
                         <strong>{item.name}</strong>
                         <span className={st === 'permitted' ? 'pill pill-accent' : 'pill'}>
-                          {testStatusLabel(st)}
+                          {statusLabel(st, am)}
                         </span>
                       </div>
                       <p>{item.station}</p>
                       <div className="actions">
-                        <button type="button" className="secondary" disabled={st === 'restricted'}>
+                        <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={st === 'restricted'}>
                           {st === 'restricted' ? t('Entry disabled (Restricted)', 'ማስገባት ተዘግቷል (የተገደበ)') : t('Open station entry', 'የጣቢያ ማስገቢያ ክፈት')}
                         </button>
                         {st === 'restricted' && (
-                          <button type="button" className="secondary" disabled={saving} onClick={() => void logNonParticipation(item.name)}>
+                          <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={saving} onClick={() => void logNonParticipation(item.name)}>
                             {logged ? t('Injury-related nonparticipation recorded', 'ከጉዳት ጋር የተያያዘ አለመሳተፍ ተመዝግቧል') : t('Record injury-related nonparticipation', 'ከጉዳት ጋር የተያያዘ አለመሳተፍ መዝግብ')}
                           </button>
                         )}
@@ -372,15 +365,17 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
           <>
             <div className="setup-step">
               <h3>{t('Authorized clearance details', 'የተፈቀደ ማጽደቂያ ዝርዝሮች')}</h3>
-              <label>{t('Decision source', 'የውሳኔ ምንጭ')}
-                <input value={decisionSource} onChange={e => setDecisionSource(e.target.value)} placeholder={t('Physiotherapist written clearance', 'የፊዚዮቴራፒስት የጽሑፍ ማጽደቂያ')}/>
-              </label>
-              <label>{t('Effective date', 'የሚጸናበት ቀን')}
-                <input value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)}/>
-              </label>
-              <label>{t('Recorded by (separate recorder)', 'የመዘገበው (የተለየ መዝጋቢ)')}
-                <input value={recorder} onChange={e => setRecorder(e.target.value)} placeholder={t('Authorized staff name', 'የተፈቀደ ሰራተኛ ስም')}/>
-              </label>
+              <div className="org-grid">
+                <label>{t('Decision source', 'የውሳኔ ምንጭ')}
+                  <input value={decisionSource} onChange={e => setDecisionSource(e.target.value)} placeholder={t('Physiotherapist written clearance', 'የፊዚዮቴራፒስት የጽሑፍ ማጽደቂያ')}/>
+                </label>
+                <label>{t('Effective date', 'የሚጸናበት ቀን')}
+                  <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)}/>
+                </label>
+                <label>{t('Recorded by (separate recorder)', 'የመዘገበው (የተለየ መዝጋቢ)')}
+                  <input value={recorder} onChange={e => setRecorder(e.target.value)} placeholder={t('Authorized staff name', 'የተፈቀደ ሰራተኛ ስም')}/>
+                </label>
+              </div>
             </div>
 
             {episodes.map(ep => (
@@ -398,7 +393,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
                   </div>
                 ) : (
                   <div className="actions">
-                    <button type="button" className="primary" disabled={saving} onClick={() => void recordClearance(ep.id)}>
+                    <button type="button" className="primary" style={{ minHeight: 44 }} disabled={saving} onClick={() => void recordClearance(ep.id)}>
                       <CheckCircle2 aria-hidden="true"/>{t('Record authorized clearance', 'የተፈቀደ ማጽደቂያ መዝግብ')}
                     </button>
                   </div>
@@ -408,6 +403,48 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
           </>
         )}
       </section>
+
+      {showRestrictedDetails && (
+        <section className="panel">
+          <div className="row-card-head">
+            <div>
+              <h2><Scale aria-hidden="true"/> {t('Pre-injury reference baseline', 'የቅድመ-ጉዳት ማጣቀሻ መነሻ')}</h2>
+              <p style={{ margin: '0.25rem 0 0' }}>
+                {t(
+                  'Confirm a comparable pre-injury baseline inside recovery tracking while excluding incompatible methods.',
+                  'የማይጣጣሙ ዘዴዎችን በመገለል በማገገሚያ ክትትል ውስጥ ተነጻጻሪ የቅድመ-ጉዳት መነሻ ያረጋግጡ።'
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={referenceOpen}
+              aria-controls="pre-injury-reference-panel"
+              style={{ minHeight: 44 }}
+              onClick={() => setReferenceOpen(open => !open)}
+            >
+              <Scale aria-hidden="true"/>
+              <span>{t('Pre-injury reference baseline', 'የቅድመ-ጉዳት ማጣቀሻ መነሻ')}</span>
+              <ChevronDown
+                aria-hidden="true"
+                style={{
+                  transition: 'transform 180ms ease',
+                  transform: referenceOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                }}
+              />
+            </button>
+          </div>
+
+          {referenceOpen && (
+            <div id="pre-injury-reference-panel" style={{ marginTop: '1rem' }}>
+              <Suspense fallback={<p role="status">{t('Loading pre-injury reference…', 'የቅድመ-ጉዳት ማጣቀሻ በመጫን ላይ…')}</p>}>
+                <RecoveryReference api={api} target={target} am={am} embedded />
+              </Suspense>
+            </div>
+          )}
+        </section>
+      )}
     </div>
-  </>
+  )
 }

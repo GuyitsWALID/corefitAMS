@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BarChart3, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
-import { humanizeError, tr } from './i18n'
+import { humanizeError, humanizeSlug, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 interface AthleteSummary {
@@ -38,7 +38,28 @@ function asString(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v : v == null ? fallback : String(v)
 }
 
-export default function PeerComparison({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
+function displayLabel(raw: string, am: boolean): string {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed === '—') return '—'
+  if (/^[a-z0-9]+_[a-z0-9_]+$/.test(trimmed)) return humanizeSlug(trimmed, am)
+  return trimmed
+}
+
+export default function PeerComparison({
+  api,
+  target,
+  athleteId,
+  athleteName,
+  am,
+  embedded = false,
+}: {
+  api?: SupabaseClient
+  target: WorkspaceAssignment
+  athleteId?: string
+  athleteName?: string
+  am: boolean
+  embedded?: boolean
+}) {
   const t = tr(am)
   const [ageGroup, setAgeGroup] = useState<'u17_boys' | 'u17_small'>('u17_boys')
   const [position, setPosition] = useState<'all' | 'goalkeepers'>('all')
@@ -65,6 +86,7 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
           payload: {
             operation: 'peer_comparison',
             organization_id: target.organization_id,
+            ...(athleteId ? { athlete_id: athleteId } : {}),
             protocol_code: 'sprint_20m',
             metric_code: 'time_s',
             method: 'electronic_gate',
@@ -92,7 +114,7 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
         if (d.athlete && typeof d.athlete === 'object') {
           const a = d.athlete as Record<string, unknown>
           setAthleteSummary({
-            athlete_name: asString(a.athlete_name),
+            athlete_name: asString(a.athlete_name, athleteName || 'Athlete'),
             protocol_label: asString(a.protocol_label, '20m Sprint (s)'),
             result_value: asString(a.result_value),
             assessment_date: asString(a.assessment_date),
@@ -104,16 +126,24 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
           setAthleteSummary(null)
         }
 
-        const count = typeof d.contributor_count === 'number' ? d.contributor_count : (typeof d.contributors === 'number' ? d.contributors : null)
+        const stats = d.stats && typeof d.stats === 'object' ? d.stats as Record<string, unknown> : null
+        const count = typeof d.contributor_count === 'number'
+          ? d.contributor_count
+          : typeof d.contributors === 'number'
+            ? d.contributors
+            : typeof d.cohort_size === 'number'
+              ? d.cohort_size
+              : null
         const suppressed = d.suppressed === true || d.sufficient === false || (count !== null && count < 10)
         if (d.status === 'empty' && !d.suppressed) {
           setCohort(null)
         } else {
+          const rawMedian = d.median ?? d.cohort_median ?? stats?.median
           setCohort({
             sufficient: !suppressed,
             contributors: suppressed ? undefined : (count ?? undefined),
-            median: suppressed ? undefined : asString(d.median ?? d.cohort_median),
-            band: suppressed ? undefined : asString(d.band ?? d.performance_band),
+            median: suppressed ? undefined : (rawMedian != null ? asString(rawMedian) : undefined),
+            band: suppressed ? undefined : asString(d.band ?? d.performance_band, t('Approved cohort band', 'የጸደቀ የቡድን ደረጃ')),
             population: asString(d.population ?? d.reference_population, target.organization_name),
             dateRange: asString(d.date_range ?? d.dateRange, '—'),
             bandVersion: asString(d.band_version ?? d.bandVersion, '—'),
@@ -122,7 +152,7 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
       }
 
       if (bandsRes.error) {
-        setErrorMsg(prev => prev || bandsRes.error?.message || t('Unable to load band versions.', 'የደረጃ ስሪቶችን መጫን አልተቻለም።'))
+        setErrorMsg(prev => prev || humanizeError(bandsRes.error, am, t('Unable to load band versions.', 'የደረጃ ስሪቶችን መጫን አልተቻለም።')))
         setHistoricalBands([])
       } else {
         const rawStandards = Array.isArray((bandsRes.data as { standards?: unknown[] } | null)?.standards)
@@ -143,26 +173,32 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
     } finally {
       setLoading(false)
     }
-  }, [api, target.organization_id, target.branch_id, target.organization_name, ageGroup, position, scope, am])
+  }, [api, target.organization_id, target.branch_id, target.organization_name, athleteId, athleteName, ageGroup, position, scope, am])
 
   useEffect(() => {
     void loadComparison()
   }, [loadComparison])
 
+  const Container = embedded ? 'div' : 'section'
+  const containerClass = embedded ? 'setup-step' : 'panel'
+  const Heading = embedded ? 'h3' : 'h2'
+
   return (
     <div className="stack-col">
-      <section className="panel">
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Athlete result & peer context', 'የአትሌት ውጤት እና የእኩዮች ንጽጽር')}</h2>
+          <Heading>{t('Athlete result & peer context', 'የአትሌት ውጤት እና የእኩዮች ንጽጽር')}</Heading>
           <span className="pill"><BarChart3 aria-hidden="true"/> {athleteSummary?.protocol_label || t('Protocol benchmark', 'የፕሮቶኮል መለኪያ')}</span>
         </div>
 
         {errorMsg && (
           <div className="callout" role="alert">
             <span>{errorMsg}</span>
-            <button type="button" className="secondary" onClick={() => void loadComparison()} style={{ marginLeft: '0.75rem' }}>
-              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
-            </button>
+            <div className="actions" style={{ marginTop: '0.5rem' }}>
+              <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => void loadComparison()}>
+                <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+              </button>
+            </div>
           </div>
         )}
 
@@ -187,35 +223,37 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
 
         <div className="setup-step">
           <h3>{t('Permitted peer filters', 'የተፈቀዱ የእኩዮች ማጣሪያዎች')}</h3>
-          <label>{t('Age group', 'የዕድሜ ቡድን')}
-            <select value={ageGroup} onChange={e => setAgeGroup(e.target.value as 'u17_boys' | 'u17_small')}>
-              <option value="u17_boys">{t('U17 Boys', 'ከ17 ዓመት በታች ወንዶች')}</option>
-              <option value="u17_small">{t('U17 Regional Trialists (small)', 'ከ17 ዓመት በታች ክልላዊ (ትንሽ ቡድን)')}</option>
-            </select>
-          </label>
-          <label>{t('Position', 'ቦታ')}
-            <select value={position} onChange={e => setPosition(e.target.value as 'all' | 'goalkeepers')}>
-              <option value="all">{t('All positions', 'ሁሉም ቦታዎች')}</option>
-              <option value="goalkeepers">{t('Goalkeepers', 'ግብ ጠባቂዎች')}</option>
-            </select>
-          </label>
-          <label>{t('Comparison scope', 'የንጽጽር ወሰን')}
-            <select value={scope} onChange={e => setScope(e.target.value as 'programme' | 'branch')}>
-              <option value="programme">{t('Programme-wide', 'በፕሮግራም ደረጃ')}</option>
-              <option value="branch">{t('Branch only', 'በቅርንጫፍ ብቻ')}</option>
-            </select>
-          </label>
+          <div className="org-grid">
+            <label>{t('Age group', 'የዕድሜ ቡድን')}
+              <select value={ageGroup} onChange={e => setAgeGroup(e.target.value as 'u17_boys' | 'u17_small')}>
+                <option value="u17_boys">{t('U17 Boys', 'ከ17 ዓመት በታች ወንዶች')}</option>
+                <option value="u17_small">{t('U17 Regional Trialists (small)', 'ከ17 ዓመት በታች ክልላዊ (ትንሽ ቡድን)')}</option>
+              </select>
+            </label>
+            <label>{t('Position', 'ቦታ')}
+              <select value={position} onChange={e => setPosition(e.target.value as 'all' | 'goalkeepers')}>
+                <option value="all">{t('All positions', 'ሁሉም ቦታዎች')}</option>
+                <option value="goalkeepers">{t('Goalkeepers', 'ግብ ጠባቂዎች')}</option>
+              </select>
+            </label>
+            <label>{t('Comparison scope', 'የንጽጽር ወሰን')}
+              <select value={scope} onChange={e => setScope(e.target.value as 'programme' | 'branch')}>
+                <option value="programme">{t('Programme-wide', 'በፕሮግራም ደረጃ')}</option>
+                <option value="branch">{t('Branch only', 'በቅርንጫፍ ብቻ')}</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         {!loading && cohort && (
           cohort.sufficient ? (
             <div className="row-card">
               <div className="row-card-head">
-                <strong>{t('Approved performance band', 'የጸደቀ የአፈጻጸም ደረጃ')}: {cohort.band}</strong>
+                <strong>{t('Approved performance band', 'የጸደቀ የአፈጻጸም ደረጃ')}: {displayLabel(cohort.band ?? '', am)}</strong>
                 <span className="pill pill-accent">{cohort.bandVersion}</span>
               </div>
               <p>{t('Reference population', 'የማጣቀሻ ህዝብ')}: <strong>{cohort.population}</strong></p>
-              <p>{t('Date range', 'የቀን ክልል')}: {cohort.dateRange} · {t('Cohort median', 'የቡድን መካከለኛ')}: <strong>{cohort.median}</strong>{cohort.contributors != null ? ` · n = ${cohort.contributors}` : ''}</p>
+              <p>{t('Date range', 'የቀን ክልል')}: {cohort.dateRange}{cohort.median ? <> · {t('Cohort median', 'የቡድን መካከለኛ')}: <strong>{cohort.median}</strong></> : null}{cohort.contributors != null ? ` · n = ${cohort.contributors}` : ''}</p>
             </div>
           ) : (
             <div className="callout">
@@ -223,11 +261,11 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
             </div>
           )
         )}
-      </section>
+      </Container>
 
-      <section className="panel">
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Preserved historical band versions', 'የተጠበቁ ታሪካዊ የደረጃ ስሪቶች')}</h2>
+          <Heading>{t('Preserved historical band versions', 'የተጠበቁ ታሪካዊ የደረጃ ስሪቶች')}</Heading>
           <span className="pill"><ShieldCheck aria-hidden="true"/> {t('Immutable history', 'የማይቀየር ታሪክ')}</span>
         </div>
         <p>{t('Past assessments retain the approved performance band version active at the time of assessment. No composite talent score is generated.', 'ያለፉ ምዘናዎች በምዘናው ወቅት የጸደቀውን የአፈጻጸም ደረጃ ስሪት ይይዛሉ። የተጣመረ የተሰጥኦ ነጥብ አይፈጠርም።')}</p>
@@ -239,14 +277,14 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
         ) : historicalBands.map(item => (
           <article className="row-card" key={item.id}>
             <div className="row-card-head">
-              <strong>{[item.date, item.value, item.band].filter(Boolean).join(' · ')}</strong>
+              <strong>{[item.date, item.value, displayLabel(item.band, am)].filter(Boolean).join(' · ')}</strong>
               <span className="pill">{item.version}</span>
             </div>
-            <p>{t('Reference population', 'የማጣቀሻ ህዝብ')}: {item.population}</p>
+            <p>{t('Reference population', 'የማጣቀሻ ህዝብ')}: {displayLabel(item.population, am)}</p>
             <p>{t('Date range', 'የቀን ክልል')}: {item.dateRange}</p>
           </article>
         ))}
-      </section>
+      </Container>
     </div>
   )
 }

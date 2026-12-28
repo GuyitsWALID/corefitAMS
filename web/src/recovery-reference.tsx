@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CheckCircle2, Lock, RefreshCw, Scale } from 'lucide-react'
-import { humanizeError, tr } from './i18n'
+import { humanizeError, humanizeSlug, methodLabel, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type ScenarioCount = 3 | 2 | 1 | 0
@@ -48,7 +48,31 @@ function asNumber(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-export default function RecoveryReference({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
+function displayMethod(raw: string, am: boolean): string {
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed === '—') return '—'
+  if (/^[a-z0-9_]+$/.test(trimmed)) return methodLabel(trimmed, am)
+  return trimmed
+}
+
+function displayProtocol(raw: string, am: boolean): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return '—'
+  if (/^[a-z0-9]+_[a-z0-9_]+$/.test(trimmed)) return humanizeSlug(trimmed, am)
+  return trimmed
+}
+
+export default function RecoveryReference({
+  api,
+  target,
+  am,
+  embedded = false,
+}: {
+  api?: SupabaseClient
+  target: WorkspaceAssignment
+  am: boolean
+  embedded?: boolean
+}) {
   const t = tr(am)
   const [references, setReferences] = useState<ReferenceRecord[]>([])
   const [validCount, setValidCount] = useState<ScenarioCount>(3)
@@ -245,32 +269,40 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
     }
   }
 
-  return <>
-    {activeRef && (
-      <div className="segmented" role="group" aria-label={t('Comparable pre-injury result count', 'ተነጻጻሪ የቅድመ-ጉዳት ውጤት ብዛት')} style={{ marginBottom: '1rem' }}>
-        {([3, 2, 1, 0] as ScenarioCount[]).map(n => (
-          <button key={n} type="button" aria-pressed={validCount === n} onClick={() => void switchScenario(n)}>
-            {validCount === n && <motion.span layoutId="ref-count-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-            {t(`${n} valid comparable`, `${n} ትክክለኛ ተነጻጻሪ`)}
-          </button>
-        ))}
-      </div>
-    )}
+  const Container = embedded ? 'div' : 'section'
+  const containerClass = embedded ? 'setup-step' : 'panel'
+  const Heading = embedded ? 'h3' : 'h2'
 
-    {errorMsg && (
-      <div className="callout" role="alert" style={{ marginBottom: '1rem' }}>
-        <span>{errorMsg}</span>
-        <button type="button" className="secondary" onClick={() => void loadReferences()} style={{ marginLeft: '0.75rem' }}>
-          <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
-        </button>
-      </div>
-    )}
-
+  return (
     <div className="stack-col">
-      <section className="panel">
+      {activeRef && (
+        <div className="segmented" role="group" aria-label={t('Comparable pre-injury result count', 'ተነጻጻሪ የቅድመ-ጉዳት ውጤት ብዛት')}>
+          {([3, 2, 1, 0] as ScenarioCount[]).map(n => (
+            <button key={n} type="button" aria-pressed={validCount === n} style={{ minHeight: 44 }} onClick={() => void switchScenario(n)}>
+              {validCount === n && <motion.span layoutId="ref-count-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+              {t(`${n} valid comparable`, `${n} ትክክለኛ ተነጻጻሪ`)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="callout" role="alert">
+          <span>{errorMsg}</span>
+          <div className="actions" style={{ marginTop: '0.5rem' }}>
+            <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => void loadReferences()}>
+              <RefreshCw aria-hidden="true"/> {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Coach-confirmed pre-injury reference', 'በአሰልጣኝ የተረጋገጠ የቅድመ-ጉዳት ማጣቀሻ')}</h2>
-          <span className="pill"><Scale aria-hidden="true"/> {activeRef ? `${activeRef.protocol_code} (${unit}) · ${target.organization_name}` : target.organization_name}</span>
+          <Heading>{t('Coach-confirmed pre-injury reference', 'በአሰልጣኝ የተረጋገጠ የቅድመ-ጉዳት ማጣቀሻ')}</Heading>
+          <span className="pill">
+            <Scale aria-hidden="true"/> {activeRef ? `${displayProtocol(activeRef.protocol_code, am)} (${unit}) · ${target.organization_name}` : target.organization_name}
+          </span>
         </div>
         <p>{t('Select a comparable pre-injury reference for recovery tracking. Incompatible imported results are excluded automatically.', 'ለማገገሚያ ክትትል ተነጻጻሪ የቅድመ-ጉዳት ማጣቀሻ ይምረጡ። የማይጣጣሙ የገቡ ውጤቶች በራስ-ሰር ይገለላሉ።')}</p>
 
@@ -306,7 +338,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
                   <span className="pill pill-accent">{t('Recommended', 'የሚመከር')}</span>
                 </div>
                 <div className="actions">
-                  <button type="button" className={selected === 'median3' ? 'primary' : 'secondary'} onClick={() => setSelected('median3')}>
+                  <button type="button" className={selected === 'median3' ? 'primary' : 'secondary'} style={{ minHeight: 44 }} onClick={() => setSelected('median3')}>
                     {t('Use Median of 3', 'የ3ቱን መካከለኛ ተጠቀም')}
                   </button>
                 </div>
@@ -319,9 +351,9 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
                   <strong>{choiceLabel('latest')} · {latest.value.toFixed(2)} {unit}</strong>
                   {recommendedChoice === 'latest' && <span className="pill pill-accent">{t('Recommended', 'የሚመከር')}</span>}
                 </div>
-                <p>{latest.date} · {latest.method}</p>
+                <p>{latest.date} · {displayMethod(latest.method, am)}</p>
                 <div className="actions">
-                  <button type="button" className={selected === 'latest' ? 'primary' : 'secondary'} onClick={() => setSelected('latest')}>
+                  <button type="button" className={selected === 'latest' ? 'primary' : 'secondary'} style={{ minHeight: 44 }} onClick={() => setSelected('latest')}>
                     {t('Use Latest valid', 'የቅርብ ጊዜውን ተጠቀም')}
                   </button>
                 </div>
@@ -334,9 +366,9 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
                   <strong>{choiceLabel('personal_best')} · {personalBest.value.toFixed(2)} {unit}</strong>
                   <span className="pill">{t('Always visible', 'ሁልጊዜ የሚታይ')}</span>
                 </div>
-                <p>{personalBest.date} · {personalBest.method}</p>
+                <p>{personalBest.date} · {displayMethod(personalBest.method, am)}</p>
                 <div className="actions">
-                  <button type="button" className={selected === 'personal_best' ? 'primary' : 'secondary'} onClick={() => setSelected('personal_best')}>
+                  <button type="button" className={selected === 'personal_best' ? 'primary' : 'secondary'} style={{ minHeight: 44 }} onClick={() => setSelected('personal_best')}>
                     {t('Use Personal Best', 'የግል ምርጥን ተጠቀም')}
                   </button>
                 </div>
@@ -354,7 +386,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             )}
 
             <div className="actions">
-              <button type="button" className="primary" disabled={saving} onClick={() => void confirmReference()}>
+              <button type="button" className="primary" style={{ minHeight: 44 }} disabled={saving} onClick={() => void confirmReference()}>
                 <CheckCircle2 aria-hidden="true"/>
                 {selected === recommendedChoice
                   ? t('Confirm recommended reference', 'የተመከረውን ማጣቀሻ አረጋግጥ')
@@ -372,11 +404,11 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             {personalBest && <> · {t('Personal Best retained', 'የግል ምርጥ እንደተጠበቀ ነው')}: <strong>{personalBest.value.toFixed(2)} {unit}</strong></>}
           </div>
         )}
-      </section>
+      </Container>
 
-      <section className="panel">
+      <Container className={containerClass} style={embedded ? { marginTop: 0 } : undefined}>
         <div className="row-card-head">
-          <h2>{t('Included & excluded pre-injury history', 'የተካተቱ እና የተገለሉ የቅድመ-ጉዳት ታሪኮች')}</h2>
+          <Heading>{t('Included & excluded pre-injury history', 'የተካተቱ እና የተገለሉ የቅድመ-ጉዳት ታሪኮች')}</Heading>
           <span className="pill">{t(`${qualifying.length} qualifying`, `${qualifying.length} ብቁ`)}</span>
         </div>
 
@@ -388,7 +420,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             <div className="row-card" key={r.id}>
               <div className="row-card-head">
                 <strong>{r.date} · {r.value.toFixed(2)} {r.unit}</strong>
-                <span className="pill pill-accent">{r.method}</span>
+                <span className="pill pill-accent">{displayMethod(r.method, am)}</span>
               </div>
             </div>
           ))}
@@ -400,11 +432,11 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
             <p>{t('No incompatible imported results excluded for this episode.', 'ለዚህ ክስተት የተገለለ የማይጣጣም የገባ ውጤት የለም።')}</p>
           ) : activeRef.incompatible_excluded.map((inc, idx) => (
             <div className="callout" key={idx}>
-              <Lock aria-hidden="true"/> {inc.date} · <strong>{inc.value.toFixed(2)} {inc.unit}</strong> — {inc.method}. {t('Excluded from Latest, Personal Best and Median of 3 calculations.', 'ከቅርብ ጊዜ፣ ከግል ምርጥ እና ከ3ቱ መካከለኛ ስሌቶች ተገሏል።')}
+              <Lock aria-hidden="true"/> {inc.date} · <strong>{inc.value.toFixed(2)} {inc.unit}</strong> — {displayMethod(inc.method, am)}. {t('Excluded from Latest, Personal Best and Median of 3 calculations.', 'ከቅርብ ጊዜ፣ ከግል ምርጥ እና ከ3ቱ መካከለኛ ስሌቶች ተገሏል።')}
             </div>
           ))}
         </div>
-      </section>
+      </Container>
     </div>
-  </>
+  )
 }
