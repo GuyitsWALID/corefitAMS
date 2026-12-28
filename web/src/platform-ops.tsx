@@ -1,12 +1,14 @@
 import { ReadProblem, readProblem, type Problem } from './programme-records'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   Activity, AlertTriangle, ArrowRightLeft,
   CheckCircle2, Clock, FileText, HeartPulse, ShieldCheck, Users
 } from 'lucide-react'
 import { Sparkline } from './analytics-charts'
-import { humanizeSlug, roleLabel, statusLabel, tr } from './i18n'
+import { humanizeError, humanizeSlug, roleLabel, statusLabel, tr } from './i18n'
+
+const ReleaseReadiness = lazy(() => import('./release-readiness'))
 
 export interface ProgrammeRow {
   programme_id: string
@@ -509,15 +511,21 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
   const t = tr(am)
   const [loading, setLoading] = useState(Boolean(api))
   const [health, setHealth] = useState<HealthOverview>({})
+  const [loadError, setLoadError] = useState<{ code?: string | null; message?: string | null } | null>(null)
 
   useEffect(() => {
     if (!api) return
     let active = true
     setLoading(true)
+    setLoadError(null)
     void api.rpc('system_health_command', { p_action: 'overview', p_payload: {} }).then(res => {
       if (!active) return
       setLoading(false)
-      if (!res.error && res.data && typeof res.data === 'object') {
+      if (res.error) {
+        setLoadError(res.error)
+        return
+      }
+      if (res.data && typeof res.data === 'object') {
         setHealth(res.data as HealthOverview)
       }
     })
@@ -532,8 +540,13 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
   const errorSeries = health.telemetry?.error_sparkline ?? health.error_rate_series ?? []
 
   return (
-    <div className="exec-dash">
+    <div className="exec-dash stack-col">
       {loading && <p role="status">{t('Checking live system health…', 'የሲስተም ጤናን በመፈተሽ ላይ…')}</p>}
+      {loadError && (
+        <div className="callout" role="alert" style={{ marginTop: 0 }}>
+          {humanizeError(loadError, am, t('Unable to load system health metrics.', 'የሲስተም ጤና መለኪያዎችን መጫን አልተቻለም።'))}
+        </div>
+      )}
 
       <div className="kpi-strip exec-kpi-strip">
         <div className="kpi-tile health-tile">
@@ -566,48 +579,50 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
         </div>
       </div>
 
-      <div className="split-layout">
-        <section className="panel">
+      <section className="panel" style={{ marginTop: 0 }}>
+        <div className="row-card-head">
+          <h2><HeartPulse aria-hidden="true" /> {t('PII-Free Telemetry Sparklines', 'ከግል መረጃ ነጻ የአፈጻጸም መለኪያዎች')}</h2>
+          <span className="pill"><ShieldCheck aria-hidden="true" /> {t('Zero PII', 'የግል መረጃ የለም')}</span>
+        </div>
+        <div className="row-card">
           <div className="row-card-head">
-            <h2><HeartPulse aria-hidden="true" /> {t('PII-Free Telemetry Sparklines', 'ከግል መረጃ ነጻ የአፈጻጸም መለኪያዎች')}</h2>
-            <span className="pill"><ShieldCheck aria-hidden="true" /> {t('Zero PII', 'የግል መረጃ የለም')}</span>
+            <strong>{t('RPC Latency (ms)', 'የRPC ፍጥነት (ms)')}</strong>
+            {latencySeries.length > 1 ? <Sparkline values={latencySeries} /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
           </div>
-          <div className="row-card">
-            <div className="row-card-head">
-              <strong>{t('RPC Latency (ms)', 'የRPC ፍጥነት (ms)')}</strong>
-              {latencySeries.length > 1 ? <Sparkline values={latencySeries} /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
-            </div>
+        </div>
+        <div className="row-card">
+          <div className="row-card-head">
+            <strong>{t('Error Rate (%)', 'የስህተት መጠን (%)')}</strong>
+            {errorSeries.length > 1 ? <Sparkline values={errorSeries} color="var(--danger)" /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
           </div>
-          <div className="row-card">
-            <div className="row-card-head">
-              <strong>{t('Error Rate (%)', 'የስህተት መጠን (%)')}</strong>
-              {errorSeries.length > 1 ? <Sparkline values={errorSeries} color="var(--danger)" /> : <span className="pill">{t('No samples yet', 'ናሙና የለም')}</span>}
-            </div>
-          </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="panel">
-          <div className="row-card-head">
-            <h2><Activity aria-hidden="true" /> {t('Recent Privileged Audit Pulse', 'የቅርብ ጊዜ ልዩ የኦዲት እንቅስቃሴ')}</h2>
+      <section className="panel" style={{ marginTop: 0 }}>
+        <div className="row-card-head">
+          <h2><Activity aria-hidden="true" /> {t('Recent Privileged Audit Pulse', 'የቅርብ ጊዜ ልዩ የኦዲት እንቅስቃሴ')}</h2>
+        </div>
+        {!health.recent_privileged_events?.length ? (
+          <div className="callout">
+            <AlertTriangle aria-hidden="true" /> {t('No privileged audit events recorded yet.', 'ልዩ የኦዲት ክስተቶች ገና አልተመዘገቡም።')}
           </div>
-          {!health.recent_privileged_events?.length ? (
-            <div className="callout">
-              <AlertTriangle aria-hidden="true" /> {t('No privileged audit events recorded yet.', 'ልዩ የኦዲት ክስተቶች ገና አልተመዘገቡም።')}
-            </div>
-          ) : health.recent_privileged_events.map((ev, idx) => {
-            const ts = ev.created_at ?? ev.occurred_at
-            return (
-              <div className="row-card" key={ev.id ?? `priv-${idx}`}>
-                <div className="row-card-head">
-                  <strong>{humanizeSlug(ev.event_type ?? ev.action ?? 'event', am)}</strong>
-                  <span className="pill">{ts ? new Date(ts).toLocaleString() : '—'}</span>
-                </div>
-                <p>{ev.summary}</p>
+        ) : health.recent_privileged_events.map((ev, idx) => {
+          const ts = ev.created_at ?? ev.occurred_at
+          return (
+            <div className="row-card" key={ev.id ?? `priv-${idx}`}>
+              <div className="row-card-head">
+                <strong>{humanizeSlug(ev.event_type ?? ev.action ?? 'event', am)}</strong>
+                <span className="pill">{ts ? new Date(ts).toLocaleString() : '—'}</span>
               </div>
-            )
-          })}
-        </section>
-      </div>
+              <p>{ev.summary}</p>
+            </div>
+          )
+        })}
+      </section>
+
+      <Suspense fallback={<p role="status">{t('Loading release readiness…', 'የልቀት ዝግጁነት በመጫን ላይ…')}</p>}>
+        <ReleaseReadiness api={api} am={am} />
+      </Suspense>
     </div>
   )
 }
