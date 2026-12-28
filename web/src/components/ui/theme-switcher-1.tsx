@@ -23,25 +23,24 @@ function ThemeOption({
     <button
       type="button"
       className={cn(
-        "relative flex size-8 min-h-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all [&_svg]:size-4",
+        "relative isolate flex size-8 min-h-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all [&_svg]:size-4",
         isActive
-          ? "text-zinc-950 dark:text-zinc-50"
-          : "text-zinc-400 hover:text-zinc-950 dark:text-zinc-500 dark:hover:text-zinc-50"
+          ? "text-zinc-950 dark:text-white"
+          : "text-zinc-400 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
       )}
       role="radio"
       aria-checked={isActive}
       aria-label={`Switch to ${value} theme`}
       onClick={() => onClick(value)}
     >
-      {icon}
-
       {isActive && (
         <motion.div
           layoutId="theme-option"
           transition={{ type: "spring", bounce: 0, duration: 0.35 }}
-          className="absolute inset-0 rounded-full border border-zinc-200/90 bg-zinc-100/80 dark:border-zinc-700 dark:bg-zinc-800/80"
+          className="absolute inset-0 z-0 rounded-full border border-zinc-200/90 bg-zinc-100/90 dark:border-zinc-700 dark:bg-zinc-800/90"
         />
       )}
+      <span className="relative z-10 flex items-center justify-center">{icon}</span>
     </button>
   );
 }

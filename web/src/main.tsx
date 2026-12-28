@@ -705,7 +705,9 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           const active = action === view
           return <button key={action} aria-label={label} title={label}
             aria-current={active ? 'page' : undefined} onClick={() => open(action)}>
-            {animated && active && <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />}
+            {active && (animated
+              ? <motion.span layoutId="sidebar-active-pill" transition={spring} className="nav-pill" aria-hidden="true" />
+              : <span className="nav-pill" aria-hidden="true" />)}
             <Icon/><span>{label}</span>{action === 'notifications' && unread > 0 && <span className="nav-badge" aria-hidden="true">{unread}</span>}
           </button>
         })}

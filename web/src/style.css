@@ -436,6 +436,7 @@ nav button {
   white-space: nowrap;
   font-size: 0.85rem;
   position: relative;
+  isolation: isolate;
   z-index: 1;
   min-height: 36px;
   padding: 0.4375rem 0.75rem;
@@ -857,6 +858,7 @@ main {
 .segmented::-webkit-scrollbar { display: none; }
 .segmented button {
   position: relative;
+  isolation: isolate;
   z-index: 1;
   min-height: 32px;
   padding: 0.3125rem 0.875rem;
