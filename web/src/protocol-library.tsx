@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { BookMarked, Copy, Eye, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
-import { tr } from './i18n'
+import { statusLabel, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const ScoringPreview = lazy(() => import('./scoring-preview'))
@@ -454,7 +454,7 @@ export default function ProtocolLibrary({ api, target, readOnly = false, am }: {
           <div className="setup-step">
             <div className="row-card-head">
               <h3>{preview.name} (v{preview.version})</h3>
-              <span className="pill">{preview.state}</span>
+              <span className="pill">{statusLabel(preview.state, am)}</span>
             </div>
             <p>{preview.instructions}</p>
             <p><strong>{t('Method', 'ዘዴ')}:</strong> {preview.method} · <strong>{t('Unit', 'መለኪያ')}:</strong> {preview.unit}</p>

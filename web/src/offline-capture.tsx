@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CloudDownload, RefreshCw, ShieldAlert, Wifi, WifiOff } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import { loadOfflineChanges, saveOfflineChanges } from './offline-db'
 import type { AthleteAttendance } from './assessment-events'
 
@@ -156,7 +156,7 @@ export default function OfflineCapture({
         if (res.error) {
           results.set(item.id, {
             state: 'rejected',
-            reason: res.error.message || t('Rejected during server eligibility recheck.', 'በአገልጋይ ብቁነት ፍተሻ ወቅት ውድቅ ተደርጓል።')
+            reason: humanizeError(res.error, am, t('Rejected during server eligibility recheck.', 'በአገልጋይ ብቁነት ፍተሻ ወቅት ውድቅ ተደርጓል።'))
           })
         } else {
           results.set(item.id, { state: 'synced' })

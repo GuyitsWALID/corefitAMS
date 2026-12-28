@@ -74,8 +74,8 @@ const STEPS: Record<WalkthroughRole, WalkthroughStep[]> = {
       icon: BarChart3,
       visualTitle: 'Benchmarks · Quadrant · Z-Score',
       visualTitleAm: 'ንጽጽር · ኳድራንት · Z-Score',
-      visualChip: 'AAL2 Audited',
-      visualChipAm: 'በAAL2 የተረጋገጠ',
+      visualChip: '2FA Audited',
+      visualChipAm: 'በ2FA የተረጋገጠ',
       rows: [
         { label: 'Ranked bullet bars & dumbbell deltas', labelAm: 'የደረጃ ንጽጽር እና ለውጥ', badge: '≥10 floor', badgeAm: '≥10 ገደብ', accent: true },
         { label: 'Blinded Talent Quadrant + RAE Q1–Q4', labelAm: 'ድብቅ የተሰጥኦ ኳድራንት', badge: 'Audited reveal', badgeAm: 'በኦዲት መግለጥ' },
@@ -115,7 +115,7 @@ const STEPS: Record<WalkthroughRole, WalkthroughStep[]> = {
       visualChip: 'Lead Scoped',
       visualChipAm: 'በመሪ የተወሰነ',
       rows: [
-        { label: 'Assign Programme Lead roles', labelAm: 'የፕሮግራም መሪ ምደባ', badge: 'AAL2 required', badgeAm: 'AAL2 አስገዳጅ', accent: true },
+        { label: 'Assign Programme Lead roles', labelAm: 'የፕሮግራም መሪ ምደባ', badge: '2FA required', badgeAm: '2FA አስገዳጅ', accent: true },
         { label: 'Enrolled academies per cycle', labelAm: 'በዑደት የተመዘገቡ አካዳሚዎች', badge: 'Live count', badgeAm: 'ቀጥታ ቆጠራ' },
       ],
     },
@@ -392,7 +392,7 @@ const STEPS: Record<WalkthroughRole, WalkthroughStep[]> = {
       visualChip: 'EN / አማ',
       visualChipAm: 'EN / አማ',
       rows: [
-        { label: 'Mandatory AAL2 authenticator', labelAm: 'አስገዳጅ AAL2 አረጋጋጭ', badge: 'Verified', badgeAm: 'ተረጋግጧል', accent: true },
+        { label: 'Mandatory two-factor authenticator', labelAm: 'አስገዳጅ ባለሁለት ደረጃ አረጋጋጭ', badge: 'Verified', badgeAm: 'ተረጋግጧል', accent: true },
         { label: 'Gregorian & Ethiopian calendar', labelAm: 'ግሪጎሪያን እና ኢትዮጵያዊ ቀን', badge: 'Synced', badgeAm: 'ተመሳስሏል' },
       ],
     },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BarChart3, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 interface AthleteSummary {
@@ -85,7 +85,7 @@ export default function PeerComparison({ api, target, am }: { api?: SupabaseClie
       ])
 
       if (peerRes.error) {
-        setErrorMsg(peerRes.error.message || t('Unable to load peer comparison.', 'የእኩዮች ንጽጽርን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(peerRes.error, am, t('Unable to load peer comparison.', 'የእኩዮች ንጽጽርን መጫን አልተቻለም።')))
         setCohort(null)
       } else if (peerRes.data && typeof peerRes.data === 'object') {
         const d = peerRes.data as Record<string, unknown>

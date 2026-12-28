@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { AlertTriangle, ArrowRightLeft, BarChart3, Building2, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import { downloadReportExcel, downloadReportPdf } from './report-download'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -120,7 +120,7 @@ export default function ProgrammeReports({
         }
       })
       if (listRes.error) {
-        setErrorMsg(listRes.error.message || t('Unable to load programme snapshots.', 'የፕሮግራም ቅጽበታዊ ሪፖርቶችን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(listRes.error, am, t('Unable to load programme snapshots.', 'የፕሮግራም ቅጽበታዊ ሪፖርቶችን መጫን አልተቻለም።')))
         setSnapshots([])
         return
       }

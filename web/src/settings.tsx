@@ -225,7 +225,7 @@ export default function Settings({
               <div className="row-card-head">
                 <strong>{t('Authenticator app status', 'የአረጋጋጭ መተግበሪያ ሁኔታ')}</strong>
                 <span className={!enroll ? 'pill pill-accent' : 'pill'}>
-                  {!enroll ? t('Verified (AAL2)', 'ተረጋግጧል (AAL2)') : t('Not enabled', 'አልነቃም')}
+                  {!enroll ? t('Two-factor verified', 'ባለሁለት ደረጃ ተረጋግጧል') : t('Not enabled', 'አልነቃም')}
                 </span>
               </div>
               <p>

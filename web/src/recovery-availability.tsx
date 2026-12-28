@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, Lock, RefreshCw, ShieldAlert, UserCheck } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type Availability = 'available' | 'conditional' | 'restricted'
@@ -112,7 +112,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to load recovery records.', 'የማገገሚያ መዝገቦችን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to load recovery records.', 'የማገገሚያ መዝገቦችን መጫን አልተቻለም።')))
         setEpisodes([])
         setRoster([])
         setTests([])
@@ -227,7 +227,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to record clearance.', 'ማጽደቂያን መመዝገብ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to record clearance.', 'ማጽደቂያን መመዝገብ አልተቻለም።')))
         return
       }
       setEpisodes(list => list.map(ep => ep.id !== epId ? ep : {
@@ -259,7 +259,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to log nonparticipation.', 'አለመሳተፍን መመዝገብ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to log nonparticipation.', 'አለመሳተፍን መመዝገብ አልተቻለም።')))
         return
       }
       setNonParticipationLogged(prev => ({ ...prev, [testName]: true }))

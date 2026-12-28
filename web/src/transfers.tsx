@@ -243,7 +243,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
       <div className="row-card-head">
         <h2>{t('Coordinated transfer and enrolment', 'የተቀናጀ ዝውውር እና ምዝገባ')}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span className="pill">{t('P83 history', 'P83 ታሪክ')}</span>
+          <span className="pill">{t('Verified history', 'የተረጋገጠ ታሪክ')}</span>
           {api && (
             <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
               <RefreshCw aria-hidden="true"/>{t('Refresh', 'አድስ')}
@@ -355,7 +355,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
                   {!h.comparable && <p>{t('Incompatible method kept separate from comparable trend.', 'የማይጣጣም ዘዴ ከተነጻጻሪ አዝማሚያ ተለይቶ ይቀመጣል።')}</p>}
                 </div>
               ))}
-              <p>{t('Post-transfer tests at the former organization, private coaching notes and identity evidence are excluded (P83).', 'ከዝውውር በኋላ በቀድሞው ድርጅት የተደረጉ ሙከራዎች፣ የግል ማስታወሻዎች እና የማንነት ማስረጃዎች አይካተቱም (P83)።')}</p>
+              <p>{t('Post-transfer tests at the former organization, private coaching notes and identity evidence are excluded.', 'ከዝውውር በኋላ በቀድሞው ድርጅት የተደረጉ ሙከራዎች፣ የግል ማስታወሻዎች እና የማንነት ማስረጃዎች አይካተቱም።')}</p>
             </div>
           )}
         </article>

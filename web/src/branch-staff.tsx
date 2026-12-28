@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, Mail, RefreshCw, ShieldCheck, Users } from 'lucide-react'
-import { roleLabel, tr } from './i18n'
+import { humanizeError, roleLabel, tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 
 interface BranchStaffMember {
@@ -45,7 +45,7 @@ export default function BranchStaff({
       if (!active) return
       setLoading(false)
       if (res.error) {
-        setLoadError(res.error.message || t('Could not load branch staff assignments. Try again.', 'የቅርንጫፍ ሠራተኛ ምደባዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+        setLoadError(humanizeError(res.error, am, t('Could not load branch staff assignments. Try again.', 'የቅርንጫፍ ሠራተኛ ምደባዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።')))
         setRows([])
         return
       }

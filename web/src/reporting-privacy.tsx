@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Lock, RefreshCw, ShieldAlert } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type Surface = 'preview' | 'tooltip' | 'pdf' | 'excel'
@@ -69,7 +69,7 @@ export default function ReportingPrivacy({ api, target, am }: { api?: SupabaseCl
       }
 
       if (evalRes.error) {
-        setErrorMsg(evalRes.error.message || t('Unable to evaluate privacy suppression.', 'የግላዊነት መደበቅን መገምገም አልተቻለም።'))
+        setErrorMsg(humanizeError(evalRes.error, am, t('Unable to evaluate privacy suppression.', 'የግላዊነት መደበቅን መገምገም አልተቻለም።')))
         setRows([])
         return
       }

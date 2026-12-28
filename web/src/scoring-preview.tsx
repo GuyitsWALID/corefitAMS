@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Calculator, Layers, RefreshCw } from 'lucide-react'
-import { tr } from './i18n'
+import { statusLabel, tr } from './i18n'
 
 interface AttemptInput {
   id: number
@@ -147,7 +147,7 @@ export default function ScoringPreview({ api, orgId, am }: { api?: SupabaseClien
         <article className="row-card" key={s.session_id}>
           <div className="row-card-head">
             <strong>{s.athlete_name} · {s.protocol_name_en}</strong>
-            <span className="pill pill-accent">{s.status} · {s.attempts_count} {t('attempts', 'ሙከራዎች')}</span>
+            <span className="pill pill-accent">{statusLabel(s.status, am)} · {s.attempts_count} {t('attempts', 'ሙከራዎች')}</span>
           </div>
           <p>{s.assessment_date} · {s.scoring_rule}</p>
         </article>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { AlertTriangle, BarChart3, Building2, CheckCircle2, FileSpreadsheet, FileText, History, Lock, RefreshCw, ShieldAlert } from 'lucide-react'
-import { tr } from './i18n'
+import { statusLabel, tr } from './i18n'
 import { downloadReportExcel, downloadReportPdf } from './report-download'
 import { isId } from './workspace'
 
@@ -339,7 +339,7 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
       if (problem) {
         setAlertMsg(
           problem === 'denied'
-            ? t('Access denied: AAL2 Programme Lead authority is required to approve releases.', 'ፈቃድ ተከልክሏል፡ ልቀቶችን ለማጽደቅ የAAL2 ፕሮግራም መሪ ሥልጣን ያስፈልጋል።')
+            ? t('Access denied: Two-factor verified Programme Lead authority is required to approve releases.', 'ፈቃድ ተከልክሏል፡ ልቀቶችን ለማጽደቅ ባለሁለት ደረጃ የተረጋገጠ የፕሮግራም መሪ ሥልጣን ያስፈልጋል።')
             : t('Could not approve release. Verify approval note, replacement reason, and cycle status.', 'ልቀቱን ማጽደቅ አልተቻለም። ማስታወሻውን፣ ምክንያቱን እና የዙር ሁኔታን ያረጋግጡ።')
         )
         return
@@ -427,7 +427,7 @@ export function ProgrammeRecords({ api, programmeId, am }: Props) {
               >
                 {cycles.map(row => (
                   <option key={row.cycle_id} value={row.cycle_id}>
-                    {row.title} ({row.status})
+                    {row.title} ({statusLabel(row.status, am)})
                   </option>
                 ))}
               </select>

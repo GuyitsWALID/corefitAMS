@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, History, RefreshCw } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 interface ReleaseRecord {
@@ -71,7 +71,7 @@ export default function ReportRelease({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to load release history.', 'የልቀት ታሪክን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to load release history.', 'የልቀት ታሪክን መጫን አልተቻለም።')))
         setHistory([])
         return
       }
@@ -115,7 +115,7 @@ export default function ReportRelease({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to freeze corrected snapshot.', 'የታረመውን ቅጽበታዊ ሪፖርት ማዘጋጀት አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to freeze corrected snapshot.', 'የታረመውን ቅጽበታዊ ሪፖርት ማዘጋጀት አልተቻለም።')))
         return
       }
       setCorrectionPending(true)
@@ -146,7 +146,7 @@ export default function ReportRelease({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to issue replacement release.', 'ምትክ ልቀት ማውጣት አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to issue replacement release.', 'ምትክ ልቀት ማውጣት አልተቻለም።')))
         return
       }
       setHistory(list => [{

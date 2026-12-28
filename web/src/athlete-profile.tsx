@@ -5,7 +5,7 @@ import {
   Activity, ArrowLeft, CheckCircle2, HeartPulse, Lock, Plus, ShieldCheck,
   Trash2, UserRound, Users
 } from 'lucide-react'
-import { tr } from './i18n'
+import { statusLabel, tr } from './i18n'
 import { fetchSignedMediaUrl, uploadPrivateMedia } from './storage-media'
 import type { AthleteRecord } from './athletes'
 
@@ -506,7 +506,7 @@ export default function AthleteProfile({
             <p>
               {athlete.photo_mode === 'granted'
                 ? `${t('Identification photo', 'የመታወቂያ ፎቶ')}: ${athlete.photo_name ?? 'Uploaded'}`
-                : `${t('Neutral avatar · Photo exception', 'ገለልተኛ አምሳያ · የፎቶ ልዩ ፈቃድ')} (${athlete.exception_status}) · ${athlete.exception_method ?? ''}`}
+                : `${t('Neutral avatar · Photo exception', 'ገለልተኛ አምሳያ · የፎቶ ልዩ ፈቃድ')} (${statusLabel(athlete.exception_status, am)}) · ${athlete.exception_method ?? ''}`}
             </p>
           </div>
         </div>

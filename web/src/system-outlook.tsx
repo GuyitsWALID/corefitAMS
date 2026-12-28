@@ -481,7 +481,7 @@ export default function SystemOutlook({
             <div className="callout">
               <Lock aria-hidden="true" />{' '}
               {revealNames
-                ? t('AAL2 audited name reveal active — identity views are logged to the immutable audit trail.', 'በAAL2 የተረጋገጠ የስም መግለጥ ንቁ ነው — ሁሉም እይታዎች በኦዲት መዝገብ ይመዘገባሉ።')
+                ? t('Audited name reveal active — identity views are logged to the immutable audit trail.', 'በኦዲት የተረጋገጠ የስም መግለጥ ንቁ ነው — ሁሉም እይታዎች በኦዲት መዝገብ ይመዘገባሉ።')
                 : t('Anti-nepotism blinded mode active — athletes appear as anonymized IDs until audited reveal is enabled.', 'የገለልተኝነት ድብቅ ሁኔታ ንቁ ነው — በኦዲት የተረጋገጠ እይታ እስኪነቃ አትሌቶች በኮድ ይታያሉ።')}
             </div>
           </section>

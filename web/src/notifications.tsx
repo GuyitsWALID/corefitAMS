@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { tr } from './i18n'
+import { categoryLabel, tr } from './i18n'
 import { isCycleNotice, type Notice } from './notices'
 
 const categories = ['Assessment reminders','Development reviews','Report updates'] as const
@@ -133,7 +133,7 @@ export default function Notifications({ api, account, items, connected, read, ma
         <strong>{!(item.read_at || read.has(item.id)) && <span className="unread-dot" aria-hidden="true"/>}{heading}</strong>
         {item.read_at || read.has(item.id) ? <span className="pill">{t('Read', 'ተነቧል')}</span> : <span className="pill pill-accent">{t('Unread', 'ያልተነበበ')}</span>}
       </div>
-      <p>{item.category} · {t('Due', 'የመጨረሻ ቀን')} <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
+      <p>{categoryLabel(item.category, am)} · {t('Due', 'የመጨረሻ ቀን')} <time dateTime={item.due_at}>{new Date(item.due_at).toUTCString()}</time></p>
       <div className="actions">
         <button className="secondary" onClick={()=>open(item)}>
           {cycleNotice ? t('View cycle requirements', 'የዙር መስፈርቶችን ይመልከቱ') : t('Open workspace task', 'የሥራ ቦታ ተግባር ክፈት')}

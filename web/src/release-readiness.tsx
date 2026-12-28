@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { AlertTriangle, CheckCircle2, RefreshCw, RotateCcw, Server, ShieldCheck } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 interface SmokeCheck {
@@ -54,7 +54,7 @@ export default function ReleaseReadiness({ api, target, am }: { api?: SupabaseCl
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to load release readiness telemetry.', 'የልቀት ዝግጁነት መረጃን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to load release readiness telemetry.', 'የልቀት ዝግጁነት መረጃን መጫን አልተቻለም።')))
         setReadiness(null)
         return
       }
@@ -97,7 +97,7 @@ export default function ReleaseReadiness({ api, target, am }: { api?: SupabaseCl
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to record telemetry metric.', 'የቴሌሜትሪ መለኪያን መመዝገብ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to record telemetry metric.', 'የቴሌሜትሪ መለኪያን መመዝገብ አልተቻለም።')))
         return false
       }
       return true

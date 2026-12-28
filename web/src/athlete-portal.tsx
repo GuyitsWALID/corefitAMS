@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, Lock, RefreshCw, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type AccessStatus = 'birthday_no_auto' | 'requested' | 'rejected' | 'verified'
@@ -58,7 +58,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to load athlete access status.', 'የአትሌት መዳረሻ ሁኔታን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to load athlete access status.', 'የአትሌት መዳረሻ ሁኔታን መጫን አልተቻለም።')))
         setActiveRequest(null)
         return
       }
@@ -148,7 +148,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to submit personal access request.', 'የግል መዳረሻ ጥያቄን ማቅረብ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to submit personal access request.', 'የግል መዳረሻ ጥያቄን ማቅረብ አልተቻለም።')))
         return
       }
       setAccessStatus('requested')
@@ -176,7 +176,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to reject access request.', 'የመዳረሻ ጥያቄን ውድቅ ማድረግ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to reject access request.', 'የመዳረሻ ጥያቄን ውድቅ ማድረግ አልተቻለም።')))
         return
       }
       setAccessStatus('rejected')
@@ -205,7 +205,7 @@ export default function AthletePortal({ api, target, am }: { api?: SupabaseClien
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to approve identity transition.', 'የማንነት ሽግግርን መፍቀድ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to approve identity transition.', 'የማንነት ሽግግርን መፍቀድ አልተቻለም።')))
         return
       }
       const viewRes = await api.rpc('athlete_access_command', {

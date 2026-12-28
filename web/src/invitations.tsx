@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { actionLabel, roleLabel, tr } from './i18n'
+import { actionDescription, actionLabel, deliveryLabel, roleLabel, statusLabel, tr } from './i18n'
 import { isId, scopeLabel, type WorkspaceAssignment } from './workspace'
 
 type Grant = Pick<WorkspaceAssignment, 'organization_id' | 'branch_id' | 'site_id' | 'team_id' | 'role' | 'actions'>
@@ -249,14 +249,20 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
               </label>
             </div>
             <div className="permissions-grid">
-              {['entry', 'finalize', 'manage_invitations']
+              {['entry', 'finalize', 'register_athletes', 'manage_invitations']
                 .filter(a => target.actions.includes(a) && (a !== 'manage_invitations' || role === 'organization_administrator'))
-                .map(a => (
-                  <label className="check" key={a}>
-                    <input type="checkbox" name="action" value={a} />
-                    <span>{actionLabel(a, am)}</span>
-                  </label>
-                ))}
+                .map(a => {
+                  const desc = actionDescription(a, am)
+                  return (
+                    <label className="check" key={a} style={{ alignItems: 'flex-start' }}>
+                      <input type="checkbox" name="action" value={a} style={{ marginTop: 2 }} />
+                      <span>
+                        <span style={{ display: 'block', fontWeight: 550 }}>{actionLabel(a, am)}</span>
+                        {desc && <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--ink-muted)', fontWeight: 400 }}>{desc}</span>}
+                      </span>
+                    </label>
+                  )
+                })}
             </div>
             {formError && <p role="alert">{formError}</p>}
             <button className="primary">{t('Issue invitation', 'ግብዣ ላክ')}</button>
@@ -285,17 +291,11 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
           <select value={filter} onChange={e => setFilter(e.target.value)}>
             {(['all', 'pending', 'accepted', 'expired', 'revoked', 'superseded', 'failed delivery'] as const).map(s => (
               <option key={s} value={s}>
-                {am
-                  ? ({
-                      all: 'ሁሉም',
-                      pending: 'በመጠባበቅ ላይ',
-                      accepted: 'ተቀባይነት ያገኘ',
-                      expired: 'ጊዜው ያለፈበት',
-                      revoked: 'የተሰረዘ',
-                      superseded: 'የተተካ',
-                      'failed delivery': 'ያልተላከ',
-                    }[s])
-                  : s}
+                {s === 'all'
+                  ? t('All', 'ሁሉም')
+                  : s === 'failed delivery'
+                    ? t('Failed Delivery', 'ያልተላከ')
+                    : statusLabel(s, am)}
               </option>
             ))}
           </select>
@@ -305,18 +305,20 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
           .filter(row => filter === 'all' || filter === row.state || (filter === 'failed delivery' && row.delivery_status === 'failed'))
           .map(row => {
             const bName = branchNameFor(row.branch_id)
+            const stateText = statusLabel(row.state, am)
+            const deliveryText = deliveryLabel(row.delivery_status, am)
             return (
               <div className="row-card" key={row.invitation_id}>
                 <div className="row-card-head">
                   <strong>{row.email}</strong>
-                  <span className="pill">{row.state} · {row.delivery_status}</span>
+                  <span className="pill">{stateText} · {deliveryText}</span>
                 </div>
                 <p>
                   {roleLabel(row.role, am)}
                   {bName ? ` · ${bName}` : ''}
                   {row.actions.length ? ` · ${row.actions.map(a => actionLabel(a, am)).join(', ')}` : ''}
                 </p>
-                <p>{t('Status', 'ሁኔታ')}: {row.state} · {t('Delivery', 'ማድረስ')}: {row.delivery_status}</p>
+                <p>{t('Status', 'ሁኔታ')}: {stateText} · {t('Delivery', 'ማድረስ')}: {deliveryText}</p>
                 <p>{t('Expiry (UTC)', 'የማብቂያ ጊዜ (UTC)')} {row.expires_at}</p>
                 {row.state === 'pending' && (
                   <div className="actions">

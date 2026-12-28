@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Archive, RefreshCw, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 const ReleaseReadiness = lazy(() => import('./release-readiness'))
@@ -113,7 +113,7 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
         }),
       ])
       if (polRes.error) {
-        setErrorMsg(polRes.error.message || t('Unable to load retention policies.', 'የማቆያ ፖሊሲዎችን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(polRes.error, am, t('Unable to load retention policies.', 'የማቆያ ፖሊሲዎችን መጫን አልተቻለም።')))
         setPolicies([])
       } else {
         const rawPols = Array.isArray((polRes.data as { policies?: unknown[] } | null)?.policies)
@@ -123,7 +123,7 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
       }
 
       if (reqRes.error) {
-        setErrorMsg(prev => prev || reqRes.error?.message || t('Unable to load deletion requests.', 'የስረዛ ጥያቄዎችን መጫን አልተቻለም።'))
+        setErrorMsg(prev => prev || humanizeError(reqRes.error, am, t('Unable to load deletion requests.', 'የስረዛ ጥያቄዎችን መጫን አልተቻለም።')))
         setRequests([])
       } else {
         const rawReqs = Array.isArray((reqRes.data as { requests?: unknown[] } | null)?.requests)
@@ -171,7 +171,7 @@ export default function RetentionDeletion({ api, target, am }: { api?: SupabaseC
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to restore record.', 'መዝገቡን መመለስ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to restore record.', 'መዝገቡን መመለስ አልተቻለም።')))
         return
       }
       setRequests(list => list.map(r => r.id !== id ? r : { ...r, status: 'restored', recoverable: false }))

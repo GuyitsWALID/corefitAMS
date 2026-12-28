@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { humanizeError } from './i18n'
 
 export type MediaKind = 'athlete_photo' | 'consent_evidence' | 'temp_id_doc'
 export type StoragePurpose =
@@ -85,7 +86,7 @@ export async function uploadPrivateMedia(
   })
 
   if (prep.error) {
-    return { error: prep.error.message || 'Upload authorization denied.' }
+    return { error: humanizeError(prep.error, false, 'Upload authorization denied.') }
   }
   if (prep.data && typeof prep.data === 'object') {
     const pd = prep.data as Record<string, unknown>
@@ -100,7 +101,7 @@ export async function uploadPrivateMedia(
     contentType: opts.file.type || undefined,
   })
   if (uploadRes.error) {
-    return { error: uploadRes.error.message || 'Could not upload file to private storage.' }
+    return { error: humanizeError(uploadRes.error, false, 'Could not upload file to private storage.') }
   }
 
   const confirmRes = await api.rpc('storage_media_command', {
@@ -114,7 +115,7 @@ export async function uploadPrivateMedia(
     }
   })
   if (confirmRes.error) {
-    return { error: confirmRes.error.message || 'Could not confirm private media upload.' }
+    return { error: humanizeError(confirmRes.error, false, 'Could not confirm private media upload.') }
   }
   if (confirmRes.data && typeof confirmRes.data === 'object') {
     const cd = confirmRes.data as Record<string, unknown>

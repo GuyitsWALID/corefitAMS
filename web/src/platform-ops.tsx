@@ -6,7 +6,7 @@ import {
   CheckCircle2, Clock, FileText, HeartPulse, ShieldCheck, Users
 } from 'lucide-react'
 import { Sparkline } from './analytics-charts'
-import { roleLabel, tr } from './i18n'
+import { humanizeSlug, roleLabel, statusLabel, tr } from './i18n'
 
 export interface ProgrammeRow {
   programme_id: string
@@ -212,7 +212,7 @@ export function TransferEscalations({ api, am }: { api?: SupabaseClient; am: boo
           <div className="row-card-head">
             <strong>{row.athlete_label} · {row.from_org} → {row.to_org}</strong>
             <span className={row.state === 'resolved' ? 'pill pill-accent' : 'pill'}>
-              {row.state === 'resolved' ? t('Resolved', 'ተወስኗል') : `${row.hours_pending}h · ${row.state}`}
+              {row.state === 'resolved' ? t('Resolved', 'ተወስኗል') : `${row.hours_pending}h · ${statusLabel(row.state, am)}`}
             </span>
           </div>
           {row.reason && <p>{row.reason}</p>}
@@ -334,7 +334,7 @@ export function PlatformUsers({ api, am, manageLeads }: { api?: SupabaseClient; 
         <label>{t('2FA status', 'የ2FA ሁኔታ')}
           <select value={mfaFilter} onChange={e => setMfaFilter(e.target.value)}>
             <option value="all">{t('Any', 'ሁሉም')}</option>
-            <option value="verified">{t('Verified (AAL2)', 'ተረጋግጧል (AAL2)')}</option>
+            <option value="verified">{t('Two-factor verified', 'ባለሁለት ደረጃ ተረጋግጧል')}</option>
             <option value="not_enabled">{t('Not enabled', 'አልነቃም')}</option>
           </select>
         </label>
@@ -456,7 +456,7 @@ export function AuditLogs({ api, organizationId, am }: { api?: SupabaseClient; o
         return (
           <article className="row-card" key={ev.id ?? `ev-${idx}`}>
             <div className="row-card-head">
-              <strong>{act}</strong>
+              <strong>{humanizeSlug(act, am)}</strong>
               <span className={ev.severity === 'privileged' || ev.category === 'governance' ? 'pill pill-accent' : 'pill'}>
                 {ts ? new Date(ts).toLocaleString() : '—'}
               </span>
@@ -599,7 +599,7 @@ export function SystemHealth({ api, am }: { api?: SupabaseClient; am: boolean })
             return (
               <div className="row-card" key={ev.id ?? `priv-${idx}`}>
                 <div className="row-card-head">
-                  <strong>{ev.event_type ?? ev.action ?? 'event'}</strong>
+                  <strong>{humanizeSlug(ev.event_type ?? ev.action ?? 'event', am)}</strong>
                   <span className="pill">{ts ? new Date(ts).toLocaleString() : '—'}</span>
                 </div>
                 <p>{ev.summary}</p>

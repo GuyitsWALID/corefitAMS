@@ -6,7 +6,7 @@ import {
   CheckCircle2, FileText, Fingerprint, Layers, ShieldCheck, Users
 } from 'lucide-react'
 import { ActivityAreaChart, Sparkline, type ActivityPoint } from './analytics-charts'
-import { tr } from './i18n'
+import { humanizeSlug, tr } from './i18n'
 
 export interface ExecutiveKpi {
   id?: string
@@ -555,7 +555,7 @@ export default function ExecutiveDashboard({
                 {platform.recentAudit.map(ev => (
                   <div className="exec-feed-row" key={ev.id}>
                     <div>
-                      <strong>{ev.action}</strong>
+                      <strong>{humanizeSlug(ev.action, am)}</strong>
                       <p>{[ev.actor_email, ev.entity_type].filter(Boolean).join(' · ') || t('System event', 'የሲስተም ክስተት')}</p>
                     </div>
                     <span className="pill">{ev.occurred_at}</span>

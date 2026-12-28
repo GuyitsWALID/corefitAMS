@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Download, FileSpreadsheet, FileText, Lock, RefreshCw } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import { downloadReportExcel, downloadReportPdf } from './report-download'
 import type { WorkspaceAssignment } from './workspace'
 
@@ -170,7 +170,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
         }),
       ])
       if (tplRes.error) {
-        setErrorMsg(tplRes.error.message || t('Unable to load report templates.', 'የሪፖርት አብነቶችን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(tplRes.error, am, t('Unable to load report templates.', 'የሪፖርት አብነቶችን መጫን አልተቻለም።')))
       } else if (tplRes.data && typeof tplRes.data === 'object') {
         const d = tplRes.data as { recovery_access?: boolean }
         if (typeof d.recovery_access === 'boolean') setServerRecoveryAccess(d.recovery_access)
@@ -193,7 +193,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
         setCyclePeriods([])
       }
       if (expRes.error) {
-        setErrorMsg(prev => prev || expRes.error?.message || t('Unable to load recent exports.', 'የቅርብ ጊዜ መላኪያዎችን መጫን አልተቻለም።'))
+        setErrorMsg(prev => prev || humanizeError(expRes.error, am, t('Unable to load recent exports.', 'የቅርብ ጊዜ መላኪያዎችን መጫን አልተቻለም።')))
         setExportsLog([])
       } else {
         const rawExports = Array.isArray((expRes.data as { exports?: unknown[] } | null)?.exports)
@@ -253,7 +253,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to generate export.', 'መላኪያውን ማመንጨት አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to generate export.', 'መላኪያውን ማመንጨት አልተቻለም።')))
         return
       }
       const sectionNames = includedSections.map(s => am ? s.labelAm : s.label).join(', ')

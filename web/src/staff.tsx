@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { Mail, Pencil, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react'
-import { actionLabel, roleLabel, tr } from './i18n'
+import { actionDescription, actionLabel, humanizeError, roleLabel, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type Role = 'performance_coach' | 'head_coach' | 'branch_manager' | 'organization_administrator'
@@ -60,12 +60,7 @@ const fallbackTemplates: Record<Role, { default_actions: string[]; allowed_actio
   },
 }
 
-const permissionItems: Array<{ key: string; labelEn: string }> = [
-  { key: 'entry', labelEn: 'Record attempts' },
-  { key: 'finalize', labelEn: 'Finalize results' },
-  { key: 'register_athletes', labelEn: 'Register athletes' },
-  { key: 'manage_invitations', labelEn: 'Manage invitations' },
-]
+const permissionKeys = ['entry', 'finalize', 'register_athletes', 'manage_invitations'] as const
 
 function asString(v: unknown, fallback = ''): string {
   return typeof v === 'string' ? v : v == null ? fallback : String(v)
@@ -188,7 +183,7 @@ export default function StaffEditor({
       }
 
       if (assignRes.error) {
-        setLoadError(assignRes.error.message || t('Could not load staff assignments. Try again.', 'የሠራተኛ ምደባዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።'))
+        setLoadError(humanizeError(assignRes.error, am, t('Could not load staff assignments. Try again.', 'የሠራተኛ ምደባዎችን መጫን አልተቻለም። እንደገና ይሞክሩ።')))
         setAssignments([])
         return
       }
@@ -367,12 +362,7 @@ export default function StaffEditor({
 
       const res = await api.rpc('staff_permission_command', { payload })
       if (res.error) {
-        const msg = res.error.message || ''
-        if (/last_org_admin/i.test(msg)) {
-          setModalError(t('Cannot downgrade the last active Organization Administrator. Assign another Organization Administrator first.', 'የመጨረሻውን ንቁ የድርጅት አስተዳዳሪ ሚና መቀየር አይቻልም። መጀመሪያ ሌላ የድርጅት አስተዳዳሪ ይመድቡ።'))
-        } else {
-          setModalError(msg || t('Could not save role assignment. Check permissions and try again.', 'የሚና ምደባውን ማስቀመጥ አልተቻለም። ፈቃዶችን አረጋግጠው እንደገና ይሞክሩ።'))
-        }
+        setModalError(humanizeError(res.error, am, t('Could not save role assignment. Check permissions and try again.', 'የሚና ምደባውን ማስቀመጥ አልተቻለም። ፈቃዶችን አረጋግጠው እንደገና ይሞክሩ።')))
         return
       }
 
@@ -403,12 +393,7 @@ export default function StaffEditor({
         },
       })
       if (res.error) {
-        const msg = res.error.message || ''
-        if (/last_org_admin/i.test(msg) || (res.error as { code?: string }).code === 'PT409') {
-          setActionError(t('Cannot remove the last active Organization Administrator. Assign another Organization Administrator first.', 'የመጨረሻውን ንቁ የድርጅት አስተዳዳሪ ማስወገድ አይቻልም። መጀመሪያ ሌላ የድርጅት አስተዳዳሪ ይመድቡ።'))
-        } else {
-          setActionError(msg || t('Could not remove role assignment. Try again.', 'የሚና ምደባውን ማስወገድ አልተቻለም። እንደገና ይሞክሩ።'))
-        }
+        setActionError(humanizeError(res.error, am, t('Could not remove role assignment. Try again.', 'የሚና ምደባውን ማስወገድ አልተቻለም። እንደገና ይሞክሩ።')))
         return
       }
       setConfirmDeleteId(null)
@@ -525,7 +510,7 @@ export default function StaffEditor({
                     {row.actions.length > 0
                       ? row.actions.map(action => (
                           <span className="pill" key={action}>
-                            {am ? actionLabel(action, true) : (permissionItems.find(p => p.key === action)?.labelEn ?? actionLabel(action, false))}
+                            {actionLabel(action, am)}
                           </span>
                         ))
                       : <span className="pill">{t('Default permissions', 'ነባሪ ፈቃዶች')}</span>}
@@ -727,19 +712,26 @@ export default function StaffEditor({
                 </div>
                 <p>{t('Locked actions fall outside your assignment or the selected role.', 'የተቆለፉ ተግባራት ከምደባዎ ወይም ከተመረጠው ሚና ውጭ ናቸው።')}</p>
                 <div className="permissions-grid">
-                  {permissionItems.map(({ key, labelEn }) => (
-                    <label className="check" key={key}>
-                      <input
-                        type="checkbox"
-                        disabled={!allowed(formRole, key)}
-                        checked={formActions.includes(key)}
-                        onChange={e => setFormActions(prev => (
-                          e.target.checked ? [...prev, key] : prev.filter(a => a !== key)
-                        ))}
-                      />
-                      <span>{am ? actionLabel(key, true) : labelEn}</span>
-                    </label>
-                  ))}
+                  {permissionKeys.map(key => {
+                    const desc = actionDescription(key, am)
+                    return (
+                      <label className="check" key={key} style={{ alignItems: 'flex-start' }}>
+                        <input
+                          type="checkbox"
+                          style={{ marginTop: 2 }}
+                          disabled={!allowed(formRole, key)}
+                          checked={formActions.includes(key)}
+                          onChange={e => setFormActions(prev => (
+                            e.target.checked ? [...prev, key] : prev.filter(a => a !== key)
+                          ))}
+                        />
+                        <span>
+                          <span style={{ display: 'block', fontWeight: 550 }}>{actionLabel(key, am)}</span>
+                          {desc && <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--ink-muted)', fontWeight: 400 }}>{desc}</span>}
+                        </span>
+                      </label>
+                    )
+                  })}
                 </div>
               </div>
 

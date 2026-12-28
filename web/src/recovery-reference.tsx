@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
 import { CheckCircle2, Lock, RefreshCw, Scale } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
 import type { WorkspaceAssignment } from './workspace'
 
 type ScenarioCount = 3 | 2 | 1 | 0
@@ -78,7 +78,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to load pre-injury references.', 'የቅድመ-ጉዳት ማጣቀሻዎችን መጫን አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to load pre-injury references.', 'የቅድመ-ጉዳት ማጣቀሻዎችን መጫን አልተቻለም።')))
         setReferences([])
         return
       }
@@ -136,7 +136,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
           }
         })
         if (suggestRes.error) {
-          setErrorMsg(suggestRes.error.message || t('Unable to evaluate reference candidates.', 'የማጣቀሻ አማራጮችን መገምገም አልተቻለም።'))
+          setErrorMsg(humanizeError(suggestRes.error, am, t('Unable to evaluate reference candidates.', 'የማጣቀሻ አማራጮችን መገምገም አልተቻለም።')))
         }
       }
     } catch (err) {
@@ -226,7 +226,7 @@ export default function RecoveryReference({ api, target, am }: { api?: SupabaseC
         }
       })
       if (error) {
-        setErrorMsg(error.message || t('Unable to confirm pre-injury reference.', 'የቅድመ-ጉዳት ማጣቀሻን ማረጋገጥ አልተቻለም።'))
+        setErrorMsg(humanizeError(error, am, t('Unable to confirm pre-injury reference.', 'የቅድመ-ጉዳት ማጣቀሻን ማረጋገጥ አልተቻለም።')))
         return
       }
       const val = choiceValue(selected)
