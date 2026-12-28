@@ -75,12 +75,14 @@ function parseHistoryRows(data: unknown): VerifiedHistoryRow[] {
     .filter(h => !h.post_transfer)
 }
 
-export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
+export default function TransfersPanel({ api, orgId, orgName, roster, initialAthleteId, onChanged, am }: {
   api?: SupabaseClient
   account: string
   orgId: string
   orgName: string
   roster: AthleteRecord[]
+  initialAthleteId?: string
+  onChanged?: () => void
   am: boolean
 }) {
   const t = tr(am)
@@ -92,7 +94,10 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
   const [reloadTick, setReloadTick] = useState(0)
   const [busy, setBusy] = useState(false)
 
-  const [athleteId, setAthleteId] = useState(() => roster[0]?.id ?? '')
+  const [athleteId, setAthleteId] = useState(() => initialAthleteId || roster[0]?.id || '')
+  useEffect(() => {
+    if (initialAthleteId) setAthleteId(initialAthleteId)
+  }, [initialAthleteId])
   const [mode, setMode] = useState<'transfer' | 'add_enrolment'>('transfer')
   const [receivingOrg, setReceivingOrg] = useState('Addis Youth Academy')
   const [status, setStatus] = useState('')
@@ -189,6 +194,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
       share_feedback: false,
     }
     setRequests(prev => [req, ...prev.filter(x => x.id !== req.id)])
+    onChanged?.()
     setStatus(mode === 'transfer'
       ? t('Transfer request created. No private results are previewed while pending.', 'የዝውውር ጥያቄ ተፈጥሯል። በመጠባበቅ ላይ ሳለ የግል ውጤቶች አይታዩም።')
       : t('Additional enrolment request created. Existing enrolments remain active.', 'ተጨማሪ የምዝገባ ጥያቄ ተፈጥሯል። ነባር ምዝገባዎች ንቁ ሆነው ይቆያሉ።'))
@@ -233,6 +239,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, am }: {
       }
     }
     setRequests(prev => prev.map(r => r.id === id ? { ...r, ...patch } : r))
+    if (patch.status) onChanged?.()
     setStatus(msg)
   }
 

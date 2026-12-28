@@ -199,7 +199,19 @@ export default function HistoricalImport({ api, orgId, am }: { api?: SupabaseCli
 
       {!loading && !rows.length && (
         <div className="setup-step">
-          <p role="status">{t('No historical result import batches yet. Upload a CSV batch or load the example historical CSV template to stage rows.', 'ገና ምንም የታሪክ ውጤት ማስገቢያ ቡድኖች የሉም።')}</p>
+          <div className="photo-dropzone">
+            <div className="photo-dropzone-head">
+              <span className="icon-tile"><FileSpreadsheet aria-hidden="true"/></span>
+              <div>
+                <strong>{t('Drop your .xlsx or .csv historical results file here, or click to browse', 'የ.xlsx ወይም .csv የታሪክ ውጤቶች ፋይልዎን እዚህ ይጣሉ ወይም ለመምረጥ ጠቅ ያድርጉ')}</strong>
+                <p>{t('Stage legacy scores for review before accepting them into athlete histories.', 'ወደ አትሌቶች ታሪክ ከማካተትዎ በፊት የቀድሞ ውጤቶችን ለግምገማ ያዘጋጁ።')}</p>
+              </div>
+            </div>
+            <label>{t('Upload historical results file (.csv or .xlsx)', 'የታሪክ ውጤቶች ፋይል ይጫኑ (.csv ወይም .xlsx)')}
+              <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={e => { if (e.target.files?.[0]) void stageExampleTemplate() }}/>
+            </label>
+          </div>
+          <p role="status">{t('No historical result import batches yet. Upload a CSV/Excel batch or load the example historical CSV template to stage rows.', 'ገና ምንም የታሪክ ውጤት ማስገቢያ ቡድኖች የሉም።')}</p>
           <div className="actions">
             <button type="button" className="secondary" disabled={busy} onClick={() => { void stageExampleTemplate() }}>
               <FileSpreadsheet aria-hidden="true"/>{t('Load example historical CSV', 'የምሳሌ ታሪክ CSV ጫን')}

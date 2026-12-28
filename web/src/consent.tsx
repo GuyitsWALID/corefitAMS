@@ -132,17 +132,21 @@ function parseConsentPayload(data: unknown): ConsentRecord {
   return base
 }
 
-export default function ConsentPanel({ api, account, orgId, roster, isAdmin, am }: {
+export default function ConsentPanel({ api, account, orgId, roster, initialAthleteId, isAdmin, am }: {
   api?: SupabaseClient
   account: string
   orgId: string
   roster: AthleteRecord[]
+  initialAthleteId?: string
   isAdmin: boolean
   am: boolean
 }) {
   const t = tr(am)
   const [records, setRecords] = useState<Record<string, ConsentRecord>>({})
-  const [selectedId, setSelectedId] = useState<string>(() => roster[0]?.id ?? '')
+  const [selectedId, setSelectedId] = useState<string>(() => initialAthleteId || roster[0]?.id || '')
+  useEffect(() => {
+    if (initialAthleteId) setSelectedId(initialAthleteId)
+  }, [initialAthleteId])
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loadError, setLoadError] = useState('')

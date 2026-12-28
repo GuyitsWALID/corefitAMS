@@ -71,8 +71,8 @@ function fromSnapshot(snap: SetupSnapshot, current: Setup): { setup: Setup, spor
   }
 }
 
-export default function SetupPanel({ api, organizationId, storageKey, name, am, exit }: {
-  api: SupabaseClient, organizationId: string, storageKey: string, name: string, am: boolean, exit: () => void
+export default function SetupPanel({ api, organizationId, storageKey, name, am, exit, onOpenEvents }: {
+  api: SupabaseClient, organizationId: string, storageKey: string, name: string, am: boolean, exit: () => void, onOpenEvents?: () => void
 }) {
   const t = tr(am)
   const [info, setInfo] = useState(() => loadSetup(storageKey))
@@ -196,6 +196,16 @@ export default function SetupPanel({ api, organizationId, storageKey, name, am, 
           { individual: e.target.checked }
         )}/>{t('Work with individual athletes', 'ከግለሰብ አትሌቶች ጋር ሥራ')}</label>
       <p>{info.individual ? t('Teams are optional for individual athletes.', 'ለግለሰብ አትሌቶች ቡድኖች አማራጭ ናቸው።') : t('You can set up teams and staff assignments later.', 'ቡድኖችን እና የሠራተኞች ምደባን በኋላ ማዋቀር ይችላሉ።')}</p>
+      <div className="callout" style={{ marginTop: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <span>{t('Import historical assessment results (optional) — bring in legacy Excel or CSV scores from Events & Capture.', 'ያለፉ የምዘና ውጤቶችን አስገባ (አማራጭ) — የቀድሞ የExcel ወይም CSV ውጤቶችን ከክስተቶች እና ምዝገባ ያስገቡ።')}</span>
+          {onOpenEvents && (
+            <button type="button" className="secondary" onClick={onOpenEvents}>
+              {t('Open Events & Capture', 'ክስተቶች እና ምዝገባን ክፈት')}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
     <p role="status">{status}</p>
     <button className="primary" onClick={exit}>{count === 2 ? t('Return to workspace', 'ወደ ሥራ ቦታ ተመለስ') : t('Finish later', 'በኋላ አጠናቅቅ')}</button>

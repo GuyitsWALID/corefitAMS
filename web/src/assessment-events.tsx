@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { motion } from 'motion/react'
-import { CalendarClock, CheckCircle2, Plus, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { CalendarClock, CheckCircle2, FileClock, Plus, RefreshCw, ShieldAlert, ShieldCheck, Users, X } from 'lucide-react'
 import { tr } from './i18n'
 import { scopeLabel, type WorkspaceAssignment } from './workspace'
 import { fetchAuthorizedOrgCycles, type OrgCycleSummary } from './org-cycles'
@@ -9,6 +9,7 @@ import { fetchAuthorizedOrgCycles, type OrgCycleSummary } from './org-cycles'
 const OfflineCapture = lazy(() => import('./offline-capture'))
 const PhysicalAttempts = lazy(() => import('./physical-attempts'))
 const EventFinalization = lazy(() => import('./event-finalization'))
+const HistoricalImport = lazy(() => import('./historical-import'))
 
 export type AttendanceState = 'present' | 'present_deferred' | 'absent'
 export type RestrictionLevel = 'clear' | 'conditional' | 'restricted'
@@ -433,7 +434,19 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
   const absentCount = active ? active.roster.filter(r => r.attendance === 'absent').length : 0
 
   const canFinalize = target.actions.includes('finalize') || target.role === 'organization_administrator'
+  const canImportHistorical = target.role === 'organization_administrator' || target.role === 'head_coach'
   const showFinalization = target.role !== 'performance_coach' || canFinalize
+  const [historyModalOpen, setHistoryModalOpen] = useState(false)
+  const historyDialogRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = historyDialogRef.current
+    if (!el) return
+    if (historyModalOpen) {
+      if (!el.open) el.showModal()
+    } else if (el.open) {
+      el.close()
+    }
+  }, [historyModalOpen])
   const primaryPinned = active?.pinnedProtocols?.[0] ?? null
   const tabs: Array<['events' | 'offline' | 'attempts' | 'finalize', string]> = [
     ['events', t('Events & attendance', 'ክስተቶች እና መገኘት')],
@@ -443,13 +456,20 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
   ]
 
   return <>
-    <div className="segmented" role="group" aria-label={t('Assessment event sections', 'የምዘና ክስተት ክፍሎች')} style={{ marginBottom: '1rem' }}>
-      {tabs.filter(([id]) => id !== 'finalize' || showFinalization).map(([id, label]) => (
-        <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
-          {section === id && <motion.span layoutId="events-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
-          {label}
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+      <div className="segmented" role="group" aria-label={t('Assessment event sections', 'የምዘና ክስተት ክፍሎች')}>
+        {tabs.filter(([id]) => id !== 'finalize' || showFinalization).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>
+            {section === id && <motion.span layoutId="events-tab-thumb" transition={{ type: 'spring', bounce: 0, duration: 0.3 }} className="segmented-thumb" aria-hidden="true" />}
+            {label}
+          </button>
+        ))}
+      </div>
+      {canImportHistorical && (
+        <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setHistoryModalOpen(true)}>
+          <FileClock aria-hidden="true" />{t('Import past results', 'ያለፉ ውጤቶችን አስገባ')}
         </button>
-      ))}
+      )}
     </div>
 
     {section === 'offline' ? (
@@ -683,5 +703,32 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
         </>}
       </section>
     </div>}
+
+    <dialog
+      ref={historyDialogRef}
+      className="modal-dialog"
+      aria-labelledby="historical-import-modal-title"
+      onCancel={e => { e.preventDefault(); setHistoryModalOpen(false) }}
+      onClick={e => { if (e.target === historyDialogRef.current) setHistoryModalOpen(false) }}
+      style={{ maxWidth: 880, width: 'calc(100% - 2rem)', maxHeight: '90dvh', overflowY: 'auto' }}
+    >
+      {historyModalOpen && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', bounce: 0, duration: 0.24 }}
+        >
+          <div className="admin-gate-head" style={{ marginBottom: '0.75rem' }}>
+            <h2 id="historical-import-modal-title">{t('Import past results', 'ያለፉ ውጤቶችን አስገባ')}</h2>
+            <button type="button" className="admin-gate-close" aria-label={t('Close', 'ዝጋ')} onClick={() => setHistoryModalOpen(false)}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
+          <Suspense fallback={<p>{t('Loading historical import…', 'የታሪክ ውጤት ማስገቢያ በመጫን ላይ…')}</p>}>
+            <HistoricalImport api={api} orgId={target.organization_id} am={am} />
+          </Suspense>
+        </motion.div>
+      )}
+    </dialog>
   </>
 }

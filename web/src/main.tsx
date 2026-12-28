@@ -932,7 +932,7 @@ function App({ account, email, context, signOut, leaving, roles, portalMode, adm
           <StaffInvitations api={api} account={account} target={target} am={am} initialTab={staffTab}/>
         </Suspense> :
           view === 'setup' && administrator && target ? <Suspense fallback={<p>{t('Loading setup…', 'ማዋቀሪያ በመጫን ላይ…')}</p>}>
-          <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('dashboard')}/>
+          <Setup api={api} organizationId={org} storageKey={'ams:setup:' + account + ':' + org} name={target.organization_name} am={prefs.am} exit={() => open('dashboard')} onOpenEvents={() => open('events')}/>
         </Suspense> :
           view === 'retention' && systemAdmin ? <p role="status">{t('Retention requests require an organization workspace.', 'የማቆያ ጥያቄዎች የድርጅት የሥራ ቦታ ይፈልጋሉ።')}</p> :
           view === 'retention' && administrator && target ? <Suspense fallback={<p>{t('Loading retention & deletion…', 'ማቆየት እና ስረዛ በመጫን ላይ…')}</p>}>

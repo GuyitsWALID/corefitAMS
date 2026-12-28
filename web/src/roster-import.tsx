@@ -66,6 +66,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
   const [filter, setFilter] = useState<'all' | Group>('all')
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
+  const [dragOver, setDragOver] = useState(false)
 
   useEffect(() => {
     if (!api || !orgId) return
@@ -227,10 +228,33 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
       {loadError && <p role="alert">{loadError}</p>}
 
       <div className="setup-step">
-        <h3><Upload aria-hidden="true"/> {t('Upload CSV or load template', 'CSV ይጫኑ ወይም አብነት ይጠቀሙ')}</h3>
-        <label>{t('Upload roster CSV file', 'የዝርዝር CSV ፋይል ይጫኑ')}
-          <input type="file" accept=".csv,text/csv" onChange={e => { void handleFileUpload(e.target.files?.[0] ?? null) }}/>
-        </label>
+        <h3><Upload aria-hidden="true"/> {t('Upload CSV or Excel roster', 'CSV ወይም Excel ዝርዝር ይጫኑ')}</h3>
+        <div
+          className="photo-dropzone"
+          onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={e => {
+            e.preventDefault()
+            setDragOver(false)
+            const file = e.dataTransfer.files?.[0] ?? null
+            if (file) void handleFileUpload(file)
+          }}
+          style={{
+            borderColor: dragOver ? 'var(--tint)' : undefined,
+            background: dragOver ? 'var(--tint-soft)' : undefined,
+          }}
+        >
+          <div className="photo-dropzone-head">
+            <span className="icon-tile"><FileSpreadsheet aria-hidden="true"/></span>
+            <div>
+              <strong>{t('Drop your .xlsx or .csv roster file here, or click to browse', 'የ.xlsx ወይም .csv ዝርዝር ፋይልዎን እዚህ ይጣሉ ወይም ለመምረጥ ጠቅ ያድርጉ')}</strong>
+              <p>{t('Columns are mapped automatically before any athlete records are created.', 'ማንኛውም የአትሌት መዝገብ ከመፈጠሩ በፊት አምዶች በራስ-ሰር ይዛመዳሉ።')}</p>
+            </div>
+          </div>
+          <label>{t('Upload roster file (.csv or .xlsx)', 'የዝርዝር ፋይል ይጫኑ (.csv ወይም .xlsx)')}
+            <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={e => { void handleFileUpload(e.target.files?.[0] ?? null) }}/>
+          </label>
+        </div>
         <div className="actions" style={{ marginTop: '0.5rem' }}>
           <button type="button" className="secondary" onClick={() => { setRows(exampleTemplateRows.map(r => ({ ...r }))); setStatus(t('Loaded example CSV template (not yet saved to database).', 'የምሳሌ CSV አብነት ተጭኗል (ገና ወደ ዳታቤዝ አልተቀመጠም)።')) }}>
             <FileSpreadsheet aria-hidden="true"/>{t('Load example CSV template', 'የምሳሌ CSV አብነት ጫን')}
