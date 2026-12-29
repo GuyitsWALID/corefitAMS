@@ -84,6 +84,7 @@ def exercise(psql, contract):
     exercise_shared_draft(psql, query)
     exercise_cycle_race(psql, query)
     exercise_last_org_admin_race(psql, query)
+    exercise_transfer_retry_race(psql, query)
 
 
 def exercise_shared_draft(psql, query):
@@ -300,3 +301,50 @@ def exercise_last_org_admin_race(psql, query):
     """, org=org_id)
     assert remaining == "1", f"expected 1 active org admin remaining, got {remaining}"
     print("Concurrent last_org_admin revocation serialized with 1 active admin remaining")
+
+
+def exercise_transfer_retry_race(psql, query):
+    """Two concurrent identical request_transfer retries converge on one transfer_id without 23505."""
+    admin = str(uuid.uuid4())
+    req_id = str(uuid.uuid4())
+    org_id = query("""
+        insert into auth.users(id, email, email_confirmed_at)
+        values (:'adm', 'race-transfer@example.invalid', now());
+        insert into auth.sessions(id, user_id) values (:'adm', :'adm');
+        insert into ams_private.organizations(name) values ('Transfer Retry Club') returning id;
+    """, adm=admin)
+    br_id = query("""
+        insert into ams_private.branches(organization_id, name) values (:'org', 'Main') returning id;
+    """, org=org_id)
+    ath_id = query("""
+        update ams_private.organizations set default_branch_id = :'br' where id = :'org';
+        insert into ams_private.staff_assignments(user_id, organization_id, role, actions)
+        values (:'adm', :'org', 'organization_administrator', '{entry,finalize,register_athletes,manage_invitations}');
+        insert into ams_private.athletes(ams_number, given_name, father_name, grandfather_name, date_of_birth, identity_status, photo_ref)
+        values ('AMS-TR-RACE', 'Race', 'Ath', 'One', '2011-01-01', 'verified', 'p.jpg') returning id;
+    """, adm=admin, org=org_id, br=br_id)
+    query("""
+        insert into ams_private.consent_records(organization_id, athlete_id, purpose, status, method, authorized_by_name, wording_version, recorded_by)
+        values (:'org', :'ath', 'cross_org_sharing', 'granted', 'in_person_guardian', 'Parent', 'v1', :'adm');
+    """, adm=admin, org=org_id, ath=ath_id)
+
+    def fire():
+        sql = """
+            set application_name='transfer-retry-race';
+            set role authenticated;
+            set request.jwt.claim.sub=:'adm';
+            select public.transfer_command(jsonb_build_object(
+              'operation','request_transfer','request_id',:'req'::text,
+              'athlete_id',:'ath'::text,'to_organization_id',:'org'::text,
+              'kind','additional_enrolment','supplementary_flags',jsonb_build_object('note','concurrent')
+            ))->>'transfer_id';
+        """
+        return query(sql, adm=admin, req=req_id, ath=ath_id, org=org_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futs = [pool.submit(fire), pool.submit(fire)]
+        results = [f.result() for f in futs]
+    assert results[0] and results[0] == results[1], f"concurrent identical retries diverged: {results}"
+    cnt = query("select count(*) from ams_private.transfer_requests where request_id=:'req';", req=req_id)
+    assert cnt == "1", f"expected 1 transfer row, got {cnt}"
+    print("Concurrent identical request_transfer retries converged on one transfer_id without 23505")
