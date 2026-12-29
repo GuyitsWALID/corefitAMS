@@ -248,6 +248,8 @@ select set_config('test.copy_org',:'outside',true);
 \ir auth_mfa_admin_lock.sql
 \ir ../migrations/20261229000200_tenant_isolation_merges_results_recovery.sql
 \ir tenant_isolation_regressions.sql
+\ir ../migrations/20261229000300_event_scope_restrictions_finalization.sql
+\ir event_safety_regressions.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
