@@ -83,6 +83,7 @@ def exercise(psql, contract):
 
     exercise_shared_draft(psql, query)
     exercise_cycle_race(psql, query)
+    exercise_last_org_admin_race(psql, query)
 
 
 def exercise_shared_draft(psql, query):
@@ -231,3 +232,71 @@ def exercise_cycle_race(psql, query):
         and baseline_window_id is null and retest_window_id is null and activated_at is null
         from ams_private.assessment_cycles where id=:'cid';""", cid=cycle_id) == "t"
     print("Concurrent stale cycle edit and activation both denied without activating cycle")
+
+
+def exercise_last_org_admin_race(psql, query):
+    """Hold the org lock while two admins try to revoke each other; exactly one must fail with last_org_admin."""
+    admin1, admin2 = str(uuid.uuid4()), str(uuid.uuid4())
+    org_id = query("""
+        insert into auth.users(id, email, email_confirmed_at) values
+          (:'a1', 'race-admin1@example.invalid', now()),
+          (:'a2', 'race-admin2@example.invalid', now());
+        insert into auth.sessions(id, user_id) values (:'a1', :'a1'), (:'a2', :'a2');
+        insert into ams_private.organizations(name) values ('Admin Lock Race Club') returning id;
+    """, a1=admin1, a2=admin2)
+    asgn1 = query("""
+        insert into ams_private.staff_assignments(user_id, organization_id, role, actions)
+        values (:'a1', :'org', 'organization_administrator', '{entry,finalize,register_athletes,manage_invitations}')
+        returning id;
+    """, a1=admin1, org=org_id)
+    asgn2 = query("""
+        insert into ams_private.staff_assignments(user_id, organization_id, role, actions)
+        values (:'a2', :'org', 'organization_administrator', '{entry,finalize,register_athletes,manage_invitations}')
+        returning id;
+    """, a2=admin2, org=org_id)
+    query("""
+        create or replace function public.try_revoke(body jsonb) returns text language plpgsql as $$
+        begin
+          perform public.staff_permission_command(body);
+          return 'revoked';
+        exception when sqlstate 'PT409' then return sqlerrm;
+        when sqlstate 'PT403' then return sqlerrm;
+        end $$;
+    """)
+
+    def revoke(actor, target):
+        sql = """
+            set application_name='admin-revoke-race';
+            set role authenticated;
+            set request.jwt.claim.sub=:'actor';
+            select public.try_revoke(jsonb_build_object('operation','revoke_assignment','assignment_id',:'target'::text));
+        """
+        return query(sql, actor=actor, target=target)
+
+    with subprocess.Popen([*psql, "-qAt", "-v", "org=" + org_id], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as blocker:
+        blocker.stdin.write("begin; select id from ams_private.organizations where id=:'org' for update;\n")
+        blocker.stdin.flush()
+        assert blocker.stdout.readline().strip() == org_id
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                clients = [pool.submit(revoke, admin1, asgn2), pool.submit(revoke, admin2, asgn1)]
+                deadline = time.monotonic() + 10
+                while query("""select count(*) from pg_stat_activity
+                    where application_name='admin-revoke-race' and wait_event_type='Lock';""") != "2":
+                    if time.monotonic() > deadline:
+                        raise AssertionError("both admin revocations must contend on the org lock")
+                    time.sleep(.05)
+            finally:
+                blocker.communicate("commit;\n", timeout=10)
+            results = [c.result() for c in clients]
+    assert results.count("revoked") == 1, f"expected 1 revoke, got {results}"
+    assert results.count("last_org_admin") + results.count("forbidden") == 1, f"unexpected loser {results}"
+    remaining = query("""
+        select count(*) from ams_private.staff_assignments
+         where organization_id=:'org' and role='organization_administrator'
+           and branch_id is null and site_id is null and team_id is null
+           and cardinality(actions) > 0 and revoked_at is null;
+    """, org=org_id)
+    assert remaining == "1", f"expected 1 active org admin remaining, got {remaining}"
+    print("Concurrent last_org_admin revocation serialized with 1 active admin remaining")

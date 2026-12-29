@@ -244,6 +244,8 @@ select set_config('test.copy_org',:'outside',true);
 \ir invite_onboarding.sql
 \ir ../migrations/20261213006100_staff_role_management.sql
 \ir staff_role_management.sql
+\ir ../migrations/20261229000100_auth_helpers_mfa_and_admin_lock.sql
+\ir auth_mfa_admin_lock.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
