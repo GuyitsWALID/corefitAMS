@@ -96,13 +96,18 @@ export function handler(config: PurgeWorkerConfig, send: Transport = fetch) {
           },
           signal: AbortSignal.timeout(10000),
         });
-        // Treat 2xx and 404 (already deleted) as successful purge.
-        if (delRes.ok || delRes.status === 404) {
+        // Treat 2xx and explicit object-missing 400/404 as already purged; fail safe on
+        // bucket errors, empty 404s, gateway 404s, and ambiguous errors so retries apply.
+        if (delRes.ok) {
           ok = true;
         } else {
           const detail = await delRes.text().catch(() => "");
-          // Supabase Storage sometimes returns 400 with "Object not found" for missing files.
-          if (delRes.status === 400 && /not\s*found/i.test(detail)) {
+          const isBucketError = /bucket/i.test(detail);
+          const isObjectMissing =
+            !isBucketError &&
+            (delRes.status === 404 || delRes.status === 400) &&
+            (/\b(object|resource|key)\s+not\s+found\b/i.test(detail) || /\bNoSuchKey\b/i.test(detail));
+          if (isObjectMissing) {
             ok = true;
           } else {
             ok = false;

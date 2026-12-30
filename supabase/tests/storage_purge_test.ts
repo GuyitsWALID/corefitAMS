@@ -56,7 +56,10 @@ Deno.test("storage-purge deletes object and treats 404 as already purged", async
     if (init.method === "DELETE") {
       deletedUrls.push(url);
       if (url.endsWith("old-2.jpg")) {
-        return new Response("Not found", { status: 404 });
+        return new Response(
+          JSON.stringify({ statusCode: "404", error: "not_found", message: "Object not found" }),
+          { status: 404, headers: { "Content-Type": "application/json" } },
+        );
       }
       return Response.json({ message: "Successfully deleted" }, { status: 200 });
     }
@@ -118,4 +121,87 @@ Deno.test("storage-purge marks failed with error on 500 so retry backoff applies
   assert(summary.claimed === 1 && summary.purged === 0 && summary.failed === 1, "expected failed=1");
   assert(finishCalls[0]?.p_status === "failed", "expected p_status=failed");
   assert(finishCalls[0]?.p_error?.includes("500"), "expected 500 in p_error");
+});
+
+Deno.test("storage-purge rejects bucket/ambiguous 400 & 404 errors and purges only on explicit object-missing responses", async () => {
+  const finishCalls: Array<{ p_purge_id: string; p_status: string; p_error: string | null }> = [];
+  const fn = handler(baseConfig, async (url, init) => {
+    if (url.endsWith("/worker_claim_storage_purge")) {
+      return Response.json([
+        {
+          purge_id: "00000000-0000-4000-8000-000000000601",
+          storage_object_id: "00000000-0000-4000-8000-000000000611",
+          organization_id: "00000000-0000-4000-8000-000000000621",
+          bucket_id: "id-verification-temp",
+          object_path: "org-1/ath-1/government_id/id-1.pdf",
+          reason: "verified_id_purge",
+          failures: 0,
+        },
+        {
+          purge_id: "00000000-0000-4000-8000-000000000602",
+          storage_object_id: "00000000-0000-4000-8000-000000000612",
+          organization_id: "00000000-0000-4000-8000-000000000621",
+          bucket_id: "id-verification-temp",
+          object_path: "org-1/ath-1/government_id/id-2.pdf",
+          reason: "verified_id_purge",
+          failures: 0,
+        },
+        {
+          purge_id: "00000000-0000-4000-8000-000000000603",
+          storage_object_id: "00000000-0000-4000-8000-000000000613",
+          organization_id: "00000000-0000-4000-8000-000000000621",
+          bucket_id: "id-verification-temp",
+          object_path: "org-1/ath-1/government_id/id-3.pdf",
+          reason: "verified_id_purge",
+          failures: 0,
+        },
+        {
+          purge_id: "00000000-0000-4000-8000-000000000604",
+          storage_object_id: "00000000-0000-4000-8000-000000000614",
+          organization_id: "00000000-0000-4000-8000-000000000621",
+          bucket_id: "id-verification-temp",
+          object_path: "org-1/ath-1/government_id/id-4.pdf",
+          reason: "verified_id_purge",
+          failures: 0,
+        },
+      ]);
+    }
+    if (init.method === "DELETE") {
+      if (url.endsWith("id-1.pdf")) {
+        return new Response(
+          JSON.stringify({ statusCode: "404", error: "Bucket not found", message: "Bucket not found" }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("id-2.pdf")) {
+        return new Response(
+          JSON.stringify({ statusCode: "404", error: "not_found", message: "Object not found" }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.endsWith("id-3.pdf")) {
+        return new Response("Not found", { status: 404 });
+      }
+      return new Response(
+        JSON.stringify({ code: "NoSuchBucket", message: "NoSuchBucket" }),
+        { status: 404, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    finishCalls.push(JSON.parse(String(init.body)));
+    return new Response(null, { status: 204 });
+  });
+
+  const res = await fn(
+    new Request("https://edge.local/storage-purge", {
+      method: "POST",
+      headers: { "x-worker-secret": "worker-secret-123" },
+    }),
+  );
+  const summary = await res.json();
+  assert(summary.claimed === 4 && summary.purged === 1 && summary.failed === 3, `unexpected summary: ${JSON.stringify(summary)}`);
+  assert(finishCalls[0]?.p_status === "failed", "400 Bucket not found must fail for retry");
+  assert(finishCalls[0]?.p_error?.includes("Bucket not found"), "error detail should record Bucket not found");
+  assert(finishCalls[1]?.p_status === "purged", "400 Object not found should mark purged");
+  assert(finishCalls[2]?.p_status === "failed", "ambiguous generic 404 Not found must fail for retry");
+  assert(finishCalls[3]?.p_status === "failed", "404 NoSuchBucket must fail for retry");
 });

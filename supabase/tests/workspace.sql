@@ -250,6 +250,8 @@ select set_config('test.copy_org',:'outside',true);
 \ir tenant_isolation_regressions.sql
 \ir ../migrations/20261229000300_event_scope_restrictions_finalization.sql
 \ir event_safety_regressions.sql
+\ir ../migrations/20261229000400_privacy_floor_id_evidence_and_purge.sql
+\ir privacy_and_purge_regressions.sql
 set local role authenticated;
 select 'AMS_CONTRACT=' || public.get_workspace_context()::text;
 reset role;
