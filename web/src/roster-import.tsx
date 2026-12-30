@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { CheckCircle2, FileSpreadsheet, RefreshCw, RotateCcw, Upload } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
+import { isId } from './workspace'
 import type { AthleteRecord } from './athletes'
 
 type Group = 'ready' | 'possible_match' | 'incomplete' | 'invalid'
 
 interface SourceRow {
   row_num: number
+  row_id?: string
   given_name: string
   father_name: string
   grandfather_name: string
   dob: string
   branch: string
   team: string
+  photo_ref?: string
+  photo_exception?: boolean
+  consent_recorded?: boolean
+  editing_evidence?: boolean
+  server_status?: Group | 'confirmed'
+  server_reason?: string
   imported?: boolean
 }
 
@@ -121,6 +129,8 @@ function rowsFromMatrix(matrix: unknown[][], parseDateCode?: ExcelDateParser, da
     dob: ['dob', 'date_of_birth', 'birth_date'],
     branch: ['branch', 'branch_name', 'branch_id'],
     team: ['team', 'team_name', 'team_id'],
+    photo: ['photo', 'photo_ref', 'photo_file'],
+    consent: ['consent', 'consent_recorded'],
   }
   const hasRecognizedHeader = header.some(h =>
     Object.values(aliasGroups).some(aliases => aliases.includes(h))
@@ -136,12 +146,16 @@ function rowsFromMatrix(matrix: unknown[][], parseDateCode?: ExcelDateParser, da
   const cDob = findCol(aliasGroups.dob, 3)
   const cBranch = findCol(aliasGroups.branch, 4)
   const cTeam = findCol(aliasGroups.team, 5)
+  const cPhoto = header.findIndex(h => aliasGroups.photo.includes(h))
+  const cConsent = header.findIndex(h => aliasGroups.consent.includes(h))
   const pick = (cols: unknown[], idx: number): unknown => (idx >= 0 ? cols[idx] : '')
 
   const out: SourceRow[] = []
   for (let i = 1; i < matrix.length; i++) {
     const cols = matrix[i]
     if (!Array.isArray(cols) || !cols.some(c => String(c ?? '').trim().length > 0)) continue
+    const rawPhoto = cPhoto >= 0 ? String(pick(cols, cPhoto) ?? '').trim() : ''
+    const rawConsent = cConsent >= 0 ? String(pick(cols, cConsent) ?? '').trim().toLowerCase() : ''
     out.push({
       row_num: i + 1,
       given_name: String(pick(cols, cGiven) ?? '').trim(),
@@ -150,6 +164,8 @@ function rowsFromMatrix(matrix: unknown[][], parseDateCode?: ExcelDateParser, da
       dob: normalizeDateCell(pick(cols, cDob), parseDateCode, date1904),
       branch: String(pick(cols, cBranch) ?? '').trim(),
       team: String(pick(cols, cTeam) ?? '').trim(),
+      ...(rawPhoto ? { photo_ref: rawPhoto } : {}),
+      ...(rawConsent ? { consent_recorded: ['true', 'yes', '1', 'y'].includes(rawConsent) } : {}),
     })
   }
   return out
@@ -162,16 +178,53 @@ function isExcelUpload(fileName: string, bytes: Uint8Array): boolean {
   return isZip || isOle2
 }
 
-export default function RosterImport({ api, orgId, roster, defaultBranch, onCommit, am }: {
+function normalizeRestoredRow(raw: unknown): SourceRow | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const rowNum = typeof r.row_number === 'number'
+    ? r.row_number
+    : typeof r.row_num === 'number'
+      ? r.row_num
+      : null
+  if (rowNum === null) return null
+  const vs = typeof r.validation_status === 'string' ? r.validation_status : undefined
+  const serverStatus = vs && ['ready', 'possible_match', 'incomplete', 'invalid', 'confirmed'].includes(vs)
+    ? (vs as SourceRow['server_status'])
+    : undefined
+  return {
+    row_num: rowNum,
+    row_id: typeof r.row_id === 'string' ? r.row_id : undefined,
+    given_name: String(r.given_name ?? '').trim(),
+    father_name: String(r.father_name ?? '').trim(),
+    grandfather_name: String(r.grandfather_name ?? '').trim(),
+    dob: String(r.date_of_birth ?? r.dob ?? '').trim(),
+    branch: String(r.branch_name ?? r.branch_id ?? r.branch ?? '').trim(),
+    team: String(r.team_name ?? r.team_id ?? r.team ?? '').trim(),
+    photo_ref: typeof r.photo_ref === 'string' && r.photo_ref.trim() ? r.photo_ref.trim() : undefined,
+    photo_exception: r.photo_exception === true,
+    consent_recorded: r.consent_recorded === true,
+    server_status: serverStatus,
+    server_reason: typeof r.validation_reason === 'string' ? r.validation_reason : undefined,
+    imported: serverStatus === 'confirmed' || r.imported === true,
+  }
+}
+
+export default function RosterImport({ api, orgId, roster, defaultBranch, defaultBranchId, isAdmin = false, onCommit, onCommittedReload, am }: {
   api?: SupabaseClient
   orgId?: string
   roster: AthleteRecord[]
   defaultBranch: string
+  defaultBranchId?: string
+  isAdmin?: boolean
   onCommit: (added: AthleteRecord[]) => void
+  onCommittedReload?: () => void
   am: boolean
 }) {
   const t = tr(am)
   const [rows, setRows] = useState<SourceRow[]>([])
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null)
+  const [orgBranches, setOrgBranches] = useState<Array<{ branch_id: string; name: string }>>([])
+  const [orgTeams, setOrgTeams] = useState<Array<{ team_id: string; name: string }>>([])
   const [loading, setLoading] = useState(Boolean(api && orgId))
   const [loadError, setLoadError] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
@@ -194,22 +247,58 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
     let active = true
     setLoading(true)
     setLoadError('')
-    void api.rpc('roster_import_command', {
-      payload: { operation: 'list_batches', organization_id: orgId }
-    }).then(res => {
+    void Promise.all([
+      api.rpc('roster_import_command', {
+        payload: { operation: 'list_batches', organization_id: orgId }
+      }),
+      api.rpc('staff_permission_command', {
+        payload: { operation: 'list_assignments', organization_id: orgId }
+      }),
+    ]).then(([res, scopeRes]) => {
       if (!active) return
       setLoading(false)
+      if (!scopeRes.error && scopeRes.data && typeof scopeRes.data === 'object') {
+        const sd = scopeRes.data as { branches?: unknown[]; teams?: unknown[] }
+        if (Array.isArray(sd.branches)) {
+          setOrgBranches(sd.branches
+            .filter((b): b is Record<string, unknown> => Boolean(b && typeof b === 'object'))
+            .map(b => ({
+              branch_id: typeof b.branch_id === 'string' ? b.branch_id : typeof b.id === 'string' ? b.id : '',
+              name: typeof b.name === 'string' ? b.name.trim() : '',
+            }))
+            .filter(b => isId(b.branch_id) && Boolean(b.name)))
+        }
+        if (Array.isArray(sd.teams)) {
+          setOrgTeams(sd.teams
+            .filter((tm): tm is Record<string, unknown> => Boolean(tm && typeof tm === 'object'))
+            .map(tm => ({
+              team_id: typeof tm.team_id === 'string' ? tm.team_id : typeof tm.id === 'string' ? tm.id : '',
+              name: typeof tm.name === 'string' ? tm.name.trim() : '',
+            }))
+            .filter(tm => isId(tm.team_id) && Boolean(tm.name)))
+        }
+      }
       if (res.error) {
         setLoadError(t('Could not load staged roster import batches.', 'የተዘጋጁ የዝርዝር ማስገቢያ ቡድኖችን መጫን አልተቻለም።'))
         return
       }
+      const firstBatch = res.data && typeof res.data === 'object'
+        ? (res.data as { batches?: Array<{ batch_id?: unknown; rows?: unknown[] }> }).batches?.[0]
+        : undefined
+      const restoredBatchId = typeof firstBatch?.batch_id === 'string' && isId(firstBatch.batch_id)
+        ? firstBatch.batch_id
+        : null
       const raw = res.data && typeof res.data === 'object'
-        ? ((res.data as { rows?: unknown[]; batches?: Array<{ rows?: unknown[] }> }).rows
-          ?? (res.data as { batches?: Array<{ rows?: unknown[] }> }).batches?.[0]?.rows
-          ?? [])
+        ? ((res.data as { rows?: unknown[] }).rows ?? firstBatch?.rows ?? [])
         : []
       if (Array.isArray(raw) && raw.length > 0) {
-        setRows(raw.filter((r): r is SourceRow => Boolean(r && typeof r === 'object' && typeof (r as SourceRow).row_num === 'number')))
+        const normalized = raw
+          .map(normalizeRestoredRow)
+          .filter((r): r is SourceRow => Boolean(r))
+        if (normalized.length > 0) {
+          setRows(normalized)
+          setActiveBatchId(restoredBatchId)
+        }
       }
     })
     return () => { active = false }
@@ -230,6 +319,25 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
     const key = [row.given_name, row.father_name, row.grandfather_name, row.dob].map(s => s.trim().toLowerCase()).join('|')
     if (existingKeys.has(key)) {
       return { group: 'possible_match', issue: t('Possible match with an existing identity. Unassigned candidates stay hidden.', 'ከነባር ማንነት ጋር ሊዛመድ ይችላል። ያልተመደቡ እጩዎች ተደብቀዋል።') }
+    }
+    // Honor authoritative server classification for rows restored from list_batches (SQL list_batches omits photo_ref/consent_recorded).
+    if (row.server_status === 'ready') {
+      return { group: 'ready' }
+    }
+    if (row.server_status && row.server_status !== 'confirmed') {
+      return {
+        group: row.server_status,
+        issue: row.server_reason === 'missing_consent_or_photo'
+          ? t('Server requires documented consent and a profile photo (or approved admin exception) before confirmation.', 'አገልጋዩ ከማረጋገጥ በፊት የተመዘገበ ፈቃድ እና የመገለጫ ፎቶ (ወይም የአስተዳዳሪ ልዩ ፈቃድ) ይፈልጋል።')
+          : row.server_reason || t('Row requires correction before server confirmation.', 'ረድፉ ከማረጋገጥ በፊት ማስተካከያ ይፈልጋል።'),
+      }
+    }
+    const hasPhotoOrExc = Boolean(row.photo_ref?.trim()) || (Boolean(row.photo_exception) && isAdmin)
+    if (api && orgId && (!row.consent_recorded || !hasPhotoOrExc)) {
+      return {
+        group: 'incomplete',
+        issue: t('Record consent and photo reference (or admin exception) before server confirmation.', 'ከአገልጋይ ማረጋገጫ በፊት ፈቃድ እና የፎቶ ማጣቀሻ (ወይም የአስተዳዳሪ ልዩ ፈቃድ) ይመዝግቡ።'),
+      }
     }
     return { group: 'ready' }
   }
@@ -290,17 +398,63 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
   }
 
   async function updateRow(rowNum: number, patch: Partial<SourceRow>) {
-    setRows(current => current.map(r => r.row_num === rowNum ? { ...r, ...patch } : r))
+    const hasEvidenceEdit =
+      patch.photo_ref !== undefined || patch.photo_exception !== undefined || patch.consent_recorded !== undefined
+    const hasIdentityOrScopeEdit =
+      patch.given_name !== undefined || patch.father_name !== undefined || patch.grandfather_name !== undefined
+      || patch.dob !== undefined || patch.branch !== undefined || patch.team !== undefined
+    if (hasIdentityOrScopeEdit) setActiveBatchId(null)
+    setRows(current => current.map(r => r.row_num === rowNum
+      ? {
+          ...r,
+          ...patch,
+          // Keep evidence fields open during typing so photo inputs never unmount after the first character.
+          editing_evidence: hasEvidenceEdit ? true : r.editing_evidence,
+          server_status: undefined,
+          server_reason: undefined,
+        }
+      : r))
     setStatus('')
     setErrorMsg('')
-    if (api && orgId) {
-      const res = await api.rpc('roster_import_command', {
-        payload: { operation: 'correct_row', organization_id: orgId, row_number: rowNum, patch }
-      })
-      if (res.error) {
-        setErrorMsg(t('Could not save row correction on server.', 'የረድፍ ማስተካከያውን በአገልጋዩ ላይ ማስቀመጥ አልተቻለም።'))
+  }
+
+  async function saveRowEvidence(rowNum: number) {
+    const targetRow = rows.find(r => r.row_num === rowNum)
+    if (!targetRow) return
+    setStatus('')
+    setErrorMsg('')
+    // SQL correct_row updates photo_ref / photo_exception / consent_recorded on an already-staged row_id.
+    if (api && orgId && targetRow.row_id && isId(targetRow.row_id)) {
+      setBusy(true)
+      try {
+        const payload: Record<string, unknown> = {
+          operation: 'correct_row',
+          organization_id: orgId,
+          row_id: targetRow.row_id,
+          photo_ref: targetRow.photo_ref?.trim() || null,
+          consent_recorded: Boolean(targetRow.consent_recorded),
+        }
+        if (targetRow.photo_exception) payload.photo_exception = true
+        const res = await api.rpc('roster_import_command', { payload })
+        if (res.error) {
+          setErrorMsg(humanizeError(res.error, am, t('Could not save row correction on server.', 'የረድፍ ማስተካከያውን በአገልጋዩ ላይ ማስቀመጥ አልተቻለም።')))
+          return
+        }
+        if (res.data && typeof res.data === 'object') {
+          const d = res.data as Record<string, unknown>
+          const nextStatus = typeof d.validation_status === 'string' ? d.validation_status as SourceRow['server_status'] : undefined
+          const nextReason = typeof d.validation_reason === 'string' ? d.validation_reason : undefined
+          setRows(current => current.map(r => r.row_num === rowNum
+            ? { ...r, server_status: nextStatus, server_reason: nextReason, editing_evidence: false }
+            : r))
+        }
+        setStatus(t(`Row ${rowNum} evidence saved on server.`, `የረድፍ ${rowNum} ማስረጃ በአገልጋዩ ላይ ተቀምጧል።`))
+      } finally {
+        setBusy(false)
       }
+      return
     }
+    setRows(current => current.map(r => r.row_num === rowNum ? { ...r, editing_evidence: false } : r))
   }
 
   async function importReady() {
@@ -313,29 +467,144 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
     if (api && orgId) {
       setBusy(true)
       try {
-        const stageRes = await api.rpc('roster_import_command', {
-          payload: { operation: 'stage_batch', organization_id: orgId, request_id: crypto.randomUUID(), rows: ready.map(c => c.row) }
-        })
-        if (stageRes.error) {
-          setErrorMsg(t('Could not stage roster import batch on server.', 'የዝርዝር ማስገቢያ ቡድኑን በአገልጋዩ ላይ ማዘጋጀት አልተቻለም።'))
-          return
+        // When all ready rows already belong to a restored server batch with server_status='ready',
+        // confirm that original batch_id directly instead of re-staging without stored photo/consent columns.
+        const confirmExistingBatch = Boolean(
+          activeBatchId && isId(activeBatchId)
+          && ready.every(c => Boolean(c.row.row_id && isId(c.row.row_id) && c.row.server_status === 'ready'))
+        )
+        let batchId: string | undefined = confirmExistingBatch ? (activeBatchId ?? undefined) : undefined
+
+        if (!confirmExistingBatch) {
+          const resolveNamedScope = <T extends { name: string }>(
+            input: string,
+            items: T[],
+            getId: (item: T) => string
+          ): string | undefined => {
+            const q = input.trim().toLowerCase()
+            if (!q) return undefined
+            const exact = items.find(i => i.name.toLowerCase() === q)
+            if (exact) return getId(exact)
+            const prefixed = items.filter(i => i.name.toLowerCase().startsWith(`${q} `))
+            if (prefixed.length === 1) return getId(prefixed[0])
+            return undefined
+          }
+          const defaultBranchNorm = (defaultBranch || '').trim().toLowerCase()
+          const unresolvedBranches: string[] = []
+          const canonicalRows = ready.map(({ row }) => {
+            const rowBranch = row.branch.trim()
+            const bulkBranchTrim = bulkBranch.trim()
+            let resolvedBranchId: string | undefined
+            if (isId(rowBranch)) {
+              resolvedBranchId = rowBranch
+            } else if (rowBranch) {
+              resolvedBranchId = resolveNamedScope(rowBranch, orgBranches, b => b.branch_id)
+              if (!resolvedBranchId && defaultBranchNorm && rowBranch.toLowerCase() === defaultBranchNorm && defaultBranchId && isId(defaultBranchId)) {
+                resolvedBranchId = defaultBranchId
+              }
+              if (!resolvedBranchId) unresolvedBranches.push(rowBranch)
+            } else {
+              resolvedBranchId = isId(bulkBranchTrim)
+                ? bulkBranchTrim
+                : resolveNamedScope(bulkBranchTrim, orgBranches, b => b.branch_id)
+                  ?? (defaultBranchId && isId(defaultBranchId) ? defaultBranchId : undefined)
+            }
+            const rowTeam = row.team.trim()
+            const bulkTeamTrim = bulkTeam.trim()
+            const resolvedTeamId = isId(rowTeam)
+              ? rowTeam
+              : rowTeam
+                ? resolveNamedScope(rowTeam, orgTeams, tm => tm.team_id)
+                : (isId(bulkTeamTrim) ? bulkTeamTrim : resolveNamedScope(bulkTeamTrim, orgTeams, tm => tm.team_id))
+            return {
+              given_name: row.given_name.trim(),
+              father_name: row.father_name.trim(),
+              grandfather_name: row.grandfather_name.trim(),
+              date_of_birth: row.dob.trim(),
+              ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
+              ...(resolvedTeamId ? { team_id: resolvedTeamId } : {}),
+              ...(row.photo_ref?.trim() ? { photo_ref: row.photo_ref.trim() } : {}),
+              ...(row.photo_exception ? { photo_exception: true } : {}),
+              consent_recorded: Boolean(row.consent_recorded),
+            }
+          })
+          if (unresolvedBranches.length > 0) {
+            const uniqueBad = Array.from(new Set(unresolvedBranches)).join(', ')
+            setErrorMsg(t(
+              `Branch "${uniqueBad}" could not be matched to a known branch UUID. Enter a valid branch UUID or organization branch name before staging so rows are not placed in the default branch.`,
+              `ቅርንጫፍ "${uniqueBad}" ከታወቀ የቅርንጫፍ UUID ጋር ማዛመድ አልተቻለም። ረድፎች በነባሪ ቅርንጫፍ ውስጥ እንዳይቀመጡ ትክክለኛ የቅርንጫፍ UUID ወይም ስም ያስገቡ።`
+            ))
+            return
+          }
+          const stageRes = await api.rpc('roster_import_command', {
+            payload: {
+              operation: 'stage_batch',
+              organization_id: orgId,
+              request_id: crypto.randomUUID(),
+              rows: canonicalRows,
+            }
+          })
+          if (stageRes.error) {
+            setErrorMsg(humanizeError(stageRes.error, am, t('Could not stage roster import batch on server.', 'የዝርዝር ማስገቢያ ቡድኑን በአገልጋዩ ላይ ማዘጋጀት አልተቻለም።')))
+            return
+          }
+          const stageData = (stageRes.data && typeof stageRes.data === 'object' ? stageRes.data : {}) as Record<string, unknown>
+          batchId = typeof stageData.batch_id === 'string' && isId(stageData.batch_id) ? stageData.batch_id : undefined
+          if (!batchId) {
+            setErrorMsg(t('Could not confirm staged batch identifier from server.', 'ከአገልጋዩ የተዘጋጀውን ቡድን መለያ ማረጋገጥ አልተቻለም።'))
+            return
+          }
+          const stageCounts = (stageData.counts && typeof stageData.counts === 'object'
+            ? stageData.counts
+            : null) as Record<string, unknown> | null
+          const serverReadyCount = typeof stageCounts?.ready === 'number' ? stageCounts.ready : 0
+          if (serverReadyCount === 0) {
+            setErrorMsg(t(
+              'Server staged 0 ready rows. Review incomplete, duplicate, or invalid rows after refreshing batches.',
+              'አገልጋዩ 0 ዝግጁ ረድፎችን አዘጋጅቷል። ቡድኖችን ካደሱ በኋላ ያልተሟሉ ወይም ልክ ያልሆኑ ረድፎችን ይገምግሙ።'
+            ))
+            setReloadTick(n => n + 1)
+            return
+          }
         }
-        const batchId = stageRes.data && typeof stageRes.data === 'object' && typeof (stageRes.data as { batch_id?: unknown }).batch_id === 'string'
-          ? (stageRes.data as { batch_id: string }).batch_id
-          : undefined
         const confirmRes = await api.rpc('roster_import_command', {
           payload: {
             operation: 'confirm_ready_rows',
             organization_id: orgId,
-            ...(batchId ? { batch_id: batchId } : {}),
-            request_id: crypto.randomUUID(),
-            row_numbers: [...importedNums]
+            batch_id: batchId,
+            confirm_request_id: crypto.randomUUID(),
           }
         })
         if (confirmRes.error) {
-          setErrorMsg(t('Could not confirm ready roster rows on server.', 'ዝግጁ የዝርዝር ረድፎችን በአገልጋዩ ላይ ማረጋገጥ አልተቻለም።'))
+          setErrorMsg(humanizeError(confirmRes.error, am, t('Could not confirm ready roster rows on server.', 'ዝግጁ የዝርዝር ረድፎችን በአገልጋዩ ላይ ማረጋገጥ አልተቻለም።')))
           return
         }
+        const confirmData = (confirmRes.data && typeof confirmRes.data === 'object' ? confirmRes.data : {}) as Record<string, unknown>
+        const confirmedCount = typeof confirmData.confirmed_count === 'number' ? confirmData.confirmed_count : 0
+        const skippedCount = typeof confirmData.skipped_count === 'number' ? confirmData.skipped_count : 0
+        if (confirmedCount <= 0) {
+          setErrorMsg(t(
+            'No rows were confirmed by the server. Fix incomplete consent or photo requirements and retry.',
+            'በአገልጋዩ የተረጋገጡ ረድፎች የሉም። ያልተሟሉ የፈቃድ ወይም የፎቶ መስፈርቶችን አስተካክለው እንደገና ይሞክሩ።'
+          ))
+          setReloadTick(n => n + 1)
+          return
+        }
+        onCommittedReload?.()
+        // Only mark all submitted rows imported when SQL confirmed the entire ready set with zero skips;
+        // on partial confirmation reload authoritative row statuses from the server so unconfirmed rows stay visible.
+        if (confirmedCount >= ready.length && skippedCount === 0) {
+          setRows(current => current.map(r => importedNums.has(r.row_num) ? { ...r, imported: true, editing_evidence: false } : r))
+          setStatus(am
+            ? `${confirmedCount} ዝግጁ ረድፎች በአገልጋዩ ተረጋግጠው ገብተዋል። ያልተፈቱ ረድፎችን አስተካክለው ሳይደግሙ እንደገና መሞከር ይችላሉ።`
+            : `Imported ${confirmedCount} ready row(s) confirmed by server. Fix remaining rows and retry without duplicating.`)
+        } else {
+          setReloadTick(n => n + 1)
+          setStatus(am
+            ? `አገልጋዩ ከ${ready.length} ውስጥ ${confirmedCount} ረድፎችን አረጋግጧል (${skippedCount} ታልፈዋል)። የቡድኑ ሁኔታ ከአገልጋዩ ታድሷል።`
+            : `Server confirmed ${confirmedCount} of ${ready.length} row(s) (${skippedCount} skipped). Reloaded batch state from server.`)
+        }
+        return
       } finally {
         setBusy(false)
       }
@@ -350,9 +619,10 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
       branch: row.branch.trim() || bulkBranch,
       status: 'active',
       identity_state: 'unverified',
-      photo_mode: 'declined',
-      exception_status: 'pending_review',
-      exception_method: 'Pending roster activation',
+      photo_mode: row.photo_ref?.trim() ? 'granted' : 'declined',
+      photo_name: row.photo_ref?.trim() || undefined,
+      exception_status: row.photo_ref?.trim() ? 'none' : 'pending_review',
+      exception_method: row.photo_ref?.trim() ? undefined : 'Pending roster activation',
       attempts: []
     }))
     setRows(current => current.map(r => importedNums.has(r.row_num) ? { ...r, imported: true } : r))
@@ -390,7 +660,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
             e.preventDefault()
             setDragOver(false)
             const file = e.dataTransfer.files?.[0] ?? null
-            if (file) void handleFileUpload(file)
+            if (file) { setActiveBatchId(null); void handleFileUpload(file) }
           }}
           style={{
             borderColor: dragOver ? 'var(--tint)' : undefined,
@@ -405,11 +675,11 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
             </div>
           </div>
           <label>{t('Upload roster file (.csv or .xlsx)', 'የዝርዝር ፋይል ይጫኑ (.csv ወይም .xlsx)')}
-            <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={e => { void handleFileUpload(e.target.files?.[0] ?? null) }}/>
+            <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={e => { setActiveBatchId(null); void handleFileUpload(e.target.files?.[0] ?? null) }}/>
           </label>
         </div>
         <div className="actions" style={{ marginTop: '0.5rem' }}>
-          <button type="button" className="secondary" onClick={() => { setRows(exampleTemplateRows.map(r => ({ ...r }))); setStatus(t('Loaded example CSV template (not yet saved to database).', 'የምሳሌ CSV አብነት ተጭኗል (ገና ወደ ዳታቤዝ አልተቀመጠም)።')) }}>
+          <button type="button" className="secondary" onClick={() => { setActiveBatchId(null); setRows(exampleTemplateRows.map(r => ({ ...r }))); setStatus(t('Loaded example CSV template (not yet saved to database).', 'የምሳሌ CSV አብነት ተጭኗል (ገና ወደ ዳታቤዝ አልተቀመጠም)።')) }}>
             <FileSpreadsheet aria-hidden="true"/>{t('Load example CSV template', 'የምሳሌ CSV አብነት ጫን')}
           </button>
         </div>
@@ -448,7 +718,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
           <button type="button" className="primary" disabled={busy || !!unmapped.length || !counts.ready} onClick={() => { void importReady() }}>
             <CheckCircle2 aria-hidden="true"/>{am ? `${counts.ready} ዝግጁ ረድፎችን አስገባ` : `Import ${counts.ready} ready row(s)`}
           </button>
-          <button type="button" className="secondary" onClick={() => { setRows([]); setStatus(t('Import cancelled. Roster unchanged.', 'ማስገባቱ ተሰርዟል። ዝርዝሩ አልተቀየረም።')) }}>
+          <button type="button" className="secondary" onClick={() => { setActiveBatchId(null); setRows([]); setStatus(t('Import cancelled. Roster unchanged.', 'ማስገባቱ ተሰርዟል። ዝርዝሩ አልተቀየረም።')) }}>
             <RotateCcw aria-hidden="true"/>{t('Cancel import', 'ማስገባት ሰርዝ')}
           </button>
         </div>
@@ -485,10 +755,45 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
             </div>
             <p>{t('DOB', 'የትውልድ ቀን')}: {row.dob || '—'} · {t('Branch', 'ቅርንጫፍ')}: {row.branch || bulkBranch} · {t('Team', 'ቡድን')}: {row.team || bulkTeam}</p>
             {issue && <p role="alert">{issue}</p>}
-            {group === 'incomplete' && (
-              <label>{t(`Fix Row ${row.row_num} grandfather's name`, `የረድፍ ${row.row_num} የአያት ስም አስተካክል`)}
-                <input value={row.grandfather_name} onChange={e => { void updateRow(row.row_num, { grandfather_name: e.target.value }) }}/>
-              </label>
+            {(group === 'incomplete' || row.editing_evidence) && (
+              <>
+                {!row.grandfather_name.trim() && (
+                  <label>{t(`Fix Row ${row.row_num} grandfather's name`, `የረድፍ ${row.row_num} የአያት ስም አስተካክል`)}
+                    <input value={row.grandfather_name} onChange={e => { void updateRow(row.row_num, { grandfather_name: e.target.value }) }}/>
+                  </label>
+                )}
+                {(!row.photo_ref?.trim() || row.editing_evidence) && !(row.photo_exception && isAdmin) && (
+                  <label>{t(`Row ${row.row_num} photo reference`, `የረድፍ ${row.row_num} የፎቶ ማጣቀሻ`)}
+                    <input
+                      value={row.photo_ref ?? ''}
+                      placeholder="athlete-photo.jpg"
+                      onChange={e => { void updateRow(row.row_num, { photo_ref: e.target.value }) }}
+                    />
+                  </label>
+                )}
+                {(!row.consent_recorded || row.editing_evidence) && (
+                  <label className="check-row" style={{ marginTop: '0.35rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(row.consent_recorded)}
+                      onChange={e => { void updateRow(row.row_num, { consent_recorded: e.target.checked }) }}
+                    />
+                    <span>{t(`Confirm Row ${row.row_num} consent on file`, `የረድፍ ${row.row_num} ፈቃድ በመዝገብ ላይ መሆኑን አረጋግጥ`)}</span>
+                  </label>
+                )}
+                {row.row_id && isId(row.row_id) && (
+                  <div className="actions" style={{ marginTop: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => { void saveRowEvidence(row.row_num) }}
+                    >
+                      {t(`Save Row ${row.row_num} evidence`, `የረድፍ ${row.row_num} ማስረጃ አስቀምጥ`)}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
             {group === 'invalid' && (
               <label>{t(`Fix Row ${row.row_num} birth date`, `የረድፍ ${row.row_num} የትውልድ ቀን አስተካክል`)}

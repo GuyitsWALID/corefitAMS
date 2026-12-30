@@ -1,27 +1,42 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CloudDownload, RefreshCw, ShieldAlert, Wifi, WifiOff } from 'lucide-react'
 import { humanizeError, statusLabel, tr } from './i18n'
 import { loadOfflineChanges, saveOfflineChanges } from './offline-db'
-import type { AthleteAttendance } from './assessment-events'
+import { isId } from './workspace'
+import type { AthleteAttendance, StationPlan } from './assessment-events'
 
-type SyncState = 'saved_device' | 'syncing' | 'synced' | 'conflict' | 'rejected'
+type SyncState = 'saved_device' | 'syncing' | 'synced' | 'late_review' | 'conflict' | 'rejected'
 
 interface OfflineChange {
   id: string
   request_id: string
+  operation_kind: 'concern' | 'entry'
   athlete: string
+  athlete_id?: string
+  enrolment_id?: string
+  event_protocol_id?: string
+  entry_status: 'completed' | 'deferred' | 'invalid'
+  expected_revision?: number
+  readings?: Record<string, number>
   detail: string
   relayed: boolean
   state: SyncState
   reason?: string
 }
 
+const FALLBACK_ROSTER: AthleteAttendance[] = [
+  { id: '40000000-0000-4000-8000-000000000501', enrolmentId: '50000000-0000-4000-8000-000000000501', name: 'Abebe Tilahun Kebede', attendance: 'present' },
+  { id: '40000000-0000-4000-8000-000000000502', enrolmentId: '50000000-0000-4000-8000-000000000502', name: 'Samuel Tadesse Girma', attendance: 'present' },
+  { id: '40000000-0000-4000-8000-000000000503', enrolmentId: '50000000-0000-4000-8000-000000000503', name: 'Meron Kebede Tesfaye', attendance: 'present' },
+]
+
 export default function OfflineCapture({
   api,
   orgId,
   eventId,
   roster,
+  stations,
   embedded = false,
   onPendingCountChange,
   am,
@@ -30,30 +45,48 @@ export default function OfflineCapture({
   orgId?: string
   eventId?: string
   roster?: AthleteAttendance[]
+  stations?: StationPlan[]
   embedded?: boolean
   onPendingCountChange?: (count: number) => void
   am: boolean
 }) {
   const t = tr(am)
-  const athleteNames = roster && roster.length
-    ? roster.map(r => r.name)
-    : ['Abebe Tilahun Kebede', 'Samuel Tadesse Girma', 'Meron Kebede Tesfaye']
+  const members = useMemo(
+    () => (roster && roster.length ? roster : FALLBACK_ROSTER),
+    [roster]
+  )
+  const validStations = useMemo(
+    () => (stations ?? []).filter(s => isId(s.id)),
+    [stations]
+  )
   const scopeKey = `${orgId ?? 'default'}:${eventId ?? 'active'}`
   const [prepared, setPrepared] = useState(false)
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null)
   const [stale, setStale] = useState(false)
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' ? !navigator.onLine : false)
-  const [athlete, setAthlete] = useState(() => athleteNames[0])
+  const [selectedAthleteId, setSelectedAthleteId] = useState(() => members[0]?.id ?? '')
+  // Require explicit station selection for Station deferral mode; never silently default to the first station.
+  const [selectedStationId, setSelectedStationId] = useState('')
+  const [recordMode, setRecordMode] = useState<'concern' | 'entry'>('concern')
+  const [entryRevisions, setEntryRevisions] = useState<Record<string, number>>({})
   const [concern, setConcern] = useState('')
   const [changes, setChanges] = useState<OfflineChange[]>([])
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
 
+  const selectedMember = members.find(m => m.id === selectedAthleteId) ?? members[0]
+
   useEffect(() => {
-    if (athleteNames.length > 0 && !athleteNames.includes(athlete)) {
-      setAthlete(athleteNames[0])
+    if (members.length > 0 && !members.some(m => m.id === selectedAthleteId)) {
+      setSelectedAthleteId(members[0].id)
     }
-  }, [athleteNames.join('|'), athlete])
+  }, [members, selectedAthleteId])
+
+  useEffect(() => {
+    if (selectedStationId && !validStations.some(s => s.id === selectedStationId)) {
+      setSelectedStationId('')
+    }
+  }, [validStations, selectedStationId])
 
   useEffect(() => {
     const onOnline = () => setOffline(false)
@@ -74,7 +107,14 @@ export default function OfflineCapture({
       setChanges(stored.map(s => ({
         id: s.id,
         request_id: s.request_id,
+        operation_kind: s.operation_kind ?? (s.event_protocol_id ? 'entry' : 'concern'),
         athlete: s.athlete,
+        athlete_id: s.athlete_id,
+        enrolment_id: s.enrolment_id,
+        event_protocol_id: s.event_protocol_id,
+        entry_status: s.entry_status ?? 'deferred',
+        expected_revision: s.expected_revision,
+        readings: s.readings,
         detail: s.detail,
         relayed: s.relayed,
         state: s.state,
@@ -111,12 +151,15 @@ export default function OfflineCapture({
           setStatus(humanizeError(res.error, am, t('Could not download offline bundle. Check connection and access.', 'ከመስመር ውጭ ጥቅሉን ማውረድ አልተቻለም። ግንኙነትን እና መዳረሻን ያረጋግጡ።')))
           return
         }
-        if (res.data && typeof res.data === 'object' && (res.data as { stale?: boolean }).stale) {
-          setStale(true)
-          setPrepared(true)
-          setRefreshedAt(now)
-          setStatus(t('Offline bundle downloaded with a stale restriction warning. Refresh roster before clearing conditional athletes.', 'ከመስመር ውጭ ጥቅሉ ከቆየ የገደብ ማስጠንቀቂያ ጋር ወርዷል።'))
-          return
+        if (res.data && typeof res.data === 'object') {
+          const bundle = res.data as Record<string, unknown>
+          if (bundle.stale) {
+            setStale(true)
+            setPrepared(true)
+            setRefreshedAt(now)
+            setStatus(t('Offline bundle downloaded with a stale restriction warning. Refresh roster before clearing conditional athletes.', 'ከመስመር ውጭ ጥቅሉ ከቆየ የገደብ ማስጠንቀቂያ ጋር ወርዷል።'))
+            return
+          }
         }
       }
       setPrepared(true)
@@ -130,13 +173,100 @@ export default function OfflineCapture({
 
   async function recordConcern() {
     if (!concern.trim()) return setStatus(t('Describe the new availability concern or deferral.', 'አዲሱን የዝግጁነት ችግር ወይም ማዘግየት ይግለጹ።'))
+    if (!selectedMember) return setStatus(t('Select an athlete first.', 'መጀመሪያ አትሌት ይምረጡ።'))
     const reqId = crypto.randomUUID()
-    const detail = concern.trim()
+    const concernText = concern.trim()
+
+    if (recordMode === 'entry') {
+      if (!selectedStationId || !isId(selectedStationId)) {
+        return setStatus(t('Select an explicit event station before recording a station deferral.', 'የጣቢያ ማዘግየት ከመመዝገብዎ በፊት የተለየ የክስተት ጣቢያ ይምረጡ።'))
+      }
+      if (!selectedMember.enrolmentId || !isId(selectedMember.enrolmentId)) {
+        return setStatus(t('Missing athlete enrolment identifier for station entry.', 'ለጣቢያ ምዝገባ የአትሌቱ የምዝገባ መለያ ይጎድላል።'))
+      }
+      const revKey = `${selectedStationId}:${selectedMember.enrolmentId}`
+      const expectedRev = entryRevisions[revKey] ?? 0
+      setBusy(true)
+      try {
+        let finalState: SyncState = offline ? 'saved_device' : 'synced'
+        let finalReason: string | undefined
+        if (!offline && api && orgId) {
+          if (!eventId || !isId(eventId)) {
+            setStatus(t('Open a saved assessment event before syncing station deferrals.', 'የጣቢያ ማዘግየት ከማመሳሰልዎ በፊት የተቀመጠ ክስተት ይክፈቱ።'))
+            return
+          }
+          const res = await api.rpc('offline_sync_command', {
+            payload: {
+              operation: 'sync_entry',
+              organization_id: orgId,
+              event_id: eventId,
+              event_protocol_id: selectedStationId,
+              enrolment_id: selectedMember.enrolmentId,
+              request_id: reqId,
+              entry_status: 'deferred',
+              defer_reason: concernText,
+              expected_revision: expectedRev,
+            }
+          })
+          if (res.error) {
+            const isRevisionConflict = res.error.code === 'PT409' || /stale_revision/i.test(res.error.message ?? '')
+            setStatus(isRevisionConflict
+              ? t('Station entry already exists on server (revision conflict). Existing measurement was preserved.', 'የጣቢያ ምዝገባው በአገልጋዩ ላይ ቀድሞ አለ (የክለሳ ግጭት)። ነባሩ ልኬት ተጠብቋል።')
+              : humanizeError(res.error, am, t('Could not sync station deferral. Save offline or retry.', 'የጣቢያ ማዘግየቱን ማመሳሰል አልተቻለም።')))
+            return
+          }
+          const out = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+          if (out.outcome === 'routed_late_review') {
+            finalState = 'late_review'
+            finalReason = t('Event already finalized — routed for lead late-sync review without altering official results.', 'ክስተቱ ቀድሞ ተጠናቋል — ኦፊሴላዊ ውጤቶች ሳይቀየሩ ለመሪ ግምገማ ተልኳል።')
+          } else if (typeof out.revision === 'number') {
+            setEntryRevisions(prev => ({ ...prev, [revKey]: out.revision as number }))
+          }
+        }
+        const entry: OfflineChange = {
+          id: reqId,
+          request_id: reqId,
+          operation_kind: 'entry',
+          athlete: selectedMember.name,
+          athlete_id: selectedMember.id,
+          enrolment_id: selectedMember.enrolmentId,
+          event_protocol_id: selectedStationId,
+          entry_status: 'deferred',
+          expected_revision: expectedRev,
+          detail: concernText,
+          relayed: finalState === 'synced',
+          state: finalState,
+          reason: finalReason,
+        }
+        persistChanges([entry, ...changes])
+        setConcern('')
+        setStatus(finalState === 'late_review'
+          ? (finalReason ?? '')
+          : offline
+            ? t('Saved on this device. Local drafts are not visible to the lead until synced and eligibility is rechecked.', 'በዚህ መሣሪያ ላይ ተቀምጧል። ረቂቆች እስኪመሳሰሉ እና ብቁነት እንደገና እስኪረጋገጥ ለመሪው አይታዩም።')
+            : t('Station deferral recorded and synced across stations.', 'የጣቢያ ማዘግየት ተመዝግቦ ተመሳስሏል።'))
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+
     setBusy(true)
     try {
       if (!offline && api && orgId) {
+        if (!eventId || !isId(eventId) || !isId(selectedMember.id)) {
+          setStatus(t('Open a saved assessment event with a valid roster before relaying concerns.', 'ችግሮችን ከማስተላለፍዎ በፊት ትክክለኛ ዝርዝር ያለው የተቀመጠ የምዘና ክስተት ይክፈቱ።'))
+          return
+        }
         const res = await api.rpc('offline_sync_command', {
-          payload: { operation: 'record_concern', organization_id: orgId, event_id: eventId, athlete, detail, request_id: reqId }
+          payload: {
+            operation: 'record_concern',
+            organization_id: orgId,
+            event_id: eventId,
+            athlete_id: selectedMember.id,
+            concern: concernText,
+            request_id: reqId,
+          }
         })
         if (res.error) {
           setStatus(humanizeError(res.error, am, t('Could not relay concern to server. Save offline or retry.', 'ችግሩን ወደ አገልጋዩ ማስተላለፍ አልተቻለም። ከመስመር ውጭ ያስቀምጡ ወይም እንደገና ይሞክሩ።')))
@@ -146,8 +276,12 @@ export default function OfflineCapture({
       const entry: OfflineChange = {
         id: reqId,
         request_id: reqId,
-        athlete,
-        detail,
+        operation_kind: 'concern',
+        athlete: selectedMember.name,
+        athlete_id: selectedMember.id,
+        enrolment_id: selectedMember.enrolmentId,
+        entry_status: 'deferred',
+        detail: concernText,
         relayed: !offline,
         state: offline ? 'saved_device' : 'synced',
       }
@@ -171,23 +305,84 @@ export default function OfflineCapture({
       const results = new Map<string, { state: SyncState; reason?: string }>()
       if (api && orgId) {
         for (const item of toSync) {
-          const res = await api.rpc('offline_sync_command', {
-            payload: {
-              operation: 'sync_entry',
-              organization_id: orgId,
-              event_id: eventId,
-              athlete: item.athlete,
-              detail: item.detail,
-              request_id: item.request_id,
+          const matchedMember = members.find(m => m.id === item.athlete_id || m.name === item.athlete)
+          if (item.operation_kind === 'concern') {
+            const athleteId = item.athlete_id ?? matchedMember?.id ?? ''
+            if (!eventId || !isId(eventId) || !isId(athleteId)) {
+              results.set(item.id, {
+                state: 'rejected',
+                reason: t('Missing event or athlete identifier for concern relay.', 'ችግሩን ለማስተላለፍ የክስተት ወይም የአትሌት መለያ ይጎድላል።'),
+              })
+              continue
             }
-          })
-          if (res.error) {
+            const res = await api.rpc('offline_sync_command', {
+              payload: {
+                operation: 'record_concern',
+                organization_id: orgId,
+                event_id: eventId,
+                athlete_id: athleteId,
+                concern: item.detail.trim(),
+                request_id: item.request_id,
+              }
+            })
+            if (res.error) {
+              results.set(item.id, {
+                state: 'rejected',
+                reason: humanizeError(res.error, am, t('Could not relay queued concern.', 'የተዘገበውን ችግር ማስተላለፍ አልተቻለም።')),
+              })
+            } else {
+              results.set(item.id, { state: 'synced' })
+            }
+            continue
+          }
+
+          const enrolmentId = item.enrolment_id ?? matchedMember?.enrolmentId ?? ''
+          const eventProtocolId = item.event_protocol_id ?? ''
+          if (!eventId || !isId(eventId) || !isId(enrolmentId) || !isId(eventProtocolId)) {
             results.set(item.id, {
               state: 'rejected',
-              reason: humanizeError(res.error, am, t('Rejected during server eligibility recheck.', 'በአገልጋይ ብቁነት ፍተሻ ወቅት ውድቅ ተደርጓል።'))
+              reason: t('Missing explicit station or enrolment identifier for station entry sync.', 'ለጣቢያ ምዝገባ ማመሳሰል የተለየ ጣቢያ ወይም የምዝገባ መለያ ይጎድላል።'),
+            })
+            continue
+          }
+          const entryStatus = item.entry_status ?? 'deferred'
+          const syncPayload: Record<string, unknown> = {
+            operation: 'sync_entry',
+            organization_id: orgId,
+            event_id: eventId,
+            event_protocol_id: eventProtocolId,
+            enrolment_id: enrolmentId,
+            request_id: item.request_id,
+            entry_status: entryStatus,
+            expected_revision: item.expected_revision ?? entryRevisions[`${eventProtocolId}:${enrolmentId}`] ?? 0,
+          }
+          if (entryStatus === 'completed') {
+            syncPayload.readings = item.readings ?? {}
+          } else {
+            syncPayload.defer_reason = item.detail.trim() || 'Deferred at station'
+          }
+          const res = await api.rpc('offline_sync_command', { payload: syncPayload })
+          if (res.error) {
+            const isRevisionConflict = res.error.code === 'PT409' || /stale_revision/i.test(res.error.message ?? '')
+            results.set(item.id, {
+              state: isRevisionConflict ? 'conflict' : 'rejected',
+              reason: isRevisionConflict
+                ? t('Existing station entry on server conflicted with expected revision 0; existing measurement was preserved.', 'በአገልጋዩ ላይ ያለው ነባር የጣቢያ ምዝገባ ከክለሳ 0 ጋር ተጋጭቷል፤ ነባሩ ልኬት ተጠብቋል።')
+                : humanizeError(res.error, am, t('Rejected during server eligibility recheck.', 'በአገልጋይ ብቁነት ፍተሻ ወቅት ውድቅ ተደርጓል።'))
             })
           } else {
-            results.set(item.id, { state: 'synced' })
+            const out = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
+            if (out.outcome === 'routed_late_review') {
+              results.set(item.id, {
+                state: 'late_review',
+                reason: t('Event already finalized — routed for lead late-sync review without altering official results.', 'ክስተቱ ቀድሞ ተጠናቋል — ኦፊሴላዊ ውጤቶች ሳይቀየሩ ለመሪ ግምገማ ተልኳል።'),
+              })
+            } else {
+              if (typeof out.revision === 'number') {
+                setEntryRevisions(prev => ({ ...prev, [`${eventProtocolId}:${enrolmentId}`]: out.revision as number }))
+              }
+              results.set(item.id, { state: 'synced' })
+            }
           }
         }
       } else {
@@ -208,9 +403,15 @@ export default function OfflineCapture({
       setRefreshedAt(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC')
       setStale(false)
       const rejectedCount = [...results.values()].filter(r => r.state === 'rejected').length
-      setStatus(rejectedCount > 0
-        ? t('Sync completed with rejected entries. Review eligibility or consent notices below.', 'ማመሳሰሉ ውድቅ ከተደረጉ ምዝገባዎች ጋር ተጠናቋል። ከታች ያሉትን የብቁነት ወይም የፈቃድ ማሳወቂያዎች ይገምግሙ።')
-        : t('Pending changes synced, restrictions rechecked and relayed across stations.', 'በመጠባበቅ ላይ የነበሩ ለውጦች ተመሳስለዋል፤ ገደቦችም ተረጋግጠው ለጣቢያዎች ተላልፈዋል።'))
+      const conflictCount = [...results.values()].filter(r => r.state === 'conflict').length
+      const lateCount = [...results.values()].filter(r => r.state === 'late_review').length
+      setStatus(conflictCount > 0
+        ? t('Sync halted on a revision conflict. Existing server station entries were preserved.', 'ማመሳሰሉ በክለሳ ግጭት ቆሟል። ነባር የአገልጋይ የጣቢያ ምዝገባዎች ተጠብቀዋል።')
+        : rejectedCount > 0
+          ? t('Sync completed with rejected entries. Review eligibility or consent notices below.', 'ማመሳሰሉ ውድቅ ከተደረጉ ምዝገባዎች ጋር ተጠናቋል። ከታች ያሉትን የብቁነት ወይም የፈቃድ ማሳወቂያዎች ይገምግሙ።')
+          : lateCount > 0
+            ? t('Event already finalized. Queued station entries were routed for lead late-sync review; official results remain unchanged.', 'ክስተቱ ቀድሞ ተጠናቋል። የዘገዩ የጣቢያ ምዝገባዎች ለመሪ ግምገማ ተልከዋል፤ ኦፊሴላዊ ውጤቶች አልተቀየሩም።')
+            : t('Pending changes synced, restrictions rechecked and relayed across stations.', 'በመጠባበቅ ላይ የነበሩ ለውጦች ተመሳስለዋል፤ ገደቦችም ተረጋግጠው ለጣቢያዎች ተላልፈዋል።'))
     } finally {
       setBusy(false)
     }
@@ -219,7 +420,9 @@ export default function OfflineCapture({
   const syncStateLabel = (s: SyncState) => (
     s === 'saved_device'
       ? t('Saved on this device', 'በዚህ መሣሪያ ላይ ተቀምጧል')
-      : statusLabel(s, am)
+      : s === 'late_review'
+        ? t('Routed for late review', 'ለዘገየ ግምገማ ተልኳል')
+        : statusLabel(s, am)
   )
 
   const Wrapper = embedded ? 'div' : 'section'
@@ -283,12 +486,28 @@ export default function OfflineCapture({
           ? <h3>{t('Record concern or deferral', 'ችግር ወይም ማዘግየት መዝግብ')}</h3>
           : <h2>{t('Record concern or deferral', 'ችግር ወይም ማዘግየት መዝግብ')}</h2>}
         <p>{t('Capture new availability concerns offline and relay changes to the lead across stations on sync.', 'አዲስ የዝግጁነት ችግሮችን ከመስመር ውጭ ይመዝግቡ እና ሲመሳሰል በሁሉም ጣቢያዎች ለመሪው ያስተላልፉ።')}</p>
+        <div className="segmented" role="group" aria-label={t('Offline record type', 'ከመስመር ውጭ የምዝገባ ዓይነት')} style={{ marginTop: '0.5rem' }}>
+          <button type="button" aria-pressed={recordMode === 'concern'} onClick={() => setRecordMode('concern')}>
+            {t('Availability concern', 'የዝግጁነት ችግር')}
+          </button>
+          <button type="button" aria-pressed={recordMode === 'entry'} onClick={() => setRecordMode('entry')}>
+            {t('Station deferral', 'የጣቢያ ማዘግየት')}
+          </button>
+        </div>
         <div className="org-grid" style={{ marginTop: '0.75rem' }}>
           <label>{t('Athlete', 'አትሌት')}
-            <select aria-label={t('Concern athlete', 'አትሌት')} value={athlete} onChange={e => setAthlete(e.target.value)}>
-              {athleteNames.map(name => <option key={name}>{name}</option>)}
+            <select aria-label={t('Concern athlete', 'አትሌት')} value={selectedMember?.id ?? ''} onChange={e => setSelectedAthleteId(e.target.value)}>
+              {members.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </label>
+          {recordMode === 'entry' && (
+            <label>{t('Station', 'ጣቢያ')}
+              <select aria-label={t('Deferral station', 'የማዘግየት ጣቢያ')} value={selectedStationId} onChange={e => setSelectedStationId(e.target.value)}>
+                <option value="">{t('Select a station…', 'ጣቢያ ይምረጡ…')}</option>
+                {validStations.map(st => <option key={st.id} value={st.id}>{st.name}</option>)}
+              </select>
+            </label>
+          )}
           <label>{t('Concern or deferral reason', 'የችግር ወይም የማዘግየት ምክንያት')}
             <input
               value={concern}

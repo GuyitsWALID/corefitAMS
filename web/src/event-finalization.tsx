@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { AlertTriangle, CheckCircle2, Clock, Lock, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { actionLabel, humanizeError, statusLabel, tr } from './i18n'
-import type { AthleteAttendance, PinnedProtocolInfo, StationPlan } from './assessment-events'
+import { isId } from './workspace'
+import type { AthleteAttendance, FinalizedResultSummary, LateReviewSummary, PinnedProtocolInfo, StationPlan } from './assessment-events'
 
 interface StationStatus {
   id: string
@@ -38,8 +39,8 @@ function buildInitialStations(serverStations?: StationPlan[]): StationStatus[] {
     }))
   }
   return [
-    { id: 's1', name: '20m Linear Sprint', coach: 'Coach Dawit', state: 'synced' },
-    { id: 's2', name: 'Standing Broad Jump', coach: 'Coach Sara', state: 'conflict', conflictNote: 'Unsynced draft value 2.12 m preserved alongside server 2.08 m.' },
+    { id: '60000000-0000-4000-8000-000000000501', name: '20m Linear Sprint', coach: 'Coach Dawit', state: 'synced' },
+    { id: '60000000-0000-4000-8000-000000000502', name: 'Standing Broad Jump', coach: 'Coach Sara', state: 'conflict', conflictNote: 'Unsynced draft value 2.12 m preserved alongside server 2.08 m.' },
   ]
 }
 
@@ -50,6 +51,8 @@ export default function EventFinalization({
   eventTitle,
   roster,
   serverStations,
+  serverLateReviews,
+  serverResults,
   canFinalize,
   initialFinalizedAt,
   cycleTitle,
@@ -63,6 +66,8 @@ export default function EventFinalization({
   eventTitle?: string
   roster?: AthleteAttendance[]
   serverStations?: StationPlan[]
+  serverLateReviews?: LateReviewSummary[]
+  serverResults?: FinalizedResultSummary[]
   canFinalize: boolean
   initialFinalizedAt?: string | null
   cycleTitle?: string
@@ -71,14 +76,45 @@ export default function EventFinalization({
   am: boolean
 }) {
   const t = tr(am)
-  const athleteOptions = roster && roster.length
-    ? roster.map(r => r.name)
-    : ['Samuel Tadesse Girma', 'Abebe Tilahun Kebede']
+  const correctionTargets = useMemo(() => {
+    if (serverResults && serverResults.length > 0) {
+      return serverResults
+        .filter(r => isId(r.result_id))
+        .map(r => ({
+          resultId: r.result_id,
+          label: `${r.athlete} · ${r.protocol}${r.value ? ` (${r.value})` : ''}`,
+          athlete: r.athlete,
+        }))
+    }
+    if (api) {
+      // Never substitute enrolment_id, athlete_id, or hardcoded UUIDs for authoritative server result_ids.
+      return []
+    }
+    if (roster && roster.length > 0) {
+      return roster
+        .filter(r => r.resultId && isId(r.resultId))
+        .map(r => ({
+          resultId: r.resultId as string,
+          label: r.name,
+          athlete: r.name,
+        }))
+    }
+    return []
+  }, [api, serverResults, roster])
 
   const [stations, setStations] = useState<StationStatus[]>(() => buildInitialStations(serverStations))
-  const [late, setLate] = useState<LateSubmission[]>([
-    { id: 'l1', athlete: 'Abebe Tilahun Kebede', station: '20m Linear Sprint', value: '3.41 s', state: 'pending_review' }
-  ])
+  const [late, setLate] = useState<LateSubmission[]>(() =>
+    serverLateReviews && serverLateReviews.length > 0
+      ? serverLateReviews.filter(l => isId(l.late_review_id)).map(l => ({
+          id: l.late_review_id,
+          athlete: l.athlete,
+          station: l.station,
+          value: l.value,
+          state: l.status,
+        }))
+      : []
+  )
+  const [lateReasons, setLateReasons] = useState<Record<string, string>>({})
   const [overrideReason, setOverrideReason] = useState('')
   const [finalized, setFinalized] = useState<{ at: string; override?: string; officialHash: string } | null>(() =>
     initialFinalizedAt
@@ -88,16 +124,28 @@ export default function EventFinalization({
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [alertMsg, setAlertMsg] = useState('')
-  const [corrAthlete, setCorrAthlete] = useState(() => athleteOptions[0])
+  const [corrTargetId, setCorrTargetId] = useState(() => correctionTargets[0]?.resultId ?? '')
   const [corrValue, setCorrValue] = useState('')
   const [corrReason, setCorrReason] = useState('')
   const [corrections, setCorrections] = useState<CorrectionRecord[]>([])
 
   useEffect(() => {
-    if (athleteOptions.length > 0 && !athleteOptions.includes(corrAthlete)) {
-      setCorrAthlete(athleteOptions[0])
+    if (correctionTargets.length > 0 && !correctionTargets.some(c => c.resultId === corrTargetId)) {
+      setCorrTargetId(correctionTargets[0].resultId)
     }
-  }, [athleteOptions.join('|'), corrAthlete])
+  }, [correctionTargets, corrTargetId])
+
+  useEffect(() => {
+    if (serverLateReviews && serverLateReviews.length > 0) {
+      setLate(serverLateReviews.map(l => ({
+        id: l.late_review_id,
+        athlete: l.athlete,
+        station: l.station,
+        value: l.value,
+        state: l.status,
+      })))
+    }
+  }, [serverLateReviews])
 
   useEffect(() => {
     if (initialFinalizedAt && !finalized) {
@@ -144,16 +192,26 @@ export default function EventFinalization({
   async function decideLate(id: string, next: 'accepted' | 'rejected') {
     if (!canFinalize) return
     setAlertMsg('')
+    const reviewReason = (lateReasons[id] ?? '').trim()
+    if (!reviewReason) {
+      setAlertMsg(t('Enter a review reason before deciding a late submission.', 'ዘግይቶ የገባውን ምዝገባ ከመወሰንዎ በፊት የግምገማ ምክንያት ያስገቡ።'))
+      return
+    }
     setBusy(true)
     try {
       if (api && orgId) {
+        if (!isId(id)) {
+          setAlertMsg(t('Missing server late-review identifier. Refresh the event and retry.', 'የአገልጋይ የዘገየ ግምገማ መለያ ይጎድላል። ክስተቱን አድሰው እንደገና ይሞክሩ።'))
+          return
+        }
         const res = await api.rpc('event_finalization_command', {
           payload: {
             operation: 'review_late_sync',
             organization_id: orgId,
             event_id: eventId,
-            submission_id: id,
+            late_review_id: id,
             decision: next,
+            reason: reviewReason,
             request_id: crypto.randomUUID(),
           }
         })
@@ -223,22 +281,34 @@ export default function EventFinalization({
   async function submitCorrection() {
     if (!canFinalize) return
     setAlertMsg('')
-    if (!corrValue.trim() || !corrReason.trim()) {
-      setAlertMsg(t('Enter both the corrected value and an audit reason.', 'የተስተካከለውን ዋጋ እና የኦዲት ምክንያት ያስገቡ።'))
+    const trimmedVal = corrValue.trim()
+    const trimmedReason = corrReason.trim()
+    if (!trimmedVal || !trimmedReason) {
+      setAlertMsg(t('Enter both the corrected numeric value and an audit reason.', 'የተስተካከለውን ቁጥራዊ ዋጋ እና የኦዲት ምክንያት ያስገቡ።'))
       return
     }
+    const numericVal = /^-?\d+(\.\d+)?$/.test(trimmedVal) ? Number(trimmedVal) : Number.NaN
+    if (!Number.isFinite(numericVal)) {
+      setAlertMsg(t('Enter a plain numeric corrected value (for example 3.35).', 'ትክክለኛ ቁጥራዊ ዋጋ ያስገቡ (ለምሳሌ 3.35)።'))
+      return
+    }
+    const selectedTarget = correctionTargets.find(c => c.resultId === corrTargetId) ?? correctionTargets[0]
     const reqId = crypto.randomUUID()
     setBusy(true)
     try {
       if (api && orgId) {
+        if (!selectedTarget || !isId(selectedTarget.resultId)) {
+          setAlertMsg(t('Select a finalized result with a valid server identifier before requesting a correction.', 'ማስተካከያ ከመጠየቅዎ በፊት ትክክለኛ የአገልጋይ መለያ ያለው የተጠናቀቀ ውጤት ይምረጡ።'))
+          return
+        }
         const res = await api.rpc('event_finalization_command', {
           payload: {
             operation: 'request_correction',
             organization_id: orgId,
             event_id: eventId,
-            athlete: corrAthlete,
-            corrected_value: corrValue.trim(),
-            reason: corrReason.trim(),
+            result_id: selectedTarget.resultId,
+            new_value: numericVal,
+            reason: trimmedReason,
             request_id: reqId,
           }
         })
@@ -249,9 +319,9 @@ export default function EventFinalization({
       }
       setCorrections(list => [{
         id: reqId,
-        athlete: corrAthlete,
-        newValue: corrValue.trim(),
-        reason: corrReason.trim(),
+        athlete: selectedTarget?.athlete ?? 'Athlete',
+        newValue: String(numericVal),
+        reason: trimmedReason,
         state: 'pending_second_approval',
       }, ...list])
       setCorrValue('')
@@ -328,7 +398,9 @@ export default function EventFinalization({
 
         <div className="setup-step">
           <h3><Clock aria-hidden="true" /> {t('Late submissions', 'ዘግይተው የገቡ ምዝገባዎች')}</h3>
-          {late.map(item => (
+          {late.length === 0 ? (
+            <p role="status">{t('No pending late submissions returned for this event.', 'ለዚህ ክስተት በመጠባበቅ ላይ ያሉ የዘገዩ ምዝገባዎች የሉም።')}</p>
+          ) : late.map(item => (
             <div className="row-card" key={item.id}>
               <div className="row-card-head">
                 <strong>{item.athlete} · {item.station} ({item.value})</strong>
@@ -337,14 +409,24 @@ export default function EventFinalization({
                 </span>
               </div>
               {item.state === 'pending_review' && canFinalize && (
-                <div className="actions">
-                  <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void decideLate(item.id, 'accepted') }}>
-                    {t('Accept late entry', 'ዘግይቶ የገባውን ተቀበል')}
-                  </button>
-                  <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void decideLate(item.id, 'rejected') }}>
-                    {t('Reject late entry', 'ዘግይቶ የገባውን ውድቅ አድርግ')}
-                  </button>
-                </div>
+                <>
+                  <label style={{ marginTop: '0.5rem' }}>
+                    {t('Late review reason', 'የዘገየ ግምገማ ምክንያት')}
+                    <input
+                      value={lateReasons[item.id] ?? ''}
+                      onChange={e => setLateReasons(prev => ({ ...prev, [item.id]: e.target.value }))}
+                      placeholder={t('Verified against station paper backup', 'ከጣቢያ ወረቀት መዝገብ ጋር ተረጋግጧል')}
+                    />
+                  </label>
+                  <div className="actions">
+                    <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void decideLate(item.id, 'accepted') }}>
+                      {t('Accept late entry', 'ዘግይቶ የገባውን ተቀበል')}
+                    </button>
+                    <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void decideLate(item.id, 'rejected') }}>
+                      {t('Reject late entry', 'ዘግይቶ የገባውን ውድቅ አድርግ')}
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           ))}
@@ -408,28 +490,39 @@ export default function EventFinalization({
               <div className="setup-step" style={{ marginTop: '1rem' }}>
                 <h3>{t('Audited result correction', 'የኦዲት የውጤት ማስተካከያ')}</h3>
                 <p>{t('Original finalized values stay preserved. Corrections require an audit reason and independent second approval.', 'የመጀመሪያው የተጠናቀቀ ውጤት እንደተጠበቀ ይቆያል። ማስተካከያዎች የኦዲት ምክንያት እና ሁለተኛ ገለልተኛ ማጽደቂያ ይፈልጋሉ።')}</p>
-                <div className="org-grid">
-                  <label>{t('Athlete', 'አትሌት')}
-                    <select aria-label={t('Correction athlete', 'የማስተካከያ አትሌት')} value={corrAthlete} onChange={e => setCorrAthlete(e.target.value)}>
-                      {athleteOptions.map(name => <option key={name}>{name}</option>)}
-                    </select>
-                  </label>
-                  <label>{t('Corrected value', 'የተስተካከለ ዋጋ')}
-                    <input value={corrValue} onChange={e => setCorrValue(e.target.value)} placeholder="3.35 s" />
-                  </label>
-                </div>
-                <label>{t('Correction reason', 'የማስተካከያ ምክንያት')}
-                  <input
-                    value={corrReason}
-                    onChange={e => setCorrReason(e.target.value)}
-                    placeholder={t('Gate calibration offset verified on video', 'የበር መለኪያ ልዩነት በቪዲዮ ተረጋግጧል')}
-                  />
-                </label>
-                <div className="actions">
-                  <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void submitCorrection() }}>
-                    {t('Submit correction request', 'የማስተካከያ ጥያቄ አቅርብ')}
-                  </button>
-                </div>
+                {correctionTargets.length === 0 ? (
+                  <p role="status">
+                    {t(
+                      'No authoritative finalized result IDs are available for this event yet. Reload finalized results before submitting a correction.',
+                      'ለዚህ ክስተት የተረጋገጡ የውጤት መለያዎች ገና አልተመለሱም። ማስተካከያ ከማቅረብዎ በፊት የተጠናቀቁ ውጤቶችን ያድሱ።'
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    <div className="org-grid">
+                      <label>{t('Athlete', 'አትሌት')}
+                        <select aria-label={t('Correction athlete', 'የማስተካከያ አትሌት')} value={corrTargetId} onChange={e => setCorrTargetId(e.target.value)}>
+                          {correctionTargets.map(target => <option key={target.resultId} value={target.resultId}>{target.label}</option>)}
+                        </select>
+                      </label>
+                      <label>{t('Corrected value', 'የተስተካከለ ዋጋ')}
+                        <input type="number" step="any" value={corrValue} onChange={e => setCorrValue(e.target.value)} placeholder="3.35" />
+                      </label>
+                    </div>
+                    <label>{t('Correction reason', 'የማስተካከያ ምክንያት')}
+                      <input
+                        value={corrReason}
+                        onChange={e => setCorrReason(e.target.value)}
+                        placeholder={t('Gate calibration offset verified on video', 'የበር መለኪያ ልዩነት በቪዲዮ ተረጋግጧል')}
+                      />
+                    </label>
+                    <div className="actions">
+                      <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={busy} onClick={() => { void submitCorrection() }}>
+                        {t('Submit correction request', 'የማስተካከያ ጥያቄ አቅርብ')}
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

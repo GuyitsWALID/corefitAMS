@@ -161,38 +161,70 @@ export function TransferEscalations({ api, am }: { api?: SupabaseClient; am: boo
   const [loading, setLoading] = useState(Boolean(api))
   const [rows, setRows] = useState<EscalationRow[]>([])
   const [status, setStatus] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!api) return
     let active = true
     setLoading(true)
+    setErrorMsg('')
     void api.rpc('transfer_command', {
-      payload: { operation: 'list_escalations', organization_id: '00000000-0000-0000-0000-000000000000' },
+      payload: { operation: 'list_escalations' },
     }).then(res => {
       if (!active) return
       setLoading(false)
-      if (!res.error && res.data && typeof res.data === 'object') {
+      if (res.error) {
+        setRows([])
+        setErrorMsg(humanizeError(
+          res.error,
+          am,
+          t('Could not load transfer escalations. Verify two-factor System Administrator access and try again.', 'የዝውውር ጉዳዮችን መጫን አልተቻለም። የሲስተም አስተዳዳሪ ባለሁለት ደረጃ ማረጋገጫን አረጋግጠው እንደገና ይሞክሩ።')
+        ))
+        return
+      }
+      if (res.data && typeof res.data === 'object') {
         const list = (res.data as { escalations?: EscalationRow[] }).escalations
         if (Array.isArray(list)) setRows(list)
       }
     })
     return () => { active = false }
-  }, [api])
+  }, [api, reloadTick])
 
   async function resolve(row: EscalationRow, decision: 'approve_transfer' | 'dispute_transfer') {
     if (!api) return
-    const res = await api.rpc('transfer_command', {
-      payload: {
+    setErrorMsg('')
+    setStatus('')
+    setBusyId(row.transfer_id)
+    try {
+      const payload: Record<string, unknown> = {
         operation: decision,
-        organization_id: '00000000-0000-0000-0000-000000000000',
         transfer_id: row.transfer_id,
-      },
-    })
-    if (!res.error) {
-      setRows(list => list.map(r => r.transfer_id !== row.transfer_id ? r : { ...r, state: 'resolved' }))
+        request_id: crypto.randomUUID(),
+      }
+      if (decision === 'dispute_transfer') {
+        payload.reason = row.reason?.trim() || 'Escalated transfer held under System Administrator dispute review'
+      }
+      const res = await api.rpc('transfer_command', { payload })
+      if (res.error) {
+        setErrorMsg(humanizeError(
+          res.error,
+          am,
+          t('Could not update escalated transfer. Check access and try again.', 'የዘገየውን ዝውውር ማዘመን አልተቻለም። ፈቃድን አረጋግጠው እንደገና ይሞክሩ።')
+        ))
+        return
+      }
+      const returnedStatus = (res.data && typeof res.data === 'object' && typeof (res.data as { status?: unknown }).status === 'string')
+        ? (res.data as { status: string }).status
+        : (decision === 'approve_transfer' ? 'approved' : 'disputed')
+      const nextState = returnedStatus === 'approved' ? 'resolved' : returnedStatus
+      setRows(list => list.map(r => r.transfer_id !== row.transfer_id ? r : { ...r, state: nextState }))
       setStatus(decision === 'approve_transfer'
         ? t('Escalated transfer approved with audit record.', 'የዘገየው ዝውውር ከኦዲት ጋር ጸድቋል።')
         : t('Escalated transfer held under dispute.', 'የዘገየው ዝውውር በክርክር ላይ ተይዟል።'))
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -204,8 +236,18 @@ export function TransferEscalations({ api, am }: { api?: SupabaseClient; am: boo
       </div>
       <p>{t('Transfers exceeding the 72-hour response window or flagged as disputed appear here for System Administrator resolution.', 'ከ72 ሰዓት በላይ ምላሽ ያላገኙ ወይም አከራካሪ የሆኑ ዝውውሮች ለሲስተም አስተዳዳሪ ውሳኔ እዚህ ይታያሉ።')}</p>
       {loading && <p role="status">{t('Loading transfer escalations…', 'የዝውውር ጉዳዮችን በመጫን ላይ…')}</p>}
+      {errorMsg && (
+        <div className="callout" role="alert">
+          <span>{errorMsg}</span>
+          <div className="actions" style={{ marginTop: '0.5rem' }}>
+            <button type="button" className="secondary" style={{ minHeight: 44 }} onClick={() => setReloadTick(n => n + 1)}>
+              {t('Retry', 'እንደገና ሞክር')}
+            </button>
+          </div>
+        </div>
+      )}
       {status && <p role="status">{status}</p>}
-      {!loading && !rows.length ? (
+      {!loading && !errorMsg && !rows.length ? (
         <div className="callout">
           <CheckCircle2 aria-hidden="true" /> {t('No overdue (>72h) or disputed transfers right now.', 'በአሁኑ ጊዜ ከ72 ሰዓት በላይ የዘገየ ወይም አከራካሪ ዝውውር የለም።')}
         </div>
@@ -220,10 +262,10 @@ export function TransferEscalations({ api, am }: { api?: SupabaseClient; am: boo
           {row.reason && <p>{row.reason}</p>}
           {row.state !== 'resolved' && (
             <div className="actions">
-              <button type="button" className="primary" onClick={() => void resolve(row, 'approve_transfer')}>
+              <button type="button" className="primary" disabled={busyId === row.transfer_id} onClick={() => void resolve(row, 'approve_transfer')}>
                 {t('Approve transfer', 'ዝውውር አጽድቅ')}
               </button>
-              <button type="button" className="secondary" onClick={() => void resolve(row, 'dispute_transfer')}>
+              <button type="button" className="secondary" disabled={busyId === row.transfer_id} onClick={() => void resolve(row, 'dispute_transfer')}>
                 {t('Hold as disputed', 'በክርክር ያዝ')}
               </button>
             </div>

@@ -186,6 +186,11 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
               return
             }
             const data = new FormData(event.currentTarget)
+            const selectedActions = data.getAll('action').map(String).filter(Boolean)
+            if (selectedActions.length === 0) {
+              setFormError(t('Select at least one permitted action before issuing an invitation.', 'ግብዣ ከመላክዎ በፊት ቢያንስ አንድ የተፈቀደ ተግባር ይምረጡ።'))
+              return
+            }
             event.currentTarget.reset()
             void run({
               operation: 'issue',
@@ -195,7 +200,7 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
               team_id,
               role,
               email: String(data.get('email')).trim(),
-              actions: data.getAll('action').map(String),
+              actions: selectedActions,
             })
           }}
         >
@@ -255,7 +260,7 @@ export function Invitations({ api, target, am = false }: { api: SupabaseClient; 
                   const desc = actionDescription(a, am)
                   return (
                     <label className="check" key={a} style={{ alignItems: 'flex-start' }}>
-                      <input type="checkbox" name="action" value={a} style={{ marginTop: 2 }} />
+                      <input type="checkbox" name="action" value={a} defaultChecked={a === 'entry'} style={{ marginTop: 2 }} />
                       <span>
                         <span style={{ display: 'block', fontWeight: 550 }}>{actionLabel(a, am)}</span>
                         {desc && <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--ink-muted)', fontWeight: 400 }}>{desc}</span>}

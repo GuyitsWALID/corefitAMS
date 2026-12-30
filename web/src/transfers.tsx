@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Archive, ArrowLeftRight, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
-import { tr } from './i18n'
+import { humanizeError, tr } from './i18n'
+import { isId } from './workspace'
 import type { AthleteRecord } from './athletes'
+
+type TransferKind = 'transfer' | 'additional_enrolment'
 
 interface TransferRequest {
   id: string
   athlete_id: string
   athlete_name: string
-  mode: 'transfer' | 'add_enrolment'
+  kind: TransferKind
   receiving_org: string
   departing_org: string
   status: 'pending' | 'approved' | 'escalated' | 'declined'
@@ -42,9 +45,11 @@ function parseTransferRow(raw: unknown, orgName: string): TransferRequest | null
     id,
     athlete_id: String(r.athlete_id ?? ''),
     athlete_name: String(r.athlete_name ?? 'Athlete'),
-    mode: r.mode === 'add_enrolment' || r.kind === 'add_enrolment' ? 'add_enrolment' : 'transfer',
-    receiving_org: String(r.receiving_org ?? r.to_organization_name ?? r.receiving_organization ?? ''),
-    departing_org: String(r.departing_org ?? r.from_organization_name ?? r.departing_organization ?? orgName),
+    kind: r.kind === 'additional_enrolment' || r.kind === 'add_enrolment' || r.mode === 'add_enrolment'
+      ? 'additional_enrolment'
+      : 'transfer',
+    receiving_org: String(r.receiving_org ?? r.to_organization_name ?? r.to_organization_id ?? r.receiving_organization ?? ''),
+    departing_org: String(r.departing_org ?? r.from_organization_name ?? r.from_organization_id ?? r.departing_organization ?? orgName),
     status,
     hours_elapsed: typeof r.hours_elapsed === 'number' ? r.hours_elapsed : (r.escalated_at ? 72 : 0),
     share_development: Boolean(r.share_development),
@@ -54,24 +59,29 @@ function parseTransferRow(raw: unknown, orgName: string): TransferRequest | null
 
 function parseHistoryRows(data: unknown): VerifiedHistoryRow[] {
   if (!data || typeof data !== 'object') return []
-  const raw = (data as { history?: unknown[]; rows?: unknown[]; results?: unknown[] }).history
+  const raw = (data as { results?: unknown[]; history?: unknown[]; rows?: unknown[] }).results
+    ?? (data as { history?: unknown[] }).history
     ?? (data as { rows?: unknown[] }).rows
-    ?? (data as { results?: unknown[] }).results
     ?? []
   if (!Array.isArray(raw)) return []
   return raw
     .filter((h): h is Record<string, unknown> => Boolean(h && typeof h === 'object'))
-    .map((h, i) => ({
-      id: String(h.id ?? `h-${i}`),
-      assessment_date: String(h.assessment_date ?? ''),
-      verified_date: String(h.verified_date ?? ''),
-      test: String(h.test ?? h.protocol_name ?? ''),
-      value: String(h.value ?? ''),
-      source: String(h.source ?? h.source_organization ?? ''),
-      method: String(h.method ?? ''),
-      comparable: h.comparable !== false,
-      post_transfer: Boolean(h.post_transfer),
-    }))
+    .map((h, i) => {
+      const measured = h.measured_value != null
+        ? `${h.measured_value}${typeof h.unit === 'string' && h.unit ? ` ${h.unit}` : ''}`
+        : ''
+      return {
+        id: String(h.result_id ?? h.id ?? `h-${i}`),
+        assessment_date: String(h.assessment_date ?? ''),
+        verified_date: String(h.verified_date ?? h.verified_at ?? ''),
+        test: String(h.test ?? h.protocol_name ?? h.protocol_code ?? ''),
+        value: String(h.value ?? measured),
+        source: String(h.source ?? h.source_organization ?? h.source_organization_id ?? ''),
+        method: String(h.method ?? ''),
+        comparable: h.comparable !== false,
+        post_transfer: Boolean(h.post_transfer),
+      }
+    })
     .filter(h => !h.post_transfer)
 }
 
@@ -98,12 +108,14 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
   useEffect(() => {
     if (initialAthleteId) setAthleteId(initialAthleteId)
   }, [initialAthleteId])
-  const [mode, setMode] = useState<'transfer' | 'add_enrolment'>('transfer')
-  const [receivingOrg, setReceivingOrg] = useState('Addis Youth Academy')
+  const [kind, setKind] = useState<TransferKind>('transfer')
+  const [receivingOrgId, setReceivingOrgId] = useState('')
+  const [fromEnrolmentOverride, setFromEnrolmentOverride] = useState('')
   const [status, setStatus] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
   const athlete = roster.find(a => a.id === athleteId) ?? roster[0]
+  const resolvedFromEnrolmentId = fromEnrolmentOverride.trim() || athlete?.enrolment_id || ''
 
   useEffect(() => {
     if (!api) return
@@ -129,7 +141,9 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
         ? raw.map(item => parseTransferRow(item, orgName)).filter((x): x is TransferRequest => Boolean(x))
         : []
       setRequests(parsed)
-      if (!archRes.error && archRes.data && typeof archRes.data === 'object') {
+      if (archRes.error) {
+        setLoadError(humanizeError(archRes.error, am, t('Could not load archived athletes.', 'የተቀመጡ አትሌቶችን መጫን አልተቻለም።')))
+      } else if (archRes.data && typeof archRes.data === 'object') {
         const rawArch = (archRes.data as { athletes?: unknown[] }).athletes ?? []
         if (Array.isArray(rawArch)) {
           setArchivedAthletes(rawArch
@@ -155,7 +169,16 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
   async function createRequest() {
     setErrorMsg('')
     setStatus('')
-    if (!receivingOrg.trim()) return setStatus(t('Enter a receiving organization.', 'ተቀባይ ድርጅት ያስገቡ።'))
+    const targetOrgId = receivingOrgId.trim()
+    if (!isId(targetOrgId)) {
+      return setErrorMsg(t('Enter a valid receiving organization UUID.', 'ትክክለኛ የተቀባይ ድርጅት UUID ያስገቡ።'))
+    }
+    if (kind === 'transfer' && targetOrgId === orgId) {
+      return setErrorMsg(t('Receiving organization ID must differ from the departing organization.', 'የተቀባይ ድርጅት መለያ ከሚለቀው ድርጅት የተለየ መሆን አለበት።'))
+    }
+    if (kind === 'transfer' && api && !isId(resolvedFromEnrolmentId)) {
+      return setErrorMsg(t('A valid departing enrolment ID is required for transfers. Refresh the roster or enter the enrolment UUID.', 'ለዝውውር ትክክለኛ የቀድሞ ምዝገባ መለያ ያስፈልጋል። ዝርዝሩን ያድሱ ወይም የምዝገባውን UUID ያስገቡ።'))
+    }
     let transferId: string = crypto.randomUUID()
     if (api) {
       setBusy(true)
@@ -163,15 +186,15 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
         const res = await api.rpc('transfer_command', {
           payload: {
             operation: 'request_transfer',
-            organization_id: orgId,
+            request_id: crypto.randomUUID(),
             athlete_id: athlete.id,
-            mode,
-            receiving_organization: receivingOrg.trim(),
-            request_id: crypto.randomUUID()
+            to_organization_id: targetOrgId,
+            ...(kind === 'transfer' ? { from_enrolment_id: resolvedFromEnrolmentId } : {}),
+            kind,
           }
         })
         if (res.error) {
-          setErrorMsg(t('Could not submit transfer request.', 'የዝውውር ጥያቄውን ማቅረብ አልተቻለም።'))
+          setErrorMsg(humanizeError(res.error, am, t('Could not submit transfer request.', 'የዝውውር ጥያቄውን ማቅረብ አልተቻለም።')))
           return
         }
         const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
@@ -185,8 +208,8 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
       id: transferId,
       athlete_id: athlete.id,
       athlete_name: `${athlete.given_name} ${athlete.father_name} ${athlete.grandfather_name}`,
-      mode,
-      receiving_org: receivingOrg.trim(),
+      kind,
+      receiving_org: targetOrgId === orgId ? orgName : targetOrgId,
       departing_org: orgName,
       status: 'pending',
       hours_elapsed: 0,
@@ -195,7 +218,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
     }
     setRequests(prev => [req, ...prev.filter(x => x.id !== req.id)])
     onChanged?.()
-    setStatus(mode === 'transfer'
+    setStatus(kind === 'transfer'
       ? t('Transfer request created. No private results are previewed while pending.', 'የዝውውር ጥያቄ ተፈጥሯል። በመጠባበቅ ላይ ሳለ የግል ውጤቶች አይታዩም።')
       : t('Additional enrolment request created. Existing enrolments remain active.', 'ተጨማሪ የምዝገባ ጥያቄ ተፈጥሯል። ነባር ምዝገባዎች ንቁ ሆነው ይቆያሉ።'))
   }
@@ -203,6 +226,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
   async function updateRequest(id: string, patch: Partial<TransferRequest>, msg: string) {
     setErrorMsg('')
     setStatus('')
+    const currentReq = requests.find(r => r.id === id)
     if (api) {
       if (patch.status === 'approved') {
         setBusy(true)
@@ -211,13 +235,16 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
             payload: { operation: 'approve_transfer', organization_id: orgId, transfer_id: id, request_id: crypto.randomUUID() }
           })
           if (approveRes.error) {
-            setErrorMsg(t('Could not approve transfer.', 'ዝውውሩን ማጽደቅ አልተቻለም።'))
+            setErrorMsg(humanizeError(approveRes.error, am, t('Could not approve transfer.', 'ዝውውሩን ማጽደቅ አልተቻለም።')))
             return
           }
+          const targetAthleteId = currentReq?.athlete_id || athlete.id
           const histRes = await api.rpc('transfer_command', {
-            payload: { operation: 'get_authorized_history', organization_id: orgId, transfer_id: id }
+            payload: { operation: 'get_authorized_history', organization_id: orgId, athlete_id: targetAthleteId }
           })
-          if (!histRes.error) {
+          if (histRes.error) {
+            setErrorMsg(humanizeError(histRes.error, am, t('Transfer approved, but authorized history could not be loaded.', 'ዝውውሩ ጸድቋል፣ ነገር ግን የተፈቀደ ታሪክ መጫን አልተቻለም።')))
+          } else {
             setHistoryByTransfer(prev => ({ ...prev, [id]: parseHistoryRows(histRes.data) }))
           }
         } finally {
@@ -230,7 +257,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
             payload: { operation: 'dispute_transfer', organization_id: orgId, transfer_id: id, reason: '72h_timeout_escalation', request_id: crypto.randomUUID() }
           })
           if (dispRes.error) {
-            setErrorMsg(t('Could not escalate transfer.', 'ዝውውሩን ማሳለፍ አልተቻለም።'))
+            setErrorMsg(humanizeError(dispRes.error, am, t('Could not escalate transfer.', 'ዝውውሩን ማሳለፍ አልተቻለም።')))
             return
           }
         } finally {
@@ -243,7 +270,7 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
     setStatus(msg)
   }
 
-  const archived = requests.filter(r => r.mode === 'transfer' && r.status === 'approved')
+  const archived = requests.filter(r => r.kind === 'transfer' && r.status === 'approved')
 
   return <div className="stack-col">
     <section className="panel">
@@ -262,14 +289,14 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
 
       <div className="setup-step">
         <div className="segmented" role="group" aria-label={t('Request type', 'የጥያቄ ዓይነት')}>
-          <button type="button" aria-pressed={mode === 'transfer'} onClick={() => setMode('transfer')}>
+          <button type="button" aria-pressed={kind === 'transfer'} onClick={() => setKind('transfer')}>
             {t('Transfer athlete', 'አትሌት አዛውር')}
           </button>
-          <button type="button" aria-pressed={mode === 'add_enrolment'} onClick={() => setMode('add_enrolment')}>
+          <button type="button" aria-pressed={kind === 'additional_enrolment'} onClick={() => setKind('additional_enrolment')}>
             {t('Add enrolment', 'ምዝገባ አክል')}
           </button>
         </div>
-        <p>{mode === 'transfer'
+        <p>{kind === 'transfer'
           ? t('Closes the departing enrolment upon approval and moves it to Archived athletes.', 'ሲጸድቅ የሚለቀውን ምዝገባ ይዘጋል እና ወደ የተቀመጡ አትሌቶች ያዛውራል።')
           : t('Adds a second organization enrolment while leaving existing enrolments active.', 'ነባር ምዝገባዎች ንቁ ሆነው ሳሉ ሁለተኛ የድርጅት ምዝገባ ያክላል።')}</p>
         <label>{t('Athlete', 'አትሌት')}
@@ -277,11 +304,16 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
             {roster.map(a => <option key={a.id} value={a.id}>{a.given_name} {a.father_name} {a.grandfather_name}</option>)}
           </select>
         </label>
-        <label>{t('Receiving organization', 'ተቀባይ ድርጅት')}
-          <input value={receivingOrg} onChange={e => setReceivingOrg(e.target.value)}/>
+        <label>{t('Receiving organization ID', 'ተቀባይ ድርጅት መለያ (UUID)')}
+          <input value={receivingOrgId} onChange={e => setReceivingOrgId(e.target.value)} placeholder="20000000-0000-4000-8000-000000000502"/>
         </label>
+        {kind === 'transfer' && !athlete.enrolment_id && (
+          <label>{t('Departing enrolment ID', 'የሚለቀው ምዝገባ መለያ (UUID)')}
+            <input value={fromEnrolmentOverride} onChange={e => setFromEnrolmentOverride(e.target.value)} placeholder="50000000-0000-4000-8000-000000000501"/>
+          </label>
+        )}
         <button type="button" className="primary" disabled={busy} onClick={() => { void createRequest() }}>
-          <ArrowLeftRight aria-hidden="true"/>{mode === 'transfer' ? t('Start transfer request', 'የዝውውር ጥያቄ ጀምር') : t('Start add enrolment', 'ተጨማሪ ምዝገባ ጀምር')}
+          <ArrowLeftRight aria-hidden="true"/>{kind === 'transfer' ? t('Start transfer request', 'የዝውውር ጥያቄ ጀምር') : t('Start add enrolment', 'ተጨማሪ ምዝገባ ጀምር')}
         </button>
       </div>
 
@@ -323,12 +355,12 @@ export default function TransfersPanel({ api, orgId, orgName, roster, initialAth
               {req.status === 'approved' ? t('Approved', 'ጸድቋል') : req.status === 'escalated' ? t('Escalated · Awaiting System Administrator review', 'ተልኳል · የሲስተም አስተዳዳሪ ግምገማ ይጠብቃል') : t('Pending outgoing', 'የወጪ ምላሽ ይጠብቃል')}
             </span>
           </div>
-          <p>{req.mode === 'transfer' ? t('Transfer', 'ዝውውር') : t('Add enrolment', 'ተጨማሪ ምዝገባ')}: {req.departing_org} → {req.receiving_org}</p>
+          <p>{req.kind === 'transfer' ? t('Transfer', 'ዝውውር') : t('Add enrolment', 'ተጨማሪ ምዝገባ')}: {req.departing_org} → {req.receiving_org}</p>
           <p><Clock aria-hidden="true"/> {reminder}</p>
 
           {req.status === 'pending' && <>
             <div className="callout">{t('Pending request grants no preview of private results.', 'በመጠባበቅ ላይ ያለ ጥያቄ የግል ውጤቶችን ቅድመ-እይታ አይሰጥም።')}</div>
-            {req.mode === 'transfer' && (
+            {req.kind === 'transfer' && (
               <div className="permissions-grid">
                 <label className="check">
                   <input type="checkbox" checked={req.share_development} onChange={e => { void updateRequest(req.id, { share_development: e.target.checked }, t('Supplementary option updated.', 'ተጨማሪ አማራጭ ተዘምኗል።')) }}/>

@@ -7,10 +7,17 @@ export interface StoredOfflineChange {
   id: string
   scopeKey: string
   request_id: string
+  operation_kind?: 'concern' | 'entry'
   athlete: string
+  athlete_id?: string
+  enrolment_id?: string
+  event_protocol_id?: string
+  entry_status?: 'completed' | 'deferred' | 'invalid'
+  expected_revision?: number
+  readings?: Record<string, number>
   detail: string
   relayed: boolean
-  state: 'saved_device' | 'syncing' | 'synced' | 'conflict' | 'rejected'
+  state: 'saved_device' | 'syncing' | 'synced' | 'late_review' | 'conflict' | 'rejected'
   reason?: string
   updated_at: string
 }

@@ -56,19 +56,23 @@ export async function uploadPrivateMedia(
   api: SupabaseClient,
   opts: {
     organizationId: string
-    athleteId?: string
+    athleteId: string
     kind: MediaKind
     purpose?: StoragePurpose
     file: File
+    skipSignedUrl?: boolean
   }
 ): Promise<{ data?: MediaUploadResult; error?: string }> {
+  if (!opts.athleteId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(opts.athleteId)) {
+    return { error: 'Athlete record must be saved before uploading private media.' }
+  }
   const validationError = validateMediaFile(opts.file, opts.kind)
   if (validationError) return { error: validationError }
 
   const safeName = opts.file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
   const purpose = opts.purpose ?? defaultPurposeFor(opts.kind)
   let bucket = defaultBucketFor(opts.kind)
-  let objectPath = `${opts.organizationId}/${opts.athleteId ?? 'pending'}/${purpose}/${Date.now()}-${safeName}`
+  let objectPath = `${opts.organizationId}/${opts.athleteId}/${purpose}/${Date.now()}-${safeName}`
   let fileRef = `${bucket}/${objectPath}`
   let storageObjectId: string | null = null
 
@@ -76,7 +80,7 @@ export async function uploadPrivateMedia(
     payload: {
       operation: 'prepare_upload',
       organization_id: opts.organizationId,
-      athlete_id: opts.athleteId ?? null,
+      athlete_id: opts.athleteId,
       purpose,
       file_name: safeName,
       mime_type: opts.file.type || 'application/octet-stream',
@@ -122,12 +126,14 @@ export async function uploadPrivateMedia(
     if (typeof cd.file_ref === 'string' && cd.file_ref) fileRef = cd.file_ref
   }
 
-  const signedUrl = await fetchSignedMediaUrl(api, {
-    organizationId: opts.organizationId,
-    athleteId: opts.athleteId,
-    bucket,
-    objectPath,
-  })
+  const signedUrl = opts.skipSignedUrl
+    ? null
+    : await fetchSignedMediaUrl(api, {
+        organizationId: opts.organizationId,
+        athleteId: opts.athleteId,
+        bucket,
+        objectPath,
+      })
 
   return {
     data: {

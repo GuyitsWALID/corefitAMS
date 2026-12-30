@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Download, FileSpreadsheet, FileText, Lock, RefreshCw } from 'lucide-react'
 import { humanizeError, tr } from './i18n'
-import { downloadReportExcel, downloadReportPdf } from './report-download'
+import { downloadReportExcel, downloadReportPdf, type ReportTableSection } from './report-download'
 import type { WorkspaceAssignment } from './workspace'
 
 type TemplateId = 'individual' | 'team' | 'event' | 'recovery' | 'organization' | 'government'
@@ -109,7 +109,7 @@ const PRESET_PERIODS = [
 export default function ReportTemplates({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
   const isOrgRole = target.role === 'organization_administrator' || target.role === 'head_coach' || target.role === 'branch_manager' || target.role === 'performance_coach'
-  const roleRecoveryAccess = target.role === 'organization_administrator' || target.actions.includes('view_restricted_recovery')
+  const roleRecoveryAccess = target.actions.includes('view_restricted_recovery')
   const [serverRecoveryAccess, setServerRecoveryAccess] = useState<boolean | null>(null)
   const recoveryAccess = serverRecoveryAccess === null ? roleRecoveryAccess : (roleRecoveryAccess && serverRecoveryAccess)
 
@@ -240,7 +240,7 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
     setExportStatus('')
     try {
       const requestedSections = includedSections.map(s => s.id)
-      const { error } = await api.rpc('report_export_command', {
+      const { data, error } = await api.rpc('report_export_command', {
         payload: {
           operation: 'generate_export',
           organization_id: target.organization_id,
@@ -256,29 +256,90 @@ export default function ReportTemplates({ api, target, am }: { api?: SupabaseCli
         setErrorMsg(humanizeError(error, am, t('Unable to generate export.', 'መላኪያውን ማመንጨት አልተቻለም።')))
         return
       }
+      const resObj = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+      const manifest = (resObj.payload_manifest && typeof resObj.payload_manifest === 'object'
+        ? resObj.payload_manifest
+        : {}) as Record<string, unknown>
+      const serverIncluded = Array.isArray(resObj.included_sections)
+        ? resObj.included_sections.map(String)
+        : Array.isArray(manifest.included_sections)
+          ? manifest.included_sections.map(String)
+          : requestedSections
+      const serverOmitted = Array.isArray(resObj.omitted_sections)
+        ? resObj.omitted_sections.map(String)
+        : Array.isArray(manifest.omitted_sections)
+          ? manifest.omitted_sections.map(String)
+          : []
+      const serverContainsRecovery = resObj.contains_recovery === true
+      const rawHeaders = Array.isArray(resObj.headers)
+        ? resObj.headers.map(String)
+        : Array.isArray(manifest.headers)
+          ? manifest.headers.map(String)
+          : []
+      const rawRows = Array.isArray(resObj.rows)
+        ? resObj.rows
+        : Array.isArray(manifest.rows)
+          ? manifest.rows
+          : []
+      const normalizedRows: Array<Array<string | number>> = rawRows
+        .filter((row): row is unknown[] => Array.isArray(row))
+        .map(row => row.map(cell => (typeof cell === 'number' ? cell : String(cell ?? ''))))
+
+      const downloadSections: ReportTableSection[] = []
+      if (rawHeaders.length > 0) {
+        downloadSections.push({
+          heading: `${activeTemplate.name} Data`,
+          columns: rawHeaders,
+          rows: normalizedRows.length > 0
+            ? normalizedRows
+            : [[t('No verified records in selected period', 'በተመረጠው ጊዜ ውስጥ የተረጋገጡ መዝገቦች የሉም'), ...rawHeaders.slice(1).map(() => '—')]],
+        })
+      }
+      const manifestSections = (manifest.sections && typeof manifest.sections === 'object'
+        ? manifest.sections
+        : {}) as Record<string, unknown>
+      if (serverContainsRecovery && Array.isArray(manifestSections.recovery_summary) && manifestSections.recovery_summary.length > 0) {
+        const recRows = manifestSections.recovery_summary
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map(item => [
+            String(item.athlete_name ?? ''),
+            String(item.episode_label ?? ''),
+            String(item.body_area ?? ''),
+            String(item.onset_date ?? ''),
+            String(item.status ?? ''),
+          ])
+        if (recRows.length > 0) {
+          downloadSections.push({
+            heading: 'Authorized Recovery Summary',
+            columns: ['Athlete', 'Episode', 'Body Area', 'Onset Date', 'Status'],
+            rows: recRows,
+          })
+        }
+      }
+      if (downloadSections.length === 0) {
+        downloadSections.push({
+          heading: 'Authorized Report Sections',
+          columns: ['Section', 'Status'],
+          rows: serverIncluded.map(sec => [sec, 'Included']),
+        })
+      }
+
       const sectionNames = includedSections.map(s => am ? s.labelAm : s.label).join(', ')
-      const leakNote = recoveryAccess
-        ? t('Authorized sections included.', 'የተፈቀዱ ክፍሎች ተካትተዋል።')
+      const leakNote = serverContainsRecovery
+        ? t('Authorized recovery sections included.', 'የተፈቀዱ የማገገሚያ ክፍሎች ተካትተዋል።')
         : t('Private recovery sections, chart sources and hidden cells excluded (0 unauthorized fields).', 'የግል ማገገሚያ ክፍሎች፣ የገበታ ምንጮች እና የተደበቁ ሕዋሳት ተገለዋል (0 ያልተፈቀዱ መስኮች)።')
+      const methodologyNotes = [
+        leakNote,
+        ...(serverOmitted.length > 0 ? [`Omitted unauthorized sections: ${serverOmitted.join(', ')}`] : []),
+        'Only authorized sections and server-validated records are included.',
+      ]
       const downloadPayload = {
         fileBaseName: `${activeTemplate.id}-${period}`,
         title: `${activeTemplate.name} Report`,
         subtitle: `Period: ${period}`,
         organizationOrProgramme: target.organization_name,
-        methodologyNotes: [
-          leakNote,
-          'Only authorized sections and server-validated aggregates are included.',
-        ],
-        sections: [
-          {
-            heading: 'Authorized Report Sections',
-            columns: ['Section', 'Status'],
-            rows: includedSections.map(s => [
-              s.label,
-              s.mandatory ? 'Mandatory (Locked)' : 'Included',
-            ]),
-          },
-        ],
+        methodologyNotes,
+        sections: downloadSections,
       }
       const downloadedFile = format === 'PDF'
         ? await downloadReportPdf(downloadPayload)

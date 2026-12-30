@@ -23,9 +23,9 @@ import {
   X,
 } from 'lucide-react'
 import { humanizeError, tr } from './i18n'
-import { uploadPrivateMedia } from './storage-media'
+import { uploadPrivateMedia, validateMediaFile } from './storage-media'
 import type { IdentityState, ProvisionalAttempt } from './identity-cases'
-import { scopeLabel, type WorkspaceAssignment } from './workspace'
+import { scopeLabel, isId, type WorkspaceAssignment } from './workspace'
 
 const ConsentPanel = lazy(() => import('./consent'))
 const TransfersPanel = lazy(() => import('./transfers'))
@@ -34,6 +34,8 @@ const AthleteProfile = lazy(() => import('./athlete-profile'))
 
 export interface AthleteRecord {
   id: string
+  enrolment_id?: string
+  case_id?: string
   ams_number: string | null
   given_name: string
   father_name: string
@@ -103,6 +105,8 @@ function parseAthleteRow(raw: unknown, fallbackBranch: string): AthleteRecord | 
     : 'none') as AthleteRecord['exception_status']
   return {
     id,
+    enrolment_id: typeof r.enrolment_id === 'string' ? r.enrolment_id : undefined,
+    case_id: typeof r.case_id === 'string' ? r.case_id : undefined,
     ams_number: typeof r.ams_number === 'string' ? r.ams_number : null,
     given_name: given,
     father_name: father,
@@ -158,11 +162,12 @@ export default function Athletes({ api, account, target, canRegister = true, am,
   const [fatherName, setFatherName] = useState('')
   const [grandfatherName, setGrandfatherName] = useState('')
   const [dob, setDob] = useState('2012-05-10')
-  const [consentGranted, setConsentGranted] = useState(true)
-  const [consentMethod, setConsentMethod] = useState<'in_person' | 'adult_self'>('in_person')
+  const [consentGranted, setConsentGranted] = useState(false)
+  const [consentMethod, setConsentMethod] = useState<'in_person_guardian' | 'adult_athlete_self'>('in_person_guardian')
   const [consentDecider, setConsentDecider] = useState('')
   const [photoMode, setPhotoMode] = useState<'granted' | 'declined'>('granted')
   const [photoFile, setPhotoFile] = useState('')
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoUploadError, setPhotoUploadError] = useState('')
@@ -193,19 +198,41 @@ export default function Athletes({ api, account, target, canRegister = true, am,
     let active = true
     setLoading(true)
     setLoadError('')
-    void api.rpc('athlete_registry_command', {
-      payload: {
-        operation: 'list_roster',
-        organization_id: target.organization_id,
-        ...(target.branch_id ? { branch_id: target.branch_id } : {}),
-        ...(target.team_id ? { team_id: target.team_id } : {}),
-      }
-    }).then(res => {
+    void Promise.all([
+      api.rpc('athlete_registry_command', {
+        payload: {
+          operation: 'list_roster',
+          organization_id: target.organization_id,
+          ...(target.branch_id ? { branch_id: target.branch_id } : {}),
+          ...(target.team_id ? { team_id: target.team_id } : {}),
+        }
+      }),
+      isAdmin
+        ? api.rpc('identity_resolution_command', {
+            payload: { operation: 'list_cases', organization_id: target.organization_id }
+          })
+        : Promise.resolve({ data: null, error: null }),
+    ]).then(([res, casesRes]) => {
       if (!active) return
       setLoading(false)
       if (res.error) {
         setLoadError(humanizeError(res.error, am, t('Could not load organization roster. Check permissions and retry.', 'የድርጅቱን ዝርዝር መጫን አልተቻለም። ፈቃዶችን አረጋግጠው እንደገና ይሞክሩ።')))
         return
+      }
+      const caseByAthlete = new Map<string, string>()
+      if (!casesRes.error && casesRes.data && typeof casesRes.data === 'object') {
+        const rawCases = (casesRes.data as { cases?: unknown[] }).cases
+        if (Array.isArray(rawCases)) {
+          for (const c of rawCases) {
+            if (!c || typeof c !== 'object') continue
+            const rec = c as Record<string, unknown>
+            const cid = typeof rec.case_id === 'string' ? rec.case_id : typeof rec.id === 'string' ? rec.id : ''
+            const aid = typeof rec.provisional_athlete_id === 'string' ? rec.provisional_athlete_id : ''
+            if (isId(cid) && isId(aid) && !caseByAthlete.has(aid)) {
+              caseByAthlete.set(aid, cid)
+            }
+          }
+        }
       }
       const raw = res.data && typeof res.data === 'object'
         ? ((res.data as { roster?: unknown[]; athletes?: unknown[]; rows?: unknown[] }).roster
@@ -214,7 +241,10 @@ export default function Athletes({ api, account, target, canRegister = true, am,
           ?? [])
         : []
       const parsed = Array.isArray(raw)
-        ? raw.map(item => parseAthleteRow(item, scopeLabel(target))).filter((x): x is AthleteRecord => Boolean(x))
+        ? raw
+            .map(item => parseAthleteRow(item, scopeLabel(target)))
+            .filter((x): x is AthleteRecord => Boolean(x))
+            .map(a => (!a.case_id && caseByAthlete.has(a.id) ? { ...a, case_id: caseByAthlete.get(a.id) } : a))
         : []
       setRoster(parsed)
     })
@@ -313,7 +343,11 @@ export default function Athletes({ api, account, target, canRegister = true, am,
     setLookupCode('')
     setLookup({ kind: 'idle' })
     setPhotoUploadError('')
-    setConsentGranted(true)
+    setPendingPhotoFile(null)
+    if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) URL.revokeObjectURL(photoPreviewUrl)
+    setPhotoPreviewUrl(null)
+    setConsentGranted(false)
+    setConsentDecider('')
     setActiveModal({ kind: 'register' })
   }
 
@@ -326,15 +360,19 @@ export default function Athletes({ api, account, target, canRegister = true, am,
         setBusy(true)
         try {
           const res = await api.rpc('athlete_registry_command', {
-            payload: { operation: 'resolve_reference', organization_id: target.organization_id, ams_number: code, reference_code: code }
+            payload: { operation: 'resolve_reference', organization_id: target.organization_id, ams_number: code }
           })
           if (res.error) {
             setLookup({ kind: 'not_found' })
             return
           }
           const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
-          if ((data.match_status === 'confirmed' || data.found === true) && typeof data.ams_number === 'string') {
+          if (data.status === 'authorized' && typeof data.ams_number === 'string') {
             setLookup({ kind: 'confirmed', ams_number: data.ams_number })
+            return
+          }
+          if (data.status === 'match_requires_review') {
+            setLookup({ kind: 'possible_duplicate', matched_ams: code })
             return
           }
           setLookup({ kind: 'not_found' })
@@ -381,18 +419,31 @@ export default function Athletes({ api, account, target, canRegister = true, am,
     if (isAdmin && photoMode === 'declined' && !exceptionMethod.trim()) {
       return setErrorMsg(t('Document an alternative identity verification method when photo is declined.', 'ፎቶ ካልተፈቀደ አማራጭ የማንነት ማረጋገጫ ዘዴ ይመዝግቡ።'))
     }
+    const authorizerName = consentDecider.trim()
+    if (consentGranted && !authorizerName) {
+      return setErrorMsg(t('Enter the name of the guardian or eligible adult athlete authorizing consent.', 'ፈቃድ የሰጠውን አሳዳጊ ወይም ብቁ አዋቂ አትሌት ስም ያስገቡ።'))
+    }
 
     const requestId = crypto.randomUUID()
+    const isPhotoDeclined = isAdmin && photoMode === 'declined'
     let confirmedId: string = crypto.randomUUID()
+    let confirmedEnrolmentId: string | undefined
+    let confirmedCaseId: string | undefined
     let confirmedAms: string | null = lookup.kind === 'confirmed'
       ? lookup.ams_number
       : !provisional
         ? `AMS-2026-${String(1000 + roster.length + 1).slice(-4)}`
         : null
+    let attachedPhotoRef: string | undefined = !isPhotoDeclined ? (photoFile.trim() || undefined) : undefined
+    let consentRecorded = consentGranted
+    const postRegisterErrors: string[] = []
 
     if (api) {
       setBusy(true)
       try {
+        const canonicalPhotoRef = isPhotoDeclined
+          ? null
+          : (pendingPhotoFile ? 'pending-photo-upload' : (photoFile.trim() || 'pending-photo-upload'))
         const res = provisional
           ? await api.rpc('identity_resolution_command', {
               payload: {
@@ -404,9 +455,9 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                 father_name: f,
                 grandfather_name: gf,
                 date_of_birth: dob,
-                provisional: true,
-                photo_declined: isAdmin && photoMode === 'declined',
-                exception_method: (isAdmin && photoMode === 'declined') ? exceptionMethod.trim() : null,
+                photo_ref: canonicalPhotoRef,
+                photo_exception: isPhotoDeclined,
+                photo_exception_reason: isPhotoDeclined ? exceptionMethod.trim() : null,
               }
             })
           : await api.rpc('athlete_registry_command', {
@@ -419,13 +470,9 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                 father_name: f,
                 grandfather_name: gf,
                 date_of_birth: dob,
-                ams_number: confirmedAms,
-                photo_ref: (isAdmin && photoMode === 'declined') ? null : (photoFile.trim() || 'pending-photo-upload'),
-                photo_exception: isAdmin && photoMode === 'declined',
-                photo_exception_reason: (isAdmin && photoMode === 'declined') ? exceptionMethod.trim() : null,
-                photo_declined: isAdmin && photoMode === 'declined',
-                photo_name: (isAdmin && photoMode === 'declined') ? null : photoFile.trim(),
-                exception_method: (isAdmin && photoMode === 'declined') ? exceptionMethod.trim() : null,
+                photo_ref: canonicalPhotoRef,
+                photo_exception: isPhotoDeclined,
+                photo_exception_reason: isPhotoDeclined ? exceptionMethod.trim() : null,
               }
             })
         if (res.error) {
@@ -433,26 +480,77 @@ export default function Athletes({ api, account, target, canRegister = true, am,
           return
         }
         const data = (res.data && typeof res.data === 'object' ? res.data : {}) as Record<string, unknown>
-        if (typeof data.id === 'string') confirmedId = data.id
-        else if (typeof data.athlete_id === 'string') confirmedId = data.athlete_id
-        else if (typeof data.case_id === 'string') confirmedId = data.case_id
+        const returnedAthleteId = typeof data.athlete_id === 'string' && isId(data.athlete_id)
+          ? data.athlete_id
+          : null
+        if (!returnedAthleteId) {
+          setErrorMsg(t('Registration did not return a confirmed athlete identifier. Refresh the roster before retrying.', 'ምዝገባው የተረጋገጠ የአትሌት መለያ አልመለሰም። እንደገና ከመሞከርዎ በፊት ዝርዝሩን ያድሱ።'))
+          return
+        }
+        confirmedId = returnedAthleteId
+        if (typeof data.enrolment_id === 'string' && isId(data.enrolment_id)) confirmedEnrolmentId = data.enrolment_id
+        if (typeof data.case_id === 'string' && isId(data.case_id)) confirmedCaseId = data.case_id
         if (typeof data.ams_number === 'string') confirmedAms = data.ams_number
 
-        // Record integrated assessment & registration consent immediately when checked
-        if (consentGranted) {
-          await api.rpc('consent_evidence_command', {
-            payload: {
-              operation: 'record_consent',
-              organization_id: target.organization_id,
-              athlete_id: confirmedId,
-              purposes: ['participation', 'assessment'],
-              method: consentMethod,
-              decider_name: consentDecider.trim() || (consentMethod === 'adult_self' ? `${g} ${f}` : 'Guardian (in-person)'),
-              wording_version: 'v1.0',
-              request_id: crypto.randomUUID(),
-            }
-          })
-        }
+        // Step 2 (concurrent post-registration tasks): attach selected photo with confirmed athlete_id and record canonical per-purpose consent.
+        const photoTask = (!isPhotoDeclined && pendingPhotoFile)
+          ? (async () => {
+              setPhotoUploading(true)
+              try {
+                const upRes = await uploadPrivateMedia(api, {
+                  organizationId: target.organization_id,
+                  athleteId: confirmedId,
+                  kind: 'athlete_photo',
+                  purpose: 'profile_photo',
+                  file: pendingPhotoFile,
+                  skipSignedUrl: true,
+                })
+                if (upRes.error || !upRes.data) {
+                  attachedPhotoRef = undefined
+                  postRegisterErrors.push(upRes.error ?? t('Athlete registered, but profile photo upload failed. Retry from Consent & photo.', 'አትሌቱ ተመዝግቧል፣ ነገር ግን የመገለጫ ፎቶ መጫን አልተሳካም። ከፈቃድ እና ፎቶ እንደገና ይሞክሩ።'))
+                } else {
+                  attachedPhotoRef = upRes.data.fileRef
+                }
+              } finally {
+                setPhotoUploading(false)
+              }
+            })()
+          : Promise.resolve()
+
+        const consentTask = consentGranted
+          ? (async () => {
+              const consentResults = await Promise.all(
+                (['assessment', 'registration'] as const).map(purpose =>
+                  api.rpc('consent_evidence_command', {
+                    payload: {
+                      operation: 'record_consent',
+                      organization_id: target.organization_id,
+                      athlete_id: confirmedId,
+                      purpose,
+                      status: 'granted',
+                      method: consentMethod,
+                      authorized_by_name: authorizerName,
+                      wording_version: 'v1.0',
+                      request_id: crypto.randomUUID(),
+                    }
+                  })
+                )
+              )
+              const failed = consentResults.find(r => r.error)
+              if (failed?.error) {
+                consentRecorded = false
+                postRegisterErrors.push(humanizeError(
+                  failed.error,
+                  am,
+                  t('Athlete registered, but consent could not be recorded. Record consent before assessment.', 'አትሌቱ ተመዝግቧል፣ ነገር ግን ፈቃድ መመዝገብ አልተቻለም። ከምዘና በፊት ፈቃድ ይመዝግቡ።')
+                ))
+              } else {
+                consentRecorded = true
+              }
+            })()
+          : Promise.resolve()
+
+        await Promise.all([photoTask, consentTask])
       } finally {
         setBusy(false)
       }
@@ -460,6 +558,8 @@ export default function Athletes({ api, account, target, canRegister = true, am,
 
     const record: AthleteRecord = {
       id: confirmedId,
+      enrolment_id: confirmedEnrolmentId,
+      case_id: confirmedCaseId,
       ams_number: confirmedAms,
       given_name: g,
       father_name: f,
@@ -468,13 +568,13 @@ export default function Athletes({ api, account, target, canRegister = true, am,
       branch: scopeLabel(target),
       status: provisional ? 'provisional' : 'active',
       identity_state: provisional ? 'pending_review' : (lookup.kind === 'confirmed' ? 'verified' : 'unverified'),
-      photo_mode: (isAdmin && photoMode === 'declined') ? 'declined' : 'granted',
-      photo_name: (!isAdmin || photoMode === 'granted') ? (photoFile.trim() || 'profile-photo.jpg') : undefined,
-      exception_status: (isAdmin && photoMode === 'declined') ? 'approved' : 'none',
-      exception_method: (isAdmin && photoMode === 'declined') ? exceptionMethod : undefined,
+      photo_mode: isPhotoDeclined ? 'declined' : 'granted',
+      photo_name: !isPhotoDeclined ? attachedPhotoRef : undefined,
+      exception_status: isPhotoDeclined ? 'approved' : 'none',
+      exception_method: isPhotoDeclined ? exceptionMethod : undefined,
       matched_ams: lookup.kind === 'possible_duplicate' ? lookup.matched_ams : undefined,
       attempts: [],
-      assessment_consent_active: consentGranted,
+      assessment_consent_active: consentGranted ? consentRecorded : false,
     }
     setRoster(prev => [record, ...prev.filter(x => x.id !== record.id)])
     setGivenName('')
@@ -483,29 +583,41 @@ export default function Athletes({ api, account, target, canRegister = true, am,
     setLookupCode('')
     setLookup({ kind: 'idle' })
     setPhotoFile('')
+    setPendingPhotoFile(null)
+    if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) URL.revokeObjectURL(photoPreviewUrl)
     setPhotoPreviewUrl(null)
     setConsentDecider('')
     setActiveModal(null)
-    setStatus(provisional
-      ? t('Provisional enrolment created. Recorded attempts stay pending until identity review is resolved.', 'ጊዜያዊ ምዝገባ ተፈጥሯል። የማንነት ግምገማ እስኪጠናቀቅ ሙከራዎች በመጠባበቅ ላይ ይቆያሉ።')
-      : t('Athlete enrolment saved to organization roster.', 'የአትሌት ምዝገባ በድርጅቱ ዝርዝር ውስጥ ተቀምጧል።'))
+    if (postRegisterErrors.length > 0) {
+      setErrorMsg(postRegisterErrors.join(' '))
+    } else {
+      setStatus(provisional
+        ? t('Provisional enrolment created. Recorded attempts stay pending until identity review is resolved.', 'ጊዜያዊ ምዝገባ ተፈጥሯል። የማንነት ግምገማ እስኪጠናቀቅ ሙከራዎች በመጠባበቅ ላይ ይቆያሉ።')
+        : t('Athlete enrolment saved to organization roster.', 'የአትሌት ምዝገባ በድርጅቱ ዝርዝር ውስጥ ተቀምጧል።'))
+    }
   }
 
   async function recordPendingAttempt(id: string) {
     const item = roster.find(r => r.id === id)
     if (!item) return
+    setErrorMsg('')
     if (api && item.status === 'provisional') {
-      await api.rpc('identity_resolution_command', {
+      if (!item.enrolment_id || !isId(item.enrolment_id)) {
+        setErrorMsg(t('Missing active enrolment identifier for provisional attempt. Refresh the roster and retry.', 'ለጊዜያዊ ሙከራ ንቁ የምዝገባ መለያ ይጎድላል። ዝርዝሩን አድሰው እንደገና ይሞክሩ።'))
+        return
+      }
+      const res = await api.rpc('identity_resolution_command', {
         payload: {
           operation: 'record_provisional_attempt',
-          organization_id: target.organization_id,
-          case_id: id,
-          athlete_id: id,
-          test: '20m Linear Sprint',
-          value: '3.48 s',
-          request_id: crypto.randomUUID(),
+          enrolment_id: item.enrolment_id,
+          metric_code: 'sprint_20m_time_s',
+          measured_value: 3.48,
         }
       })
+      if (res.error) {
+        setErrorMsg(humanizeError(res.error, am, t('Could not record provisional attempt.', 'ጊዜያዊ ሙከራውን መመዝገብ አልተቻለም።')))
+        return
+      }
     }
     const attempt: ProvisionalAttempt = {
       id: crypto.randomUUID(),
@@ -520,19 +632,21 @@ export default function Athletes({ api, account, target, canRegister = true, am,
   }
 
   async function submitEscalation(id: string) {
+    const item = roster.find(r => r.id === id)
     const reason = escalationReason.trim()
     if (!reason) return setErrorMsg(t('Enter a reason for escalating this identity case.', 'ይህን የማንነት ጉዳይ ለማሳለፍ ምክንያት ያስገቡ።'))
     if (api) {
+      if (!item?.case_id || !isId(item.case_id)) {
+        setErrorMsg(t('No active identity review case identifier is linked to this athlete. Only provisional identity cases can be escalated.', 'ከዚህ አትሌት ጋር የተገናኘ ንቁ የማንነት ግምገማ ጉዳይ መለያ የለም። ጊዜያዊ የማንነት ጉዳዮች ብቻ ሊላኩ ይችላሉ።'))
+        return
+      }
       setBusy(true)
       try {
         const res = await api.rpc('identity_resolution_command', {
           payload: {
             operation: 'dispute_case',
-            organization_id: target.organization_id,
-            case_id: id,
-            athlete_id: id,
+            case_id: item.case_id,
             reason,
-            request_id: crypto.randomUUID()
           }
         })
         if (res.error) {
@@ -552,17 +666,19 @@ export default function Athletes({ api, account, target, canRegister = true, am,
   async function resolveSameOrgMerge(id: string) {
     const item = roster.find(r => r.id === id)
     if (!item) return
+    setErrorMsg('')
     if (api) {
+      if (!item.case_id || !isId(item.case_id)) {
+        setErrorMsg(t('No active identity review case identifier is linked to this athlete. Refresh the roster before merging.', 'ከዚህ አትሌት ጋር የተገናኘ ንቁ የማንነት ግምገማ ጉዳይ መለያ የለም። ከማዋሃድዎ በፊት ዝርዝሩን ያድሱ።'))
+        return
+      }
       setBusy(true)
       try {
         const res = await api.rpc('identity_resolution_command', {
           payload: {
             operation: 'resolve_link_existing',
-            organization_id: target.organization_id,
-            case_id: id,
-            athlete_id: id,
-            decision: 'merge_existing',
-            request_id: crypto.randomUUID()
+            case_id: item.case_id,
+            reason: 'Verified same-organization duplicate merge',
           }
         })
         if (res.error) {
@@ -990,13 +1106,13 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                     {consentGranted && (
                       <div className="org-grid" style={{ marginTop: '0.5rem' }}>
                         <label>{t('Authorization method', 'የፈቃድ ዘዴ')}
-                          <select value={consentMethod} onChange={e => setConsentMethod(e.target.value as 'in_person' | 'adult_self')}>
-                            <option value="in_person">{t('In-person guardian confirmation', 'በአካል የአሳዳጊ ማረጋገጫ')}</option>
-                            <option value="adult_self">{t('Eligible adult athlete', 'ብቁ አዋቂ አትሌት')}</option>
+                          <select value={consentMethod} onChange={e => setConsentMethod(e.target.value as 'in_person_guardian' | 'adult_athlete_self')}>
+                            <option value="in_person_guardian">{t('In-person guardian confirmation', 'በአካል የአሳዳጊ ማረጋገጫ')}</option>
+                            <option value="adult_athlete_self">{t('Eligible adult athlete', 'ብቁ አዋቂ አትሌት')}</option>
                           </select>
                         </label>
-                        <label>{t('Authorizing person (optional)', 'ፈቃድ ሰጪ (አማራጭ)')}
-                          <input value={consentDecider} onChange={e => setConsentDecider(e.target.value)} placeholder={t('Guardian or adult athlete name', 'የአሳዳጊ ወይም የአትሌት ስም')} />
+                        <label>{t('Authorizing person (required when consent is checked)', 'ፈቃድ ሰጪ (ፈቃድ ሲመረጥ አስፈላጊ)')}
+                          <input required={consentGranted} value={consentDecider} onChange={e => setConsentDecider(e.target.value)} placeholder={t('Guardian or adult athlete name', 'የአሳዳጊ ወይም የአትሌት ስም')} />
                         </label>
                       </div>
                     )}
@@ -1028,29 +1144,21 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                             type="file"
                             accept="image/jpeg,image/png,image/webp"
                             aria-label={t('Upload profile photo', 'የመገለጫ ፎቶ ይጫኑ')}
-                            disabled={photoUploading}
-                            onChange={async e => {
+                            disabled={photoUploading || busy}
+                            onChange={e => {
                               const file = e.target.files?.[0]
                               if (!file) return
                               setPhotoUploadError('')
-                              if (!api) {
-                                setPhotoFile(file.name)
+                              const err = validateMediaFile(file, 'athlete_photo')
+                              if (err) {
+                                setPhotoUploadError(err)
                                 return
                               }
-                              setPhotoUploading(true)
-                              const res = await uploadPrivateMedia(api, {
-                                organizationId: target.organization_id,
-                                kind: 'athlete_photo',
-                                file,
-                              })
-                              setPhotoUploading(false)
-                              if (res.error || !res.data) {
-                                setPhotoUploadError(res.error ?? t('Could not upload photo.', 'ፎቶውን መጫን አልተቻለም።'))
-                                return
-                              }
-                              setPhotoFile(res.data.objectPath)
-                              setPhotoPreviewUrl(res.data.signedUrl)
-                              setStatus(t('Profile photo uploaded privately.', 'የመገለጫ ፎቶ በግል ተጭኗል።'))
+                              setPendingPhotoFile(file)
+                              setPhotoFile(file.name)
+                              if (photoPreviewUrl && photoPreviewUrl.startsWith('blob:')) URL.revokeObjectURL(photoPreviewUrl)
+                              setPhotoPreviewUrl(typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null)
+                              setStatus(t('Profile photo selected. It will upload privately once the athlete record is created.', 'የመገለጫ ፎቶ ተመርጧል። የአትሌቱ መዝገብ ሲፈጠር በግል ይጫናል።'))
                             }}
                           />
                         </label>
@@ -1060,10 +1168,10 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', margin: '0.5rem 0' }}>
                             <img
                               src={photoPreviewUrl}
-                              alt={t('Signed athlete photo preview', 'የተፈረመ የአትሌት ፎቶ ቅድመ እይታ')}
+                              alt={t('Selected athlete photo preview', 'የተመረጠ የአትሌት ፎቶ ቅድመ እይታ')}
                               style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover', border: '1px solid var(--border)' }}
                             />
-                            <span className="pill pill-accent">{t('Signed preview ready', 'የተፈረመ ቅድመ እይታ ዝግጁ ነው')}</span>
+                            <span className="pill pill-accent">{t('Photo ready · Uploads on save', 'ፎቶ ዝግጁ ነው · ሲቀመጥ ይጫናል')}</span>
                           </div>
                         )}
                         <label>{t('Profile photo filename', 'የመገለጫ ፎቶ ፋይል ስም')}
@@ -1110,10 +1218,13 @@ export default function Athletes({ api, account, target, canRegister = true, am,
                   orgId={target.organization_id}
                   roster={roster}
                   defaultBranch={scopeLabel(target)}
+                  defaultBranchId={target.branch_id ?? undefined}
+                  isAdmin={isAdmin}
                   am={am}
                   onCommit={added => {
                     setRoster(prev => [...added, ...prev])
                   }}
+                  onCommittedReload={() => setReloadTick(n => n + 1)}
                 />
               </Suspense>
             )}

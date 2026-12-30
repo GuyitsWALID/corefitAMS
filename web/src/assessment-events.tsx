@@ -35,12 +35,28 @@ export type EventLifecycleStatus = 'scheduled' | 'in_progress' | 'finalized'
 export interface AthleteAttendance {
   id: string
   enrolmentId?: string
+  resultId?: string
   name: string
   ageGroup?: string
   consentActive?: boolean
   restrictionStatus?: RestrictionLevel
   attendance: AttendanceState
   restriction?: string
+}
+
+export interface LateReviewSummary {
+  late_review_id: string
+  athlete: string
+  station: string
+  value: string
+  status: 'pending_review' | 'accepted' | 'rejected'
+}
+
+export interface FinalizedResultSummary {
+  result_id: string
+  athlete: string
+  protocol: string
+  value: string
 }
 
 export interface PinnedProtocolInfo {
@@ -86,6 +102,8 @@ interface AssessmentEvent {
   finalizedAt?: string | null
   roster: AthleteAttendance[]
   stations: StationPlan[]
+  lateReviews?: LateReviewSummary[]
+  finalizedResults?: FinalizedResultSummary[]
 }
 
 interface CatalogueProtocolItem {
@@ -164,6 +182,7 @@ function parseServerEvent(raw: unknown, venue: string): AssessmentEvent | null {
     .map(a => ({
       id: String(a.athlete_id ?? a.enrolment_id ?? a.id ?? crypto.randomUUID()),
       enrolmentId: typeof a.enrolment_id === 'string' ? a.enrolment_id : undefined,
+      resultId: typeof a.result_id === 'string' ? a.result_id : undefined,
       name: [a.given_name, a.father_name].filter(Boolean).join(' ') || String(a.name ?? 'Athlete'),
       ageGroup: typeof a.age_group === 'string' ? a.age_group : undefined,
       consentActive: a.consent_active === false ? false : true,
@@ -206,6 +225,28 @@ function parseServerEvent(raw: unknown, venue: string): AssessmentEvent | null {
     stationsConfirmed: stations.some(s => s.confirmed),
   })
 
+  const lateRaw = Array.isArray(r.late_reviews) ? r.late_reviews : []
+  const lateReviews: LateReviewSummary[] = lateRaw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map(item => ({
+      late_review_id: String(item.late_review_id ?? item.id ?? ''),
+      athlete: String(item.athlete ?? item.athlete_name ?? 'Athlete'),
+      station: String(item.station ?? item.protocol_name ?? 'Station'),
+      value: String(item.value ?? ''),
+      status: (item.status === 'accepted' || item.status === 'rejected' ? item.status : 'pending_review') as LateReviewSummary['status'],
+    }))
+    .filter(item => Boolean(item.late_review_id))
+  const resultsRaw = Array.isArray(r.results) ? r.results : []
+  const finalizedResults: FinalizedResultSummary[] = resultsRaw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map(item => ({
+      result_id: String(item.result_id ?? item.id ?? ''),
+      athlete: String(item.athlete ?? item.athlete_name ?? 'Athlete'),
+      protocol: String(item.protocol ?? item.protocol_code ?? 'Assessment'),
+      value: String(item.value ?? item.measured_value ?? ''),
+    }))
+    .filter(item => Boolean(item.result_id))
+
   return {
     id,
     title: String(r.title ?? 'Assessment event'),
@@ -224,6 +265,8 @@ function parseServerEvent(raw: unknown, venue: string): AssessmentEvent | null {
     finalizedAt,
     roster,
     stations,
+    lateReviews: lateReviews.length ? lateReviews : undefined,
+    finalizedResults: finalizedResults.length ? finalizedResults : undefined,
   }
 }
 
@@ -456,6 +499,8 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
           rosterCount: mergedRoster.length || ev.rosterCount,
           presentCount: mergedRoster.length ? present : ev.presentCount,
           stationsCount: mergedStations.length || ev.stationsCount,
+          lateReviews: detail.lateReviews ?? ev.lateReviews,
+          finalizedResults: detail.finalizedResults ?? ev.finalizedResults,
         }
       }))
     })
@@ -539,6 +584,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
       : (eventDate || todayIsoDate())
 
     let eventId: string = crypto.randomUUID()
+    const pinnedStationIds = new Map<string, string>()
     if (api) {
       setBusy(true)
       try {
@@ -581,6 +627,9 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
             setModalError(humanizeError(pinRes.error, am, t('Could not pin approved shared protocol version to this event.', 'የጸደቀውን የጋራ ፕሮቶኮል ስሪት በዚህ ክስተት ላይ መሰካት አልተቻለም።')))
             return
           }
+          if (pinRes.data && typeof pinRes.data === 'object' && typeof (pinRes.data as { event_protocol_id?: unknown }).event_protocol_id === 'string') {
+            pinnedStationIds.set(p.protocol_version_id, (pinRes.data as { event_protocol_id: string }).event_protocol_id)
+          }
         }
       } finally {
         setBusy(false)
@@ -590,7 +639,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
     const rosterForEvent = orgRoster.map(r => ({ ...r }))
     const stations: StationPlan[] = pinnedProtocols.length > 0
       ? pinnedProtocols.map((p, idx) => ({
-          id: crypto.randomUUID(),
+          id: pinnedStationIds.get(p.protocol_version_id) ?? crypto.randomUUID(),
           name: `${p.name} (v${p.version_number})`,
           coach: mode === 'solo' ? t('Solo coach', 'ብቸኛ አሰልጣኝ') : (idx === 0 ? 'Coach Dawit' : 'Coach Sara'),
           completed: 0,
@@ -1271,6 +1320,7 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
                         orgId={target.organization_id}
                         eventId={activeEvent.id}
                         roster={activeEvent.roster}
+                        stations={activeEvent.stations}
                         embedded
                         onPendingCountChange={setOfflinePendingCount}
                         am={am}
@@ -1348,6 +1398,8 @@ export default function AssessmentEvents({ api, target, initialCycleId, am }: {
                   eventTitle={activeEvent.title}
                   roster={activeEvent.roster}
                   serverStations={activeEvent.stations.filter(s => s.fromServer)}
+                  serverLateReviews={activeEvent.lateReviews}
+                  serverResults={activeEvent.finalizedResults}
                   canFinalize={canFinalize}
                   initialFinalizedAt={activeEvent.finalizedAt}
                   cycleTitle={activeEvent.cycleTitle}

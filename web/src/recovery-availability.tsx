@@ -48,14 +48,24 @@ function normalizeEpisode(raw: Record<string, unknown>, idx: number): RecoveryEp
       if (v === 'restricted' || v === 'conditional' || v === 'permitted') rawAffects[k] = v
     }
   }
-  if (Array.isArray(raw.active_restrictions)) {
-    for (const item of raw.active_restrictions) {
-      const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
-      const testName = asString(r.test_name ?? r.protocol_name ?? r.protocol_code ?? r.target_code)
-      const level = asString(r.restriction_level ?? r.status, 'restricted')
-      if (testName) {
-        rawAffects[testName] = level === 'conditional' ? 'conditional' : level === 'permitted' ? 'permitted' : 'restricted'
-      }
+  const restrictionItems = Array.isArray(raw.restrictions)
+    ? raw.restrictions
+    : Array.isArray(raw.active_restrictions)
+      ? raw.active_restrictions
+      : []
+  for (const item of restrictionItems) {
+    const r = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
+    const testName = asString(r.test_name ?? r.protocol_name ?? r.protocol_code ?? r.target_code)
+    const condProtocols = Array.isArray(r.conditional_protocols) ? r.conditional_protocols.map(String).filter(Boolean) : []
+    const level = asString(
+      r.restriction_level ?? r.status,
+      condProtocols.length > 0 ? 'conditional' : 'restricted'
+    )
+    if (testName) {
+      rawAffects[testName] = level === 'conditional' ? 'conditional' : level === 'permitted' ? 'permitted' : 'restricted'
+    }
+    for (const cond of condProtocols) {
+      if (!(cond in rawAffects)) rawAffects[cond] = 'conditional'
     }
   }
   const clearances = Array.isArray(raw.clearances) ? raw.clearances : []
@@ -82,18 +92,17 @@ function normalizeEpisode(raw: Record<string, unknown>, idx: number): RecoveryEp
 
 export default function RecoveryAvailability({ api, target, am }: { api?: SupabaseClient; target: WorkspaceAssignment; am: boolean }) {
   const t = tr(am)
-  const roleRestrictedAccess = target.role === 'organization_administrator' || target.role === 'head_coach' || target.actions.includes('view_restricted_recovery')
+  const roleRestrictedAccess = target.actions.includes('view_restricted_recovery')
   const [episodes, setEpisodes] = useState<RecoveryEpisode[]>([])
   const [roster, setRoster] = useState<RosterMember[]>([])
   const [tests, setTests] = useState<TestEntry[]>([])
-  const [serverRestrictedAccess, setServerRestrictedAccess] = useState<boolean>(roleRestrictedAccess)
+  const [serverRestrictedAccess, setServerRestrictedAccess] = useState<boolean>(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [decisionSource, setDecisionSource] = useState('')
   const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().slice(0, 10))
   const [recorder, setRecorder] = useState('')
-  const [nonParticipationLogged, setNonParticipationLogged] = useState<Record<string, boolean>>({})
   const [referenceOpen, setReferenceOpen] = useState(false)
   const [status, setStatus] = useState('')
 
@@ -122,7 +131,7 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
         return
       }
       const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
-      setServerRestrictedAccess(payload.restricted_access !== false && roleRestrictedAccess)
+      setServerRestrictedAccess(payload.restricted_access === true && roleRestrictedAccess)
       const rawEps = Array.isArray(payload.episodes) ? payload.episodes as Record<string, unknown>[] : []
       const normalizedEps = rawEps.map(normalizeEpisode)
       setEpisodes(normalizedEps)
@@ -234,34 +243,6 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
     }
   }
 
-  async function logNonParticipation(testName: string) {
-    if (!api || episodes.length === 0) return
-    setSaving(true)
-    setErrorMsg('')
-    setStatus('')
-    try {
-      const { error } = await api.rpc('recovery_command', {
-        payload: {
-          operation: 'update_episode_review',
-          organization_id: target.organization_id,
-          episode_id: episodes[0].id,
-          body_area: testName,
-          request_id: crypto.randomUUID(),
-        }
-      })
-      if (error) {
-        setErrorMsg(humanizeError(error, am, t('Unable to log nonparticipation.', 'አለመሳተፍን መመዝገብ አልተቻለም።')))
-        return
-      }
-      setNonParticipationLogged(prev => ({ ...prev, [testName]: true }))
-      setStatus(t(`Recorded Injury-related nonparticipation for ${testName} (separate from Absent).`, `ለ${testName} ከጉዳት ጋር የተያያዘ አለመሳተፍ ተመዝግቧል (ከቀረ የተለየ)።`))
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('Unable to log nonparticipation.', 'አለመሳተፍን መመዝገብ አልተቻለም።'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
   return (
     <div className="stack-col">
       {errorMsg && (
@@ -312,7 +293,6 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
                 <h3><ShieldAlert aria-hidden="true"/> {t('Per-test availability', 'በእያንዳንዱ ሙከራ ዝግጁነት')}{primaryAthleteName ? ` · ${primaryAthleteName}` : ''}</h3>
                 {tests.map(item => {
                   const st = testStatusFor(item.name)
-                  const logged = !!nonParticipationLogged[item.name]
                   return (
                     <div className="row-card" key={item.id}>
                       <div className="row-card-head">
@@ -326,12 +306,15 @@ export default function RecoveryAvailability({ api, target, am }: { api?: Supaba
                         <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={st === 'restricted'}>
                           {st === 'restricted' ? t('Entry disabled (Restricted)', 'ማስገባት ተዘግቷል (የተገደበ)') : t('Open station entry', 'የጣቢያ ማስገቢያ ክፈት')}
                         </button>
-                        {st === 'restricted' && (
-                          <button type="button" className="secondary" style={{ minHeight: 44 }} disabled={saving} onClick={() => void logNonParticipation(item.name)}>
-                            {logged ? t('Injury-related nonparticipation recorded', 'ከጉዳት ጋር የተያያዘ አለመሳተፍ ተመዝግቧል') : t('Record injury-related nonparticipation', 'ከጉዳት ጋር የተያያዘ አለመሳተፍ መዝግብ')}
-                          </button>
-                        )}
                       </div>
+                      {st === 'restricted' && (
+                        <p style={{ marginTop: '0.4rem', fontSize: '0.85rem' }}>
+                          {t(
+                            'Record injury-related nonparticipation during an assessment event as a station deferral (separate from Absent); clinical episode details stay unchanged.',
+                            'ከጉዳት ጋር የተያያዘ አለመሳተፍ በምዘና ክስተት ወቅት እንደ ጣቢያ ማዘግየት ይመዘገባል (ከቀረ የተለየ)፤ የክሊኒክ ክስተት ዝርዝሮች አይቀየሩም።'
+                          )}
+                        </p>
+                      )}
                     </div>
                   )
                 })}
