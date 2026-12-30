@@ -228,7 +228,9 @@ export default function Athletes({ api, account, target, canRegister = true, am,
             const rec = c as Record<string, unknown>
             const cid = typeof rec.case_id === 'string' ? rec.case_id : typeof rec.id === 'string' ? rec.id : ''
             const aid = typeof rec.provisional_athlete_id === 'string' ? rec.provisional_athlete_id : ''
-            if (isId(cid) && isId(aid) && !caseByAthlete.has(aid)) {
+            const cStatus = typeof rec.status === 'string' ? rec.status : ''
+            // Live SQL list_cases returns resolved org cases too; only hydrate actionable unresolved cases.
+            if ((cStatus === 'pending_review' || cStatus === 'disputed') && isId(cid) && isId(aid) && !caseByAthlete.has(aid)) {
               caseByAthlete.set(aid, cid)
             }
           }

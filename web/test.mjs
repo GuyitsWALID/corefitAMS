@@ -628,7 +628,17 @@ async function open(configured) {
         const newCaseId = crypto.randomUUID()
         const fullName = `${payload.given_name ?? ''} ${payload.father_name ?? ''} ${payload.grandfather_name ?? ''}`.trim()
         registeredAthletes.set(newAthleteId, fullName)
-        activeIdentityCases.set(newCaseId, { case_id: newCaseId, provisional_athlete_id: newAthleteId, provisional_name: fullName, status: 'pending_review' })
+        activeIdentityCases.set(newCaseId, {
+          case_id: newCaseId,
+          organization_id: payload.organization_id,
+          organization_name: 'Gym B',
+          provisional_athlete_id: newAthleteId,
+          provisional_name: fullName,
+          cross_organization: false,
+          status: 'pending_review',
+          decision_reason: '',
+          provisional_attempts: 0,
+        })
         // Live SQL list_roster omits case_id; keep mockOrgRoster faithful to SQL so list_cases hydrates case_id after reload
         mockOrgRoster.unshift({
           organization_id: payload.organization_id,
@@ -652,26 +662,24 @@ async function open(configured) {
         return reply({ attempt_id: crypto.randomUUID(), status: 'pending' })
       }
       if (payload.operation === 'list_cases') {
-        if (!payload.organization_id) {
-          return reply({ cases: disputedCases, merges: [] })
+        // Mirror SQL 20261213005300:133-134 exactly:
+        // Org callers receive ALL org cases (including resolved linked_existing / confirmed_new);
+        // SysAdmin callers (organization_id omitted) receive disputed, cross_organization, or pending_review cases.
+        if (payload.organization_id) {
+          const orgCases = [...activeIdentityCases.values()].filter(c => c.organization_id === payload.organization_id)
+          return reply({ cases: orgCases, merges: [] })
         }
-        const openCases = [...activeIdentityCases.values()].filter(c => c.status === 'pending_review' || c.status === 'disputed')
-        return reply({ cases: openCases, merges: [] })
+        const sysCases = [...activeIdentityCases.values()].filter(c =>
+          c.status === 'disputed' || c.cross_organization === true || c.status === 'pending_review'
+        )
+        return reply({ cases: sysCases, merges: [] })
       }
       if (payload.operation === 'dispute_case') {
         const existingCase = activeIdentityCases.get(payload.case_id)
         assert(existingCase, `dispute_case must pass an authoritative case_id, got ${payload.case_id}`)
         assert(typeof payload.reason === 'string' && payload.reason.trim().length > 0, 'dispute_case requires non-blank reason')
         existingCase.status = 'disputed'
-        disputedCases.unshift({
-          case_id: existingCase.case_id,
-          provisional_athlete_id: existingCase.provisional_athlete_id,
-          provisional_name: existingCase.provisional_name,
-          organization_name: 'Gym B',
-          decision_reason: payload.reason,
-          status: 'escalated',
-          provisional_attempts: 0,
-        })
+        existingCase.decision_reason = payload.reason
         return reply({ case_id: existingCase.case_id, status: 'disputed' })
       }
       if (payload.operation === 'resolve_link_existing') {
@@ -679,7 +687,13 @@ async function open(configured) {
         assert(existingCase, `resolve_link_existing must pass an authoritative case_id, got ${payload.case_id}`)
         assert(typeof payload.reason === 'string' && payload.reason.trim().length > 0, 'resolve_link_existing requires non-blank reason')
         existingCase.status = 'linked_existing'
+        existingCase.decision_reason = payload.reason
         return reply({ case_id: existingCase.case_id, status: 'linked_existing', resolved_athlete_id: existingCase.provisional_athlete_id, ams_number: 'AMS-2026-0101' })
+      }
+      if (payload.operation === 'resolve_confirm_new') {
+        const existingCase = activeIdentityCases.get(payload.case_id)
+        if (existingCase) existingCase.status = 'confirmed_new'
+        return reply({ case_id: payload.case_id, status: 'confirmed_new' })
       }
       return reply({ ok: true, operation: payload.operation, athlete_id: crypto.randomUUID() })
     }
@@ -4873,6 +4887,13 @@ try {
   assert.equal(correctCallsAfterSave.at(-1)?.payload.row_id, '80000000-0000-4000-8000-000000000555', 'correct_row must pass canonical row_id')
   assert.equal(correctCallsAfterSave.at(-1)?.payload.photo_ref, 'hanna-2026.jpg', 'correct_row must pass complete photo_ref')
   assert.equal(correctCallsAfterSave.at(-1)?.payload.consent_recorded, true, 'correct_row must pass consent_recorded')
+  // Malformed replacement upload while restored batch is loaded must preserve restored rows AND activeBatchId (no accidental re-staging)
+  await pr8Modal.locator('input[type="file"][accept*=".xlsx"]').setInputFiles({
+    name: 'malformed-replacement.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('given,father,grandfather,dob,branch,team\r\nBad,Row,Data,2011-01-01,"Unclosed,U15\r\n', 'utf8'),
+  })
+  await pr8Modal.getByText('Could not parse roster file. Upload a valid .csv or .xlsx workbook.').waitFor()
   // Partial confirmation: confirming restored server batch confirms original batch_id directly (zero re-staging!)
   // and reloads server batch state when server confirms 1 of 2 ready rows and skips 1
   const stageCallsBeforeRestoreConfirm = recordedCalls.filter(c => c.rpc === 'roster_import_command' && c.payload.operation === 'stage_batch').length

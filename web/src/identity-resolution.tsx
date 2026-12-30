@@ -11,7 +11,7 @@ function parseEscalatedCase(raw: unknown): EscalatedCase | null {
   if (!id) return null
   const stRaw = String(c.status ?? 'escalated')
   const status: EscalatedCase['status'] =
-    stRaw === 'resolved_merged' || stRaw === 'merged'
+    stRaw === 'resolved_merged' || stRaw === 'merged' || stRaw === 'linked_existing'
       ? 'resolved_merged'
       : stRaw === 'resolved_distinct' || stRaw === 'distinct' || stRaw === 'confirmed_new'
         ? 'resolved_distinct'

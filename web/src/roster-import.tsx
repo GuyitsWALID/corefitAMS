@@ -352,8 +352,8 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, defaul
   }
   const visible = filter === 'all' ? classified : classified.filter(c => c.group === filter)
 
-  async function handleFileUpload(file: File | null) {
-    if (!file) return
+  async function handleFileUpload(file: File | null): Promise<boolean> {
+    if (!file) return false
     try {
       const buffer = await file.arrayBuffer()
       const bytes = new Uint8Array(buffer)
@@ -381,7 +381,7 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, defaul
           'File had no data rows. Expected header + rows (given, father, grandfather, dob, branch, team).',
           'ፋይሉ የውሂብ ረድፎች የሉትም። ራስጌ እና ረድፎች ይጠበቃሉ።'
         ))
-        return
+        return false
       }
       setErrorMsg('')
       setRows(parsed)
@@ -389,11 +389,13 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, defaul
         `Loaded ${parsed.length} row(s) from ${excel ? 'Excel' : 'CSV'} for validation.`,
         `${parsed.length} ረድፎች ከ${excel ? 'Excel' : 'CSV'} ለማረጋገጫ ተጭነዋል።`
       ))
+      return true
     } catch {
       setErrorMsg(t(
         'Could not parse roster file. Upload a valid .csv or .xlsx workbook.',
         'የዝርዝር ፋይሉን ማንበብ አልተቻለም። ትክክለኛ .csv ወይም .xlsx ፋይል ይጫኑ።'
       ))
+      return false
     }
   }
 
@@ -660,7 +662,9 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, defaul
             e.preventDefault()
             setDragOver(false)
             const file = e.dataTransfer.files?.[0] ?? null
-            if (file) { setActiveBatchId(null); void handleFileUpload(file) }
+            if (file) {
+              void handleFileUpload(file).then(loaded => { if (loaded) setActiveBatchId(null) })
+            }
           }}
           style={{
             borderColor: dragOver ? 'var(--tint)' : undefined,
@@ -675,7 +679,14 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, defaul
             </div>
           </div>
           <label>{t('Upload roster file (.csv or .xlsx)', 'የዝርዝር ፋይል ይጫኑ (.csv ወይም .xlsx)')}
-            <input type="file" accept=".csv,.xlsx,.xls,text/csv" onChange={e => { setActiveBatchId(null); void handleFileUpload(e.target.files?.[0] ?? null) }}/>
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls,text/csv"
+              onChange={e => {
+                const file = e.target.files?.[0] ?? null
+                void handleFileUpload(file).then(loaded => { if (loaded) setActiveBatchId(null) })
+              }}
+            />
           </label>
         </div>
         <div className="actions" style={{ marginTop: '0.5rem' }}>
