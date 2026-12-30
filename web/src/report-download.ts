@@ -25,7 +25,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   document.body.appendChild(a)
   a.click()
   setTimeout(() => {
-    document.body.removeChild(a)
+    if (a.parentNode) a.parentNode.removeChild(a)
     URL.revokeObjectURL(url)
   }, 150)
 }
@@ -34,14 +34,56 @@ function sanitizeFileName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'corefit-report'
 }
 
+const ETHIOPIC_FONT_FILE = 'NotoSansEthiopic-Regular.ttf'
+const ETHIOPIC_FONT_NAME = 'NotoSansEthiopic'
+
+let ethiopicFontBase64Promise: Promise<string> | null = null
+
+function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
+  return btoa(binary)
+}
+
+async function loadEthiopicFontBase64(): Promise<string> {
+  if (!ethiopicFontBase64Promise) {
+    ethiopicFontBase64Promise = (async () => {
+      const fontUrl = new URL('./assets/fonts/NotoSansEthiopic-Regular.ttf', import.meta.url)
+      if (fontUrl.protocol === 'file:') {
+        const fsMod = 'node:fs/promises'
+        const { readFile } = await import(/* @vite-ignore */ fsMod)
+        const buf = await readFile(fontUrl)
+        return bytesToBase64(new Uint8Array(buf))
+      }
+      const res = await fetch(fontUrl.href)
+      if (!res.ok) {
+        throw new Error(`Unable to load Ethiopic PDF font (${res.status})`)
+      }
+      return bytesToBase64(new Uint8Array(await res.arrayBuffer()))
+    })().catch(err => {
+      ethiopicFontBase64Promise = null
+      throw err
+    })
+  }
+  return ethiopicFontBase64Promise
+}
+
 export async function downloadReportPdf(payload: DownloadableReportPayload): Promise<string> {
-  const [{ jsPDF }, autoTableMod] = await Promise.all([
+  const [{ jsPDF }, autoTableMod, fontBase64] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
+    loadEthiopicFontBase64(),
   ])
   const autoTable = autoTableMod.default
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
+  doc.addFileToVFS(ETHIOPIC_FONT_FILE, fontBase64)
+  doc.addFont(ETHIOPIC_FONT_FILE, ETHIOPIC_FONT_NAME, 'normal')
+  doc.addFont(ETHIOPIC_FONT_FILE, ETHIOPIC_FONT_NAME, 'bold')
+  doc.setFont(ETHIOPIC_FONT_NAME, 'normal')
   let cursorY = 44
 
   doc.setFontSize(16)
@@ -65,6 +107,7 @@ export async function downloadReportPdf(payload: DownloadableReportPayload): Pro
   for (const section of payload.sections) {
     if (cursorY > 720) {
       doc.addPage()
+      doc.setFont(ETHIOPIC_FONT_NAME, 'normal')
       cursorY = 44
     }
     doc.setFontSize(12)
@@ -75,8 +118,8 @@ export async function downloadReportPdf(payload: DownloadableReportPayload): Pro
       startY: cursorY,
       head: [section.columns],
       body: section.rows.map(r => r.map(cell => String(cell))),
-      styles: { fontSize: 9, cellPadding: 5 },
-      headStyles: { fillColor: [6, 95, 70], textColor: 255 },
+      styles: { font: ETHIOPIC_FONT_NAME, fontStyle: 'normal', fontSize: 9, cellPadding: 5 },
+      headStyles: { font: ETHIOPIC_FONT_NAME, fontStyle: 'bold', fillColor: [6, 95, 70], textColor: 255 },
       margin: { left: 40, right: 40 },
     })
 

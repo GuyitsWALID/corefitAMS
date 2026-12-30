@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'corefit-ams-shell-v1'
+const CACHE_VERSION = 'corefit-ams-shell-v2'
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
@@ -8,9 +8,21 @@ const APP_SHELL_URLS = [
 ]
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(APP_SHELL_URLS)).catch(() => undefined)
-  )
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_VERSION)
+    await cache.addAll(APP_SHELL_URLS).catch(() => undefined)
+    try {
+      const res = await fetch('/precache-manifest.json')
+      if (res.ok) {
+        const data = await res.json()
+        if (data && Array.isArray(data.urls) && data.urls.length > 0) {
+          await cache.addAll(data.urls).catch(() => undefined)
+        }
+      }
+    } catch {
+      // Ignore manifest fetch failure during offline install
+    }
+  })())
   self.skipWaiting()
 })
 

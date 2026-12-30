@@ -25,20 +25,141 @@ const exampleTemplateRows: SourceRow[] = [
 ]
 
 function parseCsvText(csv: string): SourceRow[] {
-  const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-  if (lines.length <= 1) return []
-  return lines.slice(1).map((line, i) => {
-    const cols = line.split(',').map(c => c.trim())
-    return {
-      row_num: i + 2,
-      given_name: cols[0] ?? '',
-      father_name: cols[1] ?? '',
-      grandfather_name: cols[2] ?? '',
-      dob: cols[3] ?? '',
-      branch: cols[4] ?? '',
-      team: cols[5] ?? '',
+  return rowsFromMatrix(parseCsvMatrix(csv))
+}
+
+function parseCsvMatrix(raw: string): string[][] {
+  const text = raw.replace(/^\uFEFF/, '')
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let inQuotes = false
+  let closedQuote = false
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"'
+          i++
+        } else {
+          inQuotes = false
+          closedQuote = true
+        }
+      } else {
+        cell += ch
+      }
+      continue
     }
-  })
+    if (closedQuote) {
+      if (ch === ',') {
+        row.push(cell)
+        cell = ''
+        closedQuote = false
+      } else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && text[i + 1] === '\n') i++
+        row.push(cell)
+        rows.push(row)
+        row = []
+        cell = ''
+        closedQuote = false
+      } else {
+        throw new Error('malformed_csv_quote')
+      }
+      continue
+    }
+    if (ch === '"') {
+      if (cell.length > 0) throw new Error('malformed_csv_quote')
+      inQuotes = true
+    } else if (ch === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ''
+    } else {
+      cell += ch
+    }
+  }
+  if (inQuotes) throw new Error('unterminated_csv_quote')
+  if (closedQuote || cell.length > 0 || row.length > 0) {
+    row.push(cell)
+    rows.push(row)
+  }
+  return rows.filter(r => r.some(c => c.trim().length > 0))
+}
+
+type ExcelDateParser = (serial: number, opts?: { date1904?: boolean }) => { y: number; m: number; d: number } | null
+
+function normalizeDateCell(value: unknown, parseDateCode?: ExcelDateParser, date1904 = false): string {
+  if (typeof value === 'number' && Number.isFinite(value) && parseDateCode) {
+    const parsed = parseDateCode(value, { date1904 })
+    if (parsed && parsed.y > 1900 && parsed.m >= 1 && parsed.m <= 12 && parsed.d >= 1 && parsed.d <= 31) {
+      return `${String(parsed.y).padStart(4, '0')}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`
+    }
+  }
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    const y = value.getUTCFullYear()
+    const m = String(value.getUTCMonth() + 1).padStart(2, '0')
+    const d = String(value.getUTCDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  return String(value ?? '').trim()
+}
+
+function rowsFromMatrix(matrix: unknown[][], parseDateCode?: ExcelDateParser, date1904 = false): SourceRow[] {
+  if (matrix.length <= 1) return []
+  const header = matrix[0].map(c => String(c ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'))
+  const aliasGroups = {
+    given: ['given', 'given_name', 'first_name'],
+    father: ['father', 'father_name'],
+    grandfather: ['grandfather', 'grandfather_name'],
+    dob: ['dob', 'date_of_birth', 'birth_date'],
+    branch: ['branch', 'branch_name', 'branch_id'],
+    team: ['team', 'team_name', 'team_id'],
+  }
+  const hasRecognizedHeader = header.some(h =>
+    Object.values(aliasGroups).some(aliases => aliases.includes(h))
+  )
+  const findCol = (aliases: string[], fallback: number): number => {
+    const idx = header.findIndex(h => aliases.includes(h))
+    if (idx >= 0) return idx
+    return hasRecognizedHeader ? -1 : fallback
+  }
+  const cGiven = findCol(aliasGroups.given, 0)
+  const cFather = findCol(aliasGroups.father, 1)
+  const cGrand = findCol(aliasGroups.grandfather, 2)
+  const cDob = findCol(aliasGroups.dob, 3)
+  const cBranch = findCol(aliasGroups.branch, 4)
+  const cTeam = findCol(aliasGroups.team, 5)
+  const pick = (cols: unknown[], idx: number): unknown => (idx >= 0 ? cols[idx] : '')
+
+  const out: SourceRow[] = []
+  for (let i = 1; i < matrix.length; i++) {
+    const cols = matrix[i]
+    if (!Array.isArray(cols) || !cols.some(c => String(c ?? '').trim().length > 0)) continue
+    out.push({
+      row_num: i + 1,
+      given_name: String(pick(cols, cGiven) ?? '').trim(),
+      father_name: String(pick(cols, cFather) ?? '').trim(),
+      grandfather_name: String(pick(cols, cGrand) ?? '').trim(),
+      dob: normalizeDateCell(pick(cols, cDob), parseDateCode, date1904),
+      branch: String(pick(cols, cBranch) ?? '').trim(),
+      team: String(pick(cols, cTeam) ?? '').trim(),
+    })
+  }
+  return out
+}
+
+function isExcelUpload(fileName: string, bytes: Uint8Array): boolean {
+  if (/\.(xlsx|xls)$/i.test(fileName)) return true
+  const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04
+  const isOle2 = bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0
+  return isZip || isOle2
 }
 
 export default function RosterImport({ api, orgId, roster, defaultBranch, onCommit, am }: {
@@ -125,15 +246,47 @@ export default function RosterImport({ api, orgId, roster, defaultBranch, onComm
 
   async function handleFileUpload(file: File | null) {
     if (!file) return
-    const text = await file.text()
-    const parsed = parseCsvText(text)
-    if (!parsed.length) {
-      setErrorMsg(t('CSV file had no data rows. Expected header + rows (given,father,grandfather,dob,branch,team).', 'የCSV ፋይሉ የውሂብ ረድፎች የሉትም።'))
-      return
+    try {
+      const buffer = await file.arrayBuffer()
+      const bytes = new Uint8Array(buffer)
+      let parsed: SourceRow[] = []
+      const excel = isExcelUpload(file.name ?? '', bytes)
+      if (excel) {
+        const XLSX = await import('xlsx')
+        const wb = XLSX.read(bytes, { type: 'array', cellDates: false })
+        const firstSheet = wb.SheetNames[0]
+        const date1904 = Boolean(wb.Workbook?.WBProps?.date1904)
+        if (firstSheet && wb.Sheets[firstSheet]) {
+          const matrix = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[firstSheet], {
+            header: 1,
+            raw: true,
+            defval: '',
+          })
+          parsed = rowsFromMatrix(matrix, XLSX.SSF?.parse_date_code, date1904)
+        }
+      } else {
+        const text = new TextDecoder('utf-8').decode(bytes)
+        parsed = parseCsvText(text)
+      }
+      if (!parsed.length) {
+        setErrorMsg(t(
+          'File had no data rows. Expected header + rows (given, father, grandfather, dob, branch, team).',
+          'ፋይሉ የውሂብ ረድፎች የሉትም። ራስጌ እና ረድፎች ይጠበቃሉ።'
+        ))
+        return
+      }
+      setErrorMsg('')
+      setRows(parsed)
+      setStatus(t(
+        `Loaded ${parsed.length} row(s) from ${excel ? 'Excel' : 'CSV'} for validation.`,
+        `${parsed.length} ረድፎች ከ${excel ? 'Excel' : 'CSV'} ለማረጋገጫ ተጭነዋል።`
+      ))
+    } catch {
+      setErrorMsg(t(
+        'Could not parse roster file. Upload a valid .csv or .xlsx workbook.',
+        'የዝርዝር ፋይሉን ማንበብ አልተቻለም። ትክክለኛ .csv ወይም .xlsx ፋይል ይጫኑ።'
+      ))
     }
-    setErrorMsg('')
-    setRows(parsed)
-    setStatus(t(`Loaded ${parsed.length} row(s) from CSV for validation.`, `${parsed.length} ረድፎች ከCSV ለማረጋገጫ ተጭነዋል።`))
   }
 
   async function updateRow(rowNum: number, patch: Partial<SourceRow>) {

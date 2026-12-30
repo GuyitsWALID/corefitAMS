@@ -29,8 +29,28 @@ const englishPicker: Plugin = {
     return result
   }
 }
+// Emit a build-time precache manifest listing offline report export assets
+// (Ethiopic PDF font + lazy PDF/Excel modules) so the service worker caches them on install.
+const offlineExportPrecache: Plugin = {
+  name: 'offline-export-precache',
+  generateBundle(_, bundle) {
+    const urls = Object.keys(bundle)
+      .filter(name =>
+        /NotoSansEthiopic.*\.ttf$/i.test(name) ||
+        /(^|\/)(jspdf|report-download|xlsx)[^/]*\.js$/i.test(name)
+      )
+      .map(name => '/' + name.replace(/^\/+/, ''))
+      .sort()
+    this.emitFile({
+      type: 'asset',
+      fileName: 'precache-manifest.json',
+      source: JSON.stringify({ urls }, null, 2),
+    })
+  }
+}
+
 export default defineConfig({
-  plugins: [tailwindcss(), react(), englishPicker, devPreview()],
+  plugins: [tailwindcss(), react(), englishPicker, offlineExportPrecache, devPreview()],
   resolve: {
     alias: { '@': resolve(__dirname, 'src') }
   },

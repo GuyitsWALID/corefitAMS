@@ -1,8 +1,11 @@
 import { resolve } from 'node:path'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { build } from 'vite'
+import * as XLSX from 'xlsx'
 
 const browser = await chromium.launch({channel: process.env.BROWSER_CHANNEL || 'chrome'})
 const email = 'staff@example.test'
@@ -180,8 +183,20 @@ async function open(configured) {
     const {hostname,pathname} = new URL(request.url())
     if(hostname === 'ams.test'){
       const file = output.find(f=>f.fileName === (pathname==='/' || pathname==='/invite' ? 'index.html' : pathname.slice(1)))
-      return file ? route.fulfill({body:file.code ? (configured ? file.code : file.code.replaceAll('https://api.test','')) : file.source, contentType:(pathname==='/' || pathname==='/invite')?'text/html':pathname.endsWith('.js')?'text/javascript':'text/css'})
-        : route.fulfill({path:'public'+pathname})
+      if (file) {
+        const body = file.code
+          ? (configured ? file.code : file.code.replaceAll('https://api.test',''))
+          : (typeof file.source === 'string' ? file.source : Buffer.from(file.source))
+        const contentType = (pathname==='/' || pathname==='/invite') ? 'text/html'
+          : pathname.endsWith('.js') ? 'text/javascript'
+          : pathname.endsWith('.css') ? 'text/css'
+          : pathname.endsWith('.ttf') ? 'font/ttf'
+          : pathname.endsWith('.woff2') ? 'font/woff2'
+          : pathname.endsWith('.json') ? 'application/json'
+          : 'application/octet-stream'
+        return route.fulfill({ body, contentType })
+      }
+      return route.fulfill({path:'public'+pathname})
     }
     const reply = (json,status=200)=>route.fulfill({json,status,headers:{'access-control-allow-origin':'*'}})
     if(hostname !== 'api.test') return route.abort()
@@ -3989,6 +4004,168 @@ try {
   assert(invitePreviewCalls >= 3, 'preview was not called for all 3 invite scenarios')
   await invExistPage.close()
   console.log('Invite-bound onboarding (new user register_and_accept, existing user auto-accept, expired invite & 375px) passed')
+
+  // PR-6 (Findings 13 & 14): RFC-4180 quoted CSV upload, real .xlsx workbook upload, and Amharic PDF text extraction
+  context = {
+    assignments: [{
+      organization_id: '00000000-0000-4000-8000-000000000001',
+      branch_id: null,
+      site_id: null,
+      team_id: null,
+      role: 'organization_administrator',
+      actions: ['entry', 'finalize', 'register_athletes', 'manage_invitations'],
+      assignment_id: '00000000-0000-4000-8000-000000000099',
+      organization_name: 'Addis Youth FC · ቦሌ',
+    }]
+  }
+  const pr6Page = await open(true)
+  await pr6Page.setViewportSize({ width: 1280, height: 800 })
+  await pr6Page.getByLabel('Staff email').fill(email)
+  await pr6Page.getByLabel('Password', { exact: true }).fill('synthetic')
+  await pr6Page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await pr6Page.getByRole('heading', { name: 'Dashboard', level: 1 }).waitFor()
+  if (await pr6Page.locator('.walkthrough-dock').count()) {
+    await pr6Page.locator('.walkthrough-dock').getByRole('button', { name: 'Skip' }).click()
+    await pr6Page.locator('.walkthrough-dock').waitFor({ state: 'detached' })
+  }
+  await pr6Page.getByRole('button', { name: 'Athletes' }).first().click()
+  await pr6Page.getByRole('button', { name: 'Import roster', exact: true }).first().click()
+  await pr6Page.getByRole('heading', { name: 'Import roster (CSV / Excel)' }).waitFor()
+
+  // 1. Quoted RFC-4180 CSV with embedded comma and escaped quotes + UTF-8 BOM
+  const quotedCsv = '\uFEFFgiven,father,grandfather,dob,branch,team\r\nSamuel,Tadesse,Girma,2011-03-14,"Bole, East","U15 ""A"""\r\n'
+  const fileInput = pr6Page.locator('input[type="file"][accept*=".xlsx"]')
+  await fileInput.setInputFiles({
+    name: 'quoted-roster.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(quotedCsv, 'utf8'),
+  })
+  await pr6Page.getByText('Loaded 1 row(s) from CSV for validation.').waitFor()
+  const csvBody = await pr6Page.locator('body').innerText()
+  assert(csvBody.includes('Samuel Tadesse Girma'), 'Quoted CSV lost athlete name')
+  assert(csvBody.includes('Bole, East'), 'Quoted CSV split "Bole, East" across columns')
+  assert(csvBody.includes('U15 "A"'), 'Quoted CSV corrupted escaped team quotes')
+  assert(!csvBody.includes('"Bole'), 'Quoted CSV left raw quote characters')
+
+  // 1b. Missing mapped header must leave grandfather empty (incomplete), never shift dob into grandfather
+  const missingHeaderCsv = 'given,father,dob,branch,team\r\nMeron,Kebede,2011-03-14,Bole,U15\r\n'
+  await fileInput.setInputFiles({
+    name: 'missing-grandfather.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(missingHeaderCsv, 'utf8'),
+  })
+  await pr6Page.getByText('Loaded 1 row(s) from CSV for validation.').waitFor()
+  const missingBody = await pr6Page.locator('body').innerText()
+  assert(missingBody.includes('Meron Kebede —'), 'Missing grandfather header must not copy DOB into grandfather')
+  assert(missingBody.includes('Incomplete (1)'), 'Missing grandfather header row must classify as incomplete')
+
+  // 1c. Malformed unterminated CSV quote must show an error alert instead of consuming rows
+  const badQuoteCsv = 'given,father,grandfather,dob,branch,team\r\nSamuel,Tadesse,Girma,2011-03-14,"Bole,U15\r\n'
+  await fileInput.setInputFiles({
+    name: 'malformed-quote.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(badQuoteCsv, 'utf8'),
+  })
+  await pr6Page.getByText('Could not parse roster file. Upload a valid .csv or .xlsx workbook.').waitFor()
+
+  // 2. Real binary .xlsx workbook upload including numeric Excel date serial (40616 -> 2011-03-14, display format m/d/yy)
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['given', 'father', 'grandfather', 'dob', 'branch', 'team'],
+    ['Hanna', 'Bekele', 'Desta', '', 'Bole, East', 'U15'],
+  ])
+  ws['D2'] = { t: 'n', v: 40616, z: 'm/d/yy' }
+  XLSX.utils.book_append_sheet(wb, ws, 'Roster')
+  const xlsxBuf = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }))
+  await fileInput.setInputFiles({
+    name: 'real-roster.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: xlsxBuf,
+  })
+  await pr6Page.getByText('Loaded 1 row(s) from Excel for validation.').waitFor()
+  const xlsxBody = await pr6Page.locator('body').innerText()
+  assert(xlsxBody.includes('Hanna Bekele Desta'), 'Excel .xlsx upload lost athlete row')
+  assert(xlsxBody.includes('2011-03-14'), 'Excel numeric date serial failed to normalize to YYYY-MM-DD')
+  assert(xlsxBody.includes('Bole, East'), 'Excel .xlsx upload corrupted branch value')
+  assert(xlsxBody.includes('Ready (1)'), 'Excel row with numeric date serial must classify as Ready')
+
+  // 3. Offline precache manifest includes lazy Ethiopic TTF + PDF/Excel chunks for first-use offline exports
+  const precacheAsset = output.find(f => f.fileName === 'precache-manifest.json')
+  assert(precacheAsset && typeof precacheAsset.source === 'string', 'Build did not emit precache-manifest.json')
+  const precacheUrls = JSON.parse(precacheAsset.source).urls
+  assert(precacheUrls.some(u => /NotoSansEthiopic.*\.ttf$/.test(u)), `precache-manifest.json missing Ethiopic TTF: ${JSON.stringify(precacheUrls)}`)
+  assert(precacheUrls.some(u => /jspdf.*\.js$/i.test(u)), `precache-manifest.json missing jspdf chunk: ${JSON.stringify(precacheUrls)}`)
+
+  // 4. Real in-browser Amharic PDF export verifies Vite serves NotoSansEthiopic TTF & pypdf extracts Amharic text from the browser download
+  let ttfServed = false
+  pr6Page.on('response', r => { if (r.url().includes('NotoSansEthiopic') && r.status() === 200) ttfServed = true })
+  await pr6Page.keyboard.press('Escape')
+  await pr6Page.getByRole('button', { name: 'Reports' }).first().click()
+  const [browserPdfDl] = await Promise.all([
+    pr6Page.waitForEvent('download'),
+    pr6Page.getByRole('button', { name: 'Export PDF' }).first().click(),
+  ])
+  const browserPdfPath = await browserPdfDl.path()
+  assert(browserPdfPath && readFileSync(browserPdfPath).subarray(0, 5).toString('ascii') === '%PDF-', 'Browser PDF download did not produce a valid PDF')
+  assert(ttfServed, 'Browser PDF export did not fetch lazy NotoSansEthiopic-Regular.ttf asset')
+  const browserPdfText = execFileSync(
+    'python',
+    ['-X', 'utf8', '-c', 'import pypdf,sys; print(pypdf.PdfReader(sys.argv[1]).pages[0].extract_text())', browserPdfPath],
+    { encoding: 'utf8' }
+  )
+  assert(browserPdfText.includes('Report'), 'Browser-downloaded PDF missing English heading')
+  assert(browserPdfText.includes('ቦሌ'), `Browser-downloaded PDF corrupted Amharic "ቦሌ": ${JSON.stringify(browserPdfText)}`)
+
+  // 4b. Direct Amharic + English PDF timing & glyph extraction check (with clean async cleanup before restore)
+  const { downloadReportPdf } = await import(new URL('./src/report-download.ts', import.meta.url).href)
+  const pdfTmpPath = resolve(tmpdir(), `corefit-amharic-${Date.now()}.pdf`)
+  let capturedPdfBlob = null
+  const origCreateUrl = URL.createObjectURL
+  const origRevokeUrl = URL.revokeObjectURL
+  const origDoc = globalThis.document
+  try {
+    URL.createObjectURL = (b) => { capturedPdfBlob = b; return 'blob:pr6-test' }
+    URL.revokeObjectURL = () => {}
+    globalThis.document = {
+      createElement: () => ({ style: {}, parentNode: null, click() {} }),
+      body: { appendChild() {}, removeChild() {} },
+    }
+    const tPdf0 = Date.now()
+    await downloadReportPdf({
+      fileBaseName: 'amharic-cycle-check',
+      title: 'የፍጥነት ሙከራ · Speed Cycle Report',
+      organizationOrProgramme: 'Addis Ababa · አዲስ አበባ',
+      sections: [{
+        heading: 'ክፍለ ከተማ · District Coverage',
+        columns: ['District', 'ክፍለ ከተማ', 'Paired'],
+        rows: [
+          ['Bole', 'ቦሌ', 14],
+          ['Yeka', 'የካ', 'Insufficient sample'],
+        ],
+      }],
+    })
+    const pdfMs = Date.now() - tPdf0
+    assert(pdfMs < 1500, `Amharic PDF generation took ${pdfMs}ms >= 1500ms budget`)
+    assert(capturedPdfBlob, 'downloadReportPdf did not produce a PDF blob')
+    writeFileSync(pdfTmpPath, Buffer.from(await capturedPdfBlob.arrayBuffer()))
+    const extracted = execFileSync(
+      'python',
+      ['-X', 'utf8', '-c', 'import pypdf,sys; print(pypdf.PdfReader(sys.argv[1]).pages[0].extract_text())', pdfTmpPath],
+      { encoding: 'utf8' }
+    )
+    assert(extracted.includes('Bole'), 'Amharic PDF lost Latin text "Bole"')
+    assert(extracted.includes('ቦሌ'), `Amharic PDF corrupted Amharic "ቦሌ": ${JSON.stringify(extracted)}`)
+    assert(extracted.includes('የፍጥነት ሙከራ'), `Amharic PDF corrupted Amharic title: ${JSON.stringify(extracted)}`)
+    assert(extracted.includes('Insufficient sample'), 'Amharic PDF lost suppression label')
+    await new Promise(r => setTimeout(r, 200))
+    console.log(`PR-6 CSV, .xlsx (numeric serial date), offline precache manifest, and Amharic PDF checks passed (${pdfMs}ms PDF generation)`)
+  } finally {
+    URL.createObjectURL = origCreateUrl
+    URL.revokeObjectURL = origRevokeUrl
+    globalThis.document = origDoc
+    if (existsSync(pdfTmpPath)) rmSync(pdfTmpPath, { force: true })
+  }
+  await pr6Page.close()
 
   // Guardrail: Zero leftover "Simulate " strings in production web/src/*.tsx
   const simHits = readdirSync('./src').filter(f => f.endsWith('.tsx')).filter(f => readFileSync(`./src/${f}`, 'utf8').includes('Simulate '))
