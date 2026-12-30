@@ -1,0 +1,1172 @@
+{
+  "version": 1,
+  "description": "Versioned RPC request/response boundary fixtures shared by frontend contract tests and checks/live_contracts.py across the 10 audited staff RPC boundaries.",
+  "entities": {
+    "org_a_id": "20000000-0000-4000-8000-000000000501",
+    "org_b_id": "20000000-0000-4000-8000-000000000502",
+    "branch_a1_id": "30000000-0000-4000-8000-000000000501",
+    "branch_a2_id": "30000000-0000-4000-8000-000000000502",
+    "branch_b1_id": "30000000-0000-4000-8000-000000000503",
+    "org_admin_id": "10000000-0000-4000-8000-000000000501",
+    "branch_mgr_id": "10000000-0000-4000-8000-000000000502",
+    "coach_id": "10000000-0000-4000-8000-000000000503",
+    "org_b_admin_id": "10000000-0000-4000-8000-000000000504",
+    "sysadmin_id": "10000000-0000-4000-8000-000000000599",
+    "athlete_id": "40000000-0000-4000-8000-000000000501",
+    "athlete_a2_id": "40000000-0000-4000-8000-000000000502",
+    "athlete_b_id": "40000000-0000-4000-8000-000000000503",
+    "enrolment_a_id": "50000000-0000-4000-8000-000000000501",
+    "enrolment_a2_id": "50000000-0000-4000-8000-000000000502",
+    "enrolment_b_id": "50000000-0000-4000-8000-000000000503",
+    "protocol_id": "60000000-0000-4000-8000-000000000501",
+    "protocol_version_id": "60000000-0000-4000-8000-000000000502",
+    "event_id": "70000000-0000-4000-8000-000000000501",
+    "event_protocol_id": "70000000-0000-4000-8000-000000000502",
+    "result_id": "70000000-0000-4000-8000-000000000503",
+    "late_review_id": "70000000-0000-4000-8000-000000000504",
+    "evidence_photo_id": "80000000-0000-4000-8000-000000000501",
+    "replacement_id": "80000000-0000-4000-8000-000000000502",
+    "storage_repl_obj_id": "80000000-0000-4000-8000-000000000503",
+    "roster_batch_id": "80000000-0000-4000-8000-000000000504",
+    "roster_batch_a2_id": "80000000-0000-4000-8000-000000000507",
+    "escalated_transfer_id": "80000000-0000-4000-8000-000000000505",
+    "episode_id": "80000000-0000-4000-8000-000000000506",
+    "episode_a2_id": "80000000-0000-4000-8000-000000000508",
+    "episode_b_id": "80000000-0000-4000-8000-000000000509"
+  },
+  "boundaries": [
+    {
+      "id": "staff_invitation_issue_register_athletes",
+      "rpc": "staff_invitation_command",
+      "operation": "issue",
+      "actor": "org_admin",
+      "backend_ready_in": "PR-7",
+      "description": "Issue staff invitation delegating role_templates-permitted actions including register_athletes when held by the issuer.",
+      "request_schema": {
+        "required_keys": ["operation", "request_id", "organization_id", "branch_id", "site_id", "team_id", "role", "email", "actions"],
+        "nullable_keys": ["branch_id", "site_id", "team_id"],
+        "forbidden_keys": [],
+        "enum_values": {
+          "role": ["organization_administrator", "branch_manager", "head_coach", "performance_coach"]
+        }
+      },
+      "request": {
+        "operation": "issue",
+        "request_id": "90000000-0000-4000-8000-000000000501",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "branch_id": "30000000-0000-4000-8000-000000000501",
+        "site_id": null,
+        "team_id": null,
+        "role": "head_coach",
+        "email": "headcoach-contract@example.invalid",
+        "actions": ["entry", "register_athletes"]
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["invitation_id", "organization_id", "role", "actions", "state", "delivery_status", "expires_at"],
+        "equals": {
+          "role": "head_coach",
+          "state": "pending"
+        },
+        "array_contains": {
+          "actions": ["entry", "register_athletes"]
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_out_of_template_action_for_coach",
+          "actor": "org_admin",
+          "request": {
+            "operation": "issue",
+            "request_id": "90000000-0000-4000-8000-000000000591",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "branch_id": "30000000-0000-4000-8000-000000000501",
+            "site_id": null,
+            "team_id": null,
+            "role": "performance_coach",
+            "email": "badcoach@example.invalid",
+            "actions": ["entry", "manage_invitations"]
+          },
+          "expect_sqlstate": "PT403"
+        }
+      ]
+    },
+    {
+      "id": "consent_record",
+      "rpc": "consent_evidence_command",
+      "operation": "record_consent",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Record a single versioned consent decision per purpose using canonical SQL enums.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "athlete_id", "purpose", "status", "method", "authorized_by_name", "wording_version"],
+        "forbidden_keys": ["purposes", "decider_name"],
+        "enum_values": {
+          "purpose": ["registration", "assessment", "identification_photo", "recovery_data", "cross_org_sharing", "optional_media"],
+          "status": ["pending", "granted", "declined", "expired", "withdrawn"],
+          "method": ["in_person_guardian", "adult_athlete_self"]
+        }
+      },
+      "request": {
+        "operation": "record_consent",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "purpose": "assessment",
+        "status": "granted",
+        "method": "in_person_guardian",
+        "authorized_by_name": "Tilahun Kebede",
+        "wording_version": "v1.0"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["consent_id", "purpose", "status", "assessment_allowed"],
+        "equals": {
+          "purpose": "assessment",
+          "status": "granted",
+          "assessment_allowed": true
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_legacy_in_person_method",
+          "actor": "org_admin",
+          "request": {
+            "operation": "record_consent",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "athlete_id": "40000000-0000-4000-8000-000000000501",
+            "purpose": "assessment",
+            "status": "granted",
+            "method": "in_person",
+            "authorized_by_name": "Tilahun Kebede",
+            "wording_version": "v1.0"
+          },
+          "expect_sqlstate": "PT422"
+        }
+      ]
+    },
+    {
+      "id": "consent_withdraw",
+      "rpc": "consent_evidence_command",
+      "operation": "record_consent",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Withdraw one consent purpose while preserving other active purposes and sending required canonical fields.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "athlete_id", "purpose", "status", "method", "authorized_by_name", "wording_version"],
+        "forbidden_keys": ["purposes", "decider_name"],
+        "enum_values": {
+          "purpose": ["registration", "assessment", "identification_photo", "recovery_data", "cross_org_sharing", "optional_media"],
+          "status": ["withdrawn"],
+          "method": ["in_person_guardian", "adult_athlete_self"]
+        }
+      },
+      "request": {
+        "operation": "record_consent",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "purpose": "optional_media",
+        "status": "withdrawn",
+        "method": "in_person_guardian",
+        "authorized_by_name": "Tilahun Kebede",
+        "wording_version": "v1.0",
+        "reason": "Guardian declined optional media"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["consent_id", "purpose", "status", "assessment_allowed"],
+        "equals": {
+          "purpose": "optional_media",
+          "status": "withdrawn",
+          "assessment_allowed": true
+        }
+      }
+    },
+    {
+      "id": "consent_request_photo_replacement",
+      "rpc": "consent_evidence_command",
+      "operation": "request_photo_replacement",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Submit a confirmed storage file_ref as proposed_file_ref for pending photo replacement.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "athlete_id", "proposed_file_ref"],
+        "forbidden_keys": ["proposed_name"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "request_photo_replacement",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "proposed_file_ref": "athlete-photos/20000000-0000-4000-8000-000000000501/40000000-0000-4000-8000-000000000501/photo_replacement/80000000-0000-4000-8000-000000000503.jpg"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["replacement_id", "status"],
+        "equals": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "consent_approve_photo_replacement",
+      "rpc": "consent_evidence_command",
+      "operation": "approve_photo_replacement",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Approve a pending photo replacement by replacement_id.",
+      "request_schema": {
+        "required_keys": ["operation", "replacement_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "approve_photo_replacement",
+        "replacement_id": "80000000-0000-4000-8000-000000000502"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["replacement_id", "status", "new_file_id"],
+        "equals": {
+          "status": "approved"
+        }
+      }
+    },
+    {
+      "id": "consent_place_evidence_hold",
+      "rpc": "consent_evidence_command",
+      "operation": "place_evidence_hold",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Place an investigation hold on a specific evidence_file_id with non-blank basis.",
+      "request_schema": {
+        "required_keys": ["operation", "evidence_file_id", "basis"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "place_evidence_hold",
+        "evidence_file_id": "80000000-0000-4000-8000-000000000501",
+        "basis": "Identity review hold #101"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["evidence_file_id", "hold_active"],
+        "equals": {
+          "hold_active": true
+        }
+      }
+    },
+    {
+      "id": "athlete_resolve_reference",
+      "rpc": "athlete_registry_command",
+      "operation": "resolve_reference",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Resolve an AMS number within scope; response uses status === 'authorized' (not match_status/found).",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "ams_number"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "resolve_reference",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "ams_number": "AMS-CTR001"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["status", "athlete_id", "ams_number"],
+        "equals": {
+          "status": "authorized",
+          "ams_number": "AMS-CTR001"
+        }
+      }
+    },
+    {
+      "id": "storage_prepare_upload_profile_photo",
+      "rpc": "storage_media_command",
+      "operation": "prepare_upload",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Prepare a private profile photo upload ONLY after athlete registration provides a non-null athlete_id.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "athlete_id", "purpose", "mime_type", "size_bytes"],
+        "forbidden_keys": [],
+        "enum_values": {
+          "purpose": ["profile_photo", "photo_replacement", "consent_form", "assent_form", "school_id", "government_id"]
+        }
+      },
+      "request": {
+        "operation": "prepare_upload",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "purpose": "profile_photo",
+        "mime_type": "image/jpeg",
+        "size_bytes": 20480
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["storage_object_id", "bucket", "object_path", "file_ref", "status"],
+        "equals": {
+          "bucket": "athlete-photos",
+          "status": "pending"
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_null_athlete_id_before_registration",
+          "actor": "org_admin",
+          "request": {
+            "operation": "prepare_upload",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "athlete_id": null,
+            "purpose": "profile_photo",
+            "mime_type": "image/jpeg",
+            "size_bytes": 20480
+          },
+          "expect_sqlstate": "PT422"
+        }
+      ]
+    },
+    {
+      "id": "athlete_registration_photo_attach_sequence",
+      "rpc": "athlete_registry_command",
+      "operation": "register",
+      "actor": "branch_mgr",
+      "backend_ready_in": "PR-7",
+      "description": "Complete non-admin athlete registration + photo attachment workflow: register with photo_ref='pending-photo-upload', prepare_upload, confirm_upload atomically attaching photo_ref to athletes, and verify persisted photo_ref via resolve_reference.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "branch_id", "given_name", "father_name", "grandfather_name", "date_of_birth", "photo_ref"],
+        "forbidden_keys": ["dob"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "register",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "branch_id": "30000000-0000-4000-8000-000000000501",
+        "given_name": "Bereket",
+        "father_name": "Mulugeta",
+        "grandfather_name": "Haile",
+        "date_of_birth": "2011-09-15",
+        "photo_ref": "pending-photo-upload"
+      },
+      "sequence": [
+        {
+          "name": "register_athlete",
+          "actor": "branch_mgr",
+          "rpc": "athlete_registry_command",
+          "request": {
+            "operation": "register",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "branch_id": "30000000-0000-4000-8000-000000000501",
+            "given_name": "Bereket",
+            "father_name": "Mulugeta",
+            "grandfather_name": "Haile",
+            "date_of_birth": "2011-09-15",
+            "photo_ref": "pending-photo-upload"
+          },
+          "expect": {
+            "status": "ok",
+            "required_response_keys": ["athlete_id", "enrolment_id", "ams_number"]
+          }
+        },
+        {
+          "name": "prepare_photo",
+          "actor": "branch_mgr",
+          "rpc": "storage_media_command",
+          "request": {
+            "operation": "prepare_upload",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "athlete_id": "$register_athlete.athlete_id",
+            "purpose": "profile_photo",
+            "mime_type": "image/jpeg",
+            "size_bytes": 18000
+          },
+          "expect": {
+            "status": "ok",
+            "required_response_keys": ["storage_object_id", "file_ref", "bucket", "status"],
+            "equals": {
+              "bucket": "athlete-photos",
+              "status": "pending"
+            }
+          }
+        },
+        {
+          "name": "confirm_photo",
+          "actor": "branch_mgr",
+          "rpc": "storage_media_command",
+          "request": {
+            "operation": "confirm_upload",
+            "storage_object_id": "$prepare_photo.storage_object_id"
+          },
+          "expect": {
+            "status": "ok",
+            "required_response_keys": ["storage_object_id", "file_ref", "status", "photo_attached"],
+            "equals": {
+              "status": "confirmed",
+              "photo_attached": true
+            }
+          }
+        },
+        {
+          "name": "verify_attached_photo",
+          "actor": "branch_mgr",
+          "rpc": "athlete_registry_command",
+          "request": {
+            "operation": "resolve_reference",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "ams_number": "$register_athlete.ams_number"
+          },
+          "expect": {
+            "status": "ok",
+            "required_response_keys": ["status", "athlete_id", "ams_number", "photo_ref"],
+            "equals": {
+              "status": "authorized",
+              "photo_ref": "$confirm_photo.file_ref"
+            }
+          }
+        }
+      ],
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["athlete_id", "enrolment_id", "ams_number"]
+      }
+    },
+    {
+      "id": "roster_import_stage_org_admin",
+      "rpc": "roster_import_command",
+      "operation": "stage_batch",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Stage a roster import batch using canonical date_of_birth and branch_id keys.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "request_id", "rows"],
+        "forbidden_keys": [],
+        "enum_values": {},
+        "nested_item_schema": {
+          "array_key": "rows",
+          "required_keys": ["given_name", "father_name", "grandfather_name", "date_of_birth"],
+          "forbidden_keys": ["dob", "row_num"]
+        }
+      },
+      "request": {
+        "operation": "stage_batch",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "request_id": "90000000-0000-4000-8000-000000000508",
+        "rows": [
+          {
+            "given_name": "Samuel",
+            "father_name": "Tadesse",
+            "grandfather_name": "Girma",
+            "date_of_birth": "2011-03-14",
+            "branch_id": "30000000-0000-4000-8000-000000000501",
+            "photo_ref": "samuel.jpg",
+            "consent_recorded": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batch_id", "counts"],
+        "nested_equals": {
+          "counts.ready": 1,
+          "counts.invalid": 0
+        }
+      }
+    },
+    {
+      "id": "roster_import_stage_branch_mgr",
+      "rpc": "roster_import_command",
+      "operation": "stage_batch",
+      "actor": "branch_mgr",
+      "backend_ready_in": "PR-7",
+      "description": "Allow branch-scoped Branch Manager/Head Coach holding register_athletes to stage rows for their assigned branch while rejecting single or mixed out-of-branch rows with PT403.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "request_id", "rows"],
+        "forbidden_keys": [],
+        "enum_values": {},
+        "nested_item_schema": {
+          "array_key": "rows",
+          "required_keys": ["given_name", "father_name", "grandfather_name", "date_of_birth"],
+          "forbidden_keys": ["dob", "row_num"]
+        }
+      },
+      "request": {
+        "operation": "stage_batch",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "request_id": "90000000-0000-4000-8000-000000000509",
+        "rows": [
+          {
+            "given_name": "Hanna",
+            "father_name": "Tesfaye",
+            "grandfather_name": "Desta",
+            "date_of_birth": "2012-02-10",
+            "branch_id": "30000000-0000-4000-8000-000000000501",
+            "photo_ref": "hanna.jpg",
+            "consent_recorded": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batch_id", "counts"],
+        "nested_equals": {
+          "counts.ready": 1,
+          "counts.invalid": 0
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_branch_mgr_staging_other_branch",
+          "actor": "branch_mgr",
+          "request": {
+            "operation": "stage_batch",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "request_id": "90000000-0000-4000-8000-000000000592",
+            "rows": [
+              {
+                "given_name": "Out",
+                "father_name": "Of",
+                "grandfather_name": "Branch",
+                "date_of_birth": "2012-05-05",
+                "branch_id": "30000000-0000-4000-8000-000000000502",
+                "photo_ref": "out.jpg",
+                "consent_recorded": true
+              }
+            ]
+          },
+          "expect_sqlstate": "PT403"
+        },
+        {
+          "name": "reject_branch_mgr_staging_mixed_branches",
+          "actor": "branch_mgr",
+          "request": {
+            "operation": "stage_batch",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "request_id": "90000000-0000-4000-8000-000000000593",
+            "rows": [
+              {
+                "given_name": "InBranch",
+                "father_name": "Ok",
+                "grandfather_name": "One",
+                "date_of_birth": "2012-05-05",
+                "branch_id": "30000000-0000-4000-8000-000000000501",
+                "photo_ref": "in.jpg",
+                "consent_recorded": true
+              },
+              {
+                "given_name": "OutBranch",
+                "father_name": "Denied",
+                "grandfather_name": "Two",
+                "date_of_birth": "2012-05-06",
+                "branch_id": "30000000-0000-4000-8000-000000000502",
+                "photo_ref": "out2.jpg",
+                "consent_recorded": true
+              }
+            ]
+          },
+          "expect_sqlstate": "PT403"
+        }
+      ]
+    },
+    {
+      "id": "roster_import_list_batches",
+      "rpc": "roster_import_command",
+      "operation": "list_batches",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Restore staged roster import batches; rows use canonical row_number and date_of_birth.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "list_batches",
+        "organization_id": "20000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batches"],
+        "array_min_length": {
+          "batches": 2
+        },
+        "array_item_required_keys": {
+          "batches": ["batch_id", "counts", "rows"],
+          "batches.0.rows": ["row_id", "row_number", "given_name", "date_of_birth", "branch_id", "validation_status"]
+        }
+      }
+    },
+    {
+      "id": "roster_import_list_batches_branch_mgr",
+      "rpc": "roster_import_command",
+      "operation": "list_batches",
+      "actor": "branch_mgr",
+      "backend_ready_in": "PR-7",
+      "description": "Branch Manager listing staged batches sees only rows and counts in their assigned branch (never out-of-branch staged rows).",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "list_batches",
+        "organization_id": "20000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batches"],
+        "array_min_length": {
+          "batches": 1
+        },
+        "array_item_required_keys": {
+          "batches": ["batch_id", "counts", "rows"],
+          "batches.0.rows": ["row_id", "row_number", "given_name", "date_of_birth", "branch_id", "validation_status"]
+        },
+        "forbidden_response_substrings": ["YekaStagedOnly", "80000000-0000-4000-8000-000000000507"]
+      }
+    },
+    {
+      "id": "roster_import_confirm_ready_rows",
+      "rpc": "roster_import_command",
+      "operation": "confirm_ready_rows",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Confirm ready staged rows using confirm_request_id (not request_id).",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "batch_id", "confirm_request_id"],
+        "forbidden_keys": ["request_id"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "confirm_ready_rows",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "batch_id": "80000000-0000-4000-8000-000000000504",
+        "confirm_request_id": "90000000-0000-4000-8000-000000000510"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batch_id", "confirmed_count", "skipped_count", "replayed"],
+        "equals": {
+          "confirmed_count": 1,
+          "replayed": false
+        }
+      }
+    },
+    {
+      "id": "roster_import_confirm_ready_rows_branch_mgr",
+      "rpc": "roster_import_command",
+      "operation": "confirm_ready_rows",
+      "actor": "branch_mgr",
+      "backend_ready_in": "PR-7",
+      "description": "Branch Manager can confirm in-branch staged rows and is denied (PT403) when attempting to confirm an out-of-branch batch.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "batch_id", "confirm_request_id"],
+        "forbidden_keys": ["request_id"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "confirm_ready_rows",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "batch_id": "80000000-0000-4000-8000-000000000504",
+        "confirm_request_id": "90000000-0000-4000-8000-000000000514"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["batch_id", "confirmed_count", "skipped_count", "replayed"],
+        "equals": {
+          "confirmed_count": 1,
+          "replayed": false
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_branch_mgr_confirming_other_branch_batch",
+          "actor": "branch_mgr",
+          "request": {
+            "operation": "confirm_ready_rows",
+            "organization_id": "20000000-0000-4000-8000-000000000501",
+            "batch_id": "80000000-0000-4000-8000-000000000507",
+            "confirm_request_id": "90000000-0000-4000-8000-000000000594"
+          },
+          "expect_sqlstate": "PT403"
+        }
+      ]
+    },
+    {
+      "id": "transfer_request",
+      "rpc": "transfer_command",
+      "operation": "request_transfer",
+      "actor": "org_b_admin",
+      "backend_ready_in": "main",
+      "description": "Request a transfer or additional enrolment using to_organization_id UUID, from_enrolment_id (required when kind='transfer'), and kind.",
+      "request_schema": {
+        "required_keys": ["operation", "request_id", "athlete_id", "to_organization_id", "kind"],
+        "forbidden_keys": ["mode", "receiving_organization"],
+        "enum_values": {
+          "kind": ["transfer", "additional_enrolment"]
+        },
+        "conditional_required": [
+          { "if_key": "kind", "in": ["transfer"], "require_keys": ["from_enrolment_id"] }
+        ]
+      },
+      "request": {
+        "operation": "request_transfer",
+        "request_id": "90000000-0000-4000-8000-000000000511",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "to_organization_id": "20000000-0000-4000-8000-000000000502",
+        "from_enrolment_id": "50000000-0000-4000-8000-000000000501",
+        "kind": "transfer"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["transfer_id", "status", "deadline_at"],
+        "equals": {
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "id": "transfer_get_authorized_history",
+      "rpc": "transfer_command",
+      "operation": "get_authorized_history",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Fetch verified performance history by organization_id and athlete_id (not transfer_id).",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "athlete_id"],
+        "forbidden_keys": ["transfer_id"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "get_authorized_history",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["results"],
+        "array_min_length": {
+          "results": 1
+        },
+        "array_item_required_keys": {
+          "results": ["result_id", "source_organization_id", "assessment_date", "protocol_code", "metric_code", "measured_value", "unit"]
+        }
+      }
+    },
+    {
+      "id": "transfer_list_escalations",
+      "rpc": "transfer_command",
+      "operation": "list_escalations",
+      "actor": "sysadmin_aal2",
+      "backend_ready_in": "PR-7",
+      "description": "List overdue (>72h) escalated and disputed transfers for System Administrator AAL2 resolution; denies non-sysadmin and AAL1 sysadmin with PT403.",
+      "request_schema": {
+        "required_keys": ["operation"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "list_escalations"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["escalations"],
+        "array_min_length": {
+          "escalations": 1
+        },
+        "array_item_required_keys": {
+          "escalations": ["transfer_id", "athlete_label", "from_org", "to_org", "hours_pending", "state"]
+        },
+        "array_item_matches": {
+          "escalations": {
+            "transfer_id": "80000000-0000-4000-8000-000000000505",
+            "state": "overdue_72h"
+          }
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_non_sysadmin_list_escalations",
+          "actor": "org_admin",
+          "request": {
+            "operation": "list_escalations"
+          },
+          "expect_sqlstate": "PT403"
+        },
+        {
+          "name": "reject_sysadmin_aal1_list_escalations",
+          "actor": "sysadmin_aal1",
+          "request": {
+            "operation": "list_escalations"
+          },
+          "expect_sqlstate": "PT403"
+        }
+      ]
+    },
+    {
+      "id": "offline_sync_record_concern",
+      "rpc": "offline_sync_command",
+      "operation": "record_concern",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Record an event eligibility concern using athlete_id UUID and concern text (not athlete/detail).",
+      "request_schema": {
+        "required_keys": ["operation", "event_id", "athlete_id", "concern"],
+        "forbidden_keys": ["athlete", "detail"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "record_concern",
+        "event_id": "70000000-0000-4000-8000-000000000501",
+        "athlete_id": "40000000-0000-4000-8000-000000000501",
+        "concern": "Mild ankle soreness reported during warm-up"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["concern_id", "relayed_by_lead"]
+      }
+    },
+    {
+      "id": "offline_sync_entry_completed",
+      "rpc": "offline_sync_command",
+      "operation": "sync_entry",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Sync a completed offline attempt with structured numeric readings for an unrestricted athlete and verify idempotent replay.",
+      "request_schema": {
+        "required_keys": ["operation", "event_id", "event_protocol_id", "enrolment_id", "request_id", "entry_status"],
+        "forbidden_keys": ["athlete", "detail"],
+        "enum_values": {
+          "entry_status": ["completed", "deferred", "invalid"]
+        },
+        "conditional_required": [
+          { "if_key": "entry_status", "in": ["completed"], "require_keys": ["readings"] },
+          { "if_key": "entry_status", "in": ["deferred", "invalid"], "require_keys": ["defer_reason"] }
+        ]
+      },
+      "request": {
+        "operation": "sync_entry",
+        "event_id": "70000000-0000-4000-8000-000000000501",
+        "event_protocol_id": "70000000-0000-4000-8000-000000000502",
+        "enrolment_id": "50000000-0000-4000-8000-000000000502",
+        "request_id": "90000000-0000-4000-8000-000000000513",
+        "entry_status": "completed",
+        "readings": {
+          "time_s": 3.42
+        }
+      },
+      "test_replay": true,
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["request_id", "outcome", "target_id", "revision", "replayed"],
+        "equals": {
+          "outcome": "applied",
+          "replayed": false
+        }
+      },
+      "negative_cases": [
+        {
+          "name": "reject_deferred_without_reason",
+          "actor": "org_admin",
+          "request": {
+            "operation": "sync_entry",
+            "event_id": "70000000-0000-4000-8000-000000000501",
+            "event_protocol_id": "70000000-0000-4000-8000-000000000502",
+            "enrolment_id": "50000000-0000-4000-8000-000000000501",
+            "request_id": "90000000-0000-4000-8000-000000000597",
+            "entry_status": "deferred"
+          },
+          "expect_sqlstate": "PT422"
+        }
+      ]
+    },
+    {
+      "id": "offline_sync_entry_deferred",
+      "rpc": "offline_sync_command",
+      "operation": "sync_entry",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Sync a deferred offline attempt for a medically restricted athlete with defer_reason.",
+      "request_schema": {
+        "required_keys": ["operation", "event_id", "event_protocol_id", "enrolment_id", "request_id", "entry_status", "defer_reason"],
+        "forbidden_keys": ["athlete", "detail"],
+        "enum_values": {
+          "entry_status": ["deferred", "invalid"]
+        }
+      },
+      "request": {
+        "operation": "sync_entry",
+        "event_id": "70000000-0000-4000-8000-000000000501",
+        "event_protocol_id": "70000000-0000-4000-8000-000000000502",
+        "enrolment_id": "50000000-0000-4000-8000-000000000501",
+        "request_id": "90000000-0000-4000-8000-000000000512",
+        "entry_status": "deferred",
+        "defer_reason": "Athlete reported ankle soreness"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["request_id", "outcome", "target_id", "revision", "replayed"],
+        "equals": {
+          "outcome": "applied",
+          "replayed": false
+        }
+      }
+    },
+    {
+      "id": "finalization_review_late_sync",
+      "rpc": "event_finalization_command",
+      "operation": "review_late_sync",
+      "actor": "org_admin",
+      "backend_ready_in": "PR-7",
+      "description": "Review a post-finalization late sync submission using late_review_id, decision, and non-blank reason (fixes ambiguous payload reference in 002800).",
+      "request_schema": {
+        "required_keys": ["operation", "late_review_id", "decision", "reason"],
+        "forbidden_keys": ["submission_id"],
+        "enum_values": {
+          "decision": ["accepted", "rejected"]
+        }
+      },
+      "request": {
+        "operation": "review_late_sync",
+        "late_review_id": "70000000-0000-4000-8000-000000000504",
+        "decision": "accepted",
+        "reason": "Verified against station paper backup"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["late_review_id", "status"],
+        "equals": {
+          "status": "accepted"
+        }
+      }
+    },
+    {
+      "id": "finalization_request_correction",
+      "rpc": "event_finalization_command",
+      "operation": "request_correction",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Request a finalized result correction using result_id UUID, numeric new_value, and audit reason.",
+      "request_schema": {
+        "required_keys": ["operation", "result_id", "new_value", "reason"],
+        "forbidden_keys": ["athlete", "corrected_value"],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "request_correction",
+        "result_id": "70000000-0000-4000-8000-000000000503",
+        "new_value": 3.18,
+        "reason": "Timing gate calibration offset corrected"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["correction_id", "status"],
+        "equals": {
+          "status": "pending_approval"
+        }
+      }
+    },
+    {
+      "id": "recovery_list_episodes",
+      "rpc": "recovery_command",
+      "operation": "list_episodes",
+      "actor": "coach",
+      "backend_ready_in": "main",
+      "description": "List recovery episodes within caller branch scope with clinical details redacted when view_restricted_recovery is absent.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "list_episodes",
+        "organization_id": "20000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["restricted_access", "episodes"],
+        "equals": {
+          "restricted_access": false
+        },
+        "array_min_length": {
+          "episodes": 1
+        },
+        "array_item_required_keys": {
+          "episodes": ["episode_id", "enrolment_id", "athlete_id", "status"]
+        },
+        "forbidden_response_substrings": [
+          "Confidential physio diagnosis",
+          "Grade 1 ATFL sprain",
+          "Yeka Knee",
+          "Yeka clinical secret",
+          "OrgB Shoulder",
+          "OrgB clinical secret"
+        ]
+      }
+    },
+    {
+      "id": "recovery_get_availability_enrolment",
+      "rpc": "recovery_command",
+      "operation": "get_availability",
+      "actor": "coach",
+      "backend_ready_in": "main",
+      "description": "Retrieve operational availability for one enrolment without exposing restricted clinical details.",
+      "request_schema": {
+        "required_keys": ["operation", "enrolment_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "get_availability",
+        "enrolment_id": "50000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["enrolment_id", "availability_status", "active_restriction_count", "restrictions"],
+        "equals": {
+          "availability_status": "restricted",
+          "active_restriction_count": 1
+        },
+        "forbidden_response_substrings": [
+          "Confidential physio diagnosis",
+          "Grade 1 ATFL sprain",
+          "restricted_details",
+          "body_area"
+        ]
+      }
+    },
+    {
+      "id": "recovery_get_availability_org",
+      "rpc": "recovery_command",
+      "operation": "get_availability",
+      "actor": "coach",
+      "backend_ready_in": "PR-7",
+      "description": "Retrieve scoped organization-level operational availability summary for staff without view_restricted_recovery, excluding other branches/orgs and redacting clinical fields.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id"],
+        "forbidden_keys": [],
+        "enum_values": {}
+      },
+      "request": {
+        "operation": "get_availability",
+        "organization_id": "20000000-0000-4000-8000-000000000501"
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["organization_id", "restricted_access", "roster", "episodes"],
+        "equals": {
+          "restricted_access": false
+        },
+        "array_min_length": {
+          "roster": 1,
+          "episodes": 1
+        },
+        "array_item_required_keys": {
+          "roster": ["athlete_id", "enrolment_id", "name", "availability"],
+          "episodes": ["episode_id", "enrolment_id", "athlete_id", "status", "restrictions"]
+        },
+        "forbidden_response_substrings": [
+          "Confidential physio diagnosis",
+          "Grade 1 ATFL sprain",
+          "YekaOther",
+          "Yeka Knee",
+          "Yeka clinical secret",
+          "OrgBOther",
+          "OrgB Shoulder",
+          "OrgB clinical secret"
+        ]
+      }
+    },
+    {
+      "id": "report_generate_export_enrolment",
+      "rpc": "report_export_command",
+      "operation": "generate_export",
+      "actor": "org_admin",
+      "backend_ready_in": "main",
+      "description": "Generate a scoped single-enrolment report export manifest with unauthorized recovery sections explicitly omitted.",
+      "request_schema": {
+        "required_keys": ["operation", "enrolment_id", "format"],
+        "forbidden_keys": [],
+        "enum_values": {
+          "format": ["pdf", "xlsx"]
+        }
+      },
+      "request": {
+        "operation": "generate_export",
+        "enrolment_id": "50000000-0000-4000-8000-000000000501",
+        "format": "pdf",
+        "sections": ["profile", "assessments", "recovery_summary"]
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["export_id", "format", "included_sections", "omitted_sections", "contains_recovery", "payload_manifest"],
+        "equals": {
+          "contains_recovery": false
+        },
+        "array_contains": {
+          "included_sections": ["profile", "assessments"],
+          "omitted_sections": ["recovery_summary"]
+        },
+        "array_not_contains": {
+          "included_sections": ["recovery_summary"]
+        },
+        "absent_nested_keys": ["payload_manifest.sections.recovery_summary"],
+        "forbidden_response_substrings": [
+          "Confidential physio diagnosis",
+          "Grade 1 ATFL sprain",
+          "Ankle Recovery",
+          "OrgBOther"
+        ]
+      }
+    },
+    {
+      "id": "report_generate_export_org",
+      "rpc": "report_export_command",
+      "operation": "generate_export",
+      "actor": "coach",
+      "backend_ready_in": "PR-7",
+      "description": "Generate a scoped organization template export returning real branch-authorized rows with unauthorized recovery and out-of-scope records omitted.",
+      "request_schema": {
+        "required_keys": ["operation", "organization_id", "template_key", "period", "format"],
+        "forbidden_keys": [],
+        "enum_values": {
+          "format": ["pdf", "xlsx"]
+        }
+      },
+      "request": {
+        "operation": "generate_export",
+        "organization_id": "20000000-0000-4000-8000-000000000501",
+        "template_key": "organization",
+        "period": "30 days",
+        "format": "pdf",
+        "sections": ["assessments", "recovery_summary"]
+      },
+      "expect": {
+        "status": "ok",
+        "required_response_keys": ["export_id", "format", "included_sections", "omitted_sections", "contains_recovery", "payload_manifest", "rows"],
+        "equals": {
+          "contains_recovery": false
+        },
+        "array_contains": {
+          "included_sections": ["assessments"],
+          "omitted_sections": ["recovery_summary"]
+        },
+        "array_not_contains": {
+          "included_sections": ["recovery_summary"]
+        },
+        "array_min_length": {
+          "rows": 1
+        },
+        "absent_nested_keys": ["payload_manifest.sections.recovery_summary"],
+        "forbidden_response_substrings": [
+          "Confidential physio diagnosis",
+          "Grade 1 ATFL sprain",
+          "Ankle Recovery",
+          "YekaOther",
+          "OrgBOther"
+        ]
+      }
+    }
+  ]
+}
